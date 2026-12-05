@@ -5976,7 +5976,7 @@
   "cae675e4fe1f0bae": ["renova em ", ["duration"]],
   "57b9b005b24f55c5": "Texto simples",
   "d09775b3946ffc98": "Assembly",
-  "2e90146a23faa738": "Pergunte qualquer coisa. @ arquivos, $ skills, / comandos",
+  "6caeb69cb883045b": "Planeje, construa, / para comandos, @ para contexto",
   "33d049d4935616a6": "Menu de contexto",
   "e692e031f82cd6d3": "Editor",
   "9cabf6351248fa9d": "Abrir no editor",
@@ -9466,6 +9466,8 @@
   "5ab6871c01dee1db": "Digite sua própria resposta ou deixe em branco para usar a opção selecionada",
   "dda50387fe076103": "Escolha um projeto acima para iniciar uma thread",
   "94722bcbd8fb621e": "Ative um provedor nas Configurações para enviar uma mensagem",
+  "4d1ff56afdc99f5d": ["No que você quer trabalhar em ", ["project"], "?"],
+  "c290f9fae2eb3fe7": "No que você quer trabalhar?",
   "aa043d5d3cbc027c": "Usar prompt sugerido",
   "1729510a38d64340": "Transcrição ao vivo",
   "f8f53a7be3e36bb7": [
@@ -9678,6 +9680,7 @@
   ],
   "6535a3ef7ba9a4f6": ["Clique para enfileirar, ", ["modifier"], "-clique para direcionar"],
   "5bd30d8401172eb3": ["Resumir ", ["tokens"], " tokens do histórico e enviar"],
+  "3783b128bc59e4b3": "Criar",
   "b0ddc339e97e7f96": ["Compactar ", ["tokens"], " tokens do histórico antes de enviar"],
   "5f76b92791b4a117": ["O próximo envio mantém todos os ", ["tokens"], " tokens."],
   "9019ea486c8c2827": ["O próximo envio compacta ", ["tokens"], " tokens antes."],
@@ -9784,7 +9787,6 @@
   "afdcf9a76edcdcff": [["additions"], " adições, ", ["deletions"], " remoções"],
   "4c363d865e9f082e": "Escolha um projeto",
   "348af08b0abfeedd": "Adicione um projeto",
-  "1bbfd30a652f7e0f": "ou comece sem projeto",
   "f003a9f95602d5f5": [
     {
       "i": 1,
@@ -9793,8 +9795,6 @@
     " para começar"
   ],
   "99c183d2407cd36d": "Adicione um projeto para começar",
-  "90f531e74be9f1ea": ["O que vamos construir em ", ["project"], "?"],
-  "e89f7d6b263386e0": "O que vamos construir?",
   "2c283e575bd29741": "Mídia",
   "b03fcaabf3fbb5a4": "Mostrar captura de tela",
   "f25f86888fdd2484": "Mostrar JSON de acessibilidade",

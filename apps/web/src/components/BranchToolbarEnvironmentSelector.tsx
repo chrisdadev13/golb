@@ -4,7 +4,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { shortcutLabelForCommand } from "../keybindings";
 import { primaryServerKeybindingsAtom } from "../state/server";
 import type { EnvironmentId } from "@t3tools/contracts";
-import { PlusIcon, ScaleIcon } from "lucide-react";
+import { ChevronDownIcon, PlusIcon, ScaleIcon } from "lucide-react";
 import { memo } from "react";
 import { T, useGT } from "gt-react";
 
@@ -29,6 +29,7 @@ interface BranchToolbarEnvironmentSelectorProps {
   availableEnvironments: readonly EnvironmentOption[];
   onEnvironmentChange?: (environmentId: EnvironmentId) => void;
   onAddToMachine?: (() => void) | undefined;
+  popupSide?: "top" | "bottom";
 }
 
 // Action values cannot collide with server-minted environment IDs.
@@ -44,6 +45,7 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
   availableEnvironments,
   onEnvironmentChange,
   onAddToMachine,
+  popupSide = "top",
 }: BranchToolbarEnvironmentSelectorProps) {
   const gt = useGT();
   const composerFloatingLayerProps = useComposerMenuProps();
@@ -128,8 +130,13 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
         <ComposerContextLabel>
           <SelectValue />
         </ComposerContextLabel>
+        <ChevronDownIcon
+          aria-hidden="true"
+          data-composer-control-chevron
+          className="size-3 shrink-0 text-muted-foreground/55 group-data-[compact]/composer-context:hidden group-data-bare/composer-context:hidden"
+        />
       </SharedTooltipTrigger>
-      <SelectPopup alignItemWithTrigger={false} {...composerFloatingLayerProps}>
+      <SelectPopup side={popupSide} alignItemWithTrigger={false} {...composerFloatingLayerProps}>
         <SelectGroup>
           <SelectGroupLabel>
             <T>Run on</T>

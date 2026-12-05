@@ -5864,7 +5864,7 @@
   "cae675e4fe1f0bae": ["resets in ", ["duration"]],
   "57b9b005b24f55c5": "Plain text",
   "d09775b3946ffc98": "Assembly",
-  "2e90146a23faa738": "Ask anything. @ files, $ skills, / commands",
+  "6caeb69cb883045b": "Plan, build, / for commands, @ for context",
   "33d049d4935616a6": "Context menu",
   "e692e031f82cd6d3": "Editor",
   "9cabf6351248fa9d": "Open in editor",
@@ -9283,6 +9283,8 @@
   "5ab6871c01dee1db": "Type your own answer, or leave this blank to use the selected option",
   "dda50387fe076103": "Choose a project above to start a thread",
   "94722bcbd8fb621e": "Enable a provider in Settings to send a message",
+  "4d1ff56afdc99f5d": ["What do you want to work on in ", ["project"], "?"],
+  "c290f9fae2eb3fe7": "What do you want to work on?",
   "aa043d5d3cbc027c": "Use suggested prompt",
   "1729510a38d64340": "Live transcription",
   "f8f53a7be3e36bb7": [
@@ -9483,6 +9485,7 @@
   "1d299a360bcea728": ["Click to queue, ", ["modifier"], "-click or ", ["shortcut"], " to steer"],
   "6535a3ef7ba9a4f6": ["Click to queue, ", ["modifier"], "-click to steer"],
   "5bd30d8401172eb3": ["Summarize ", ["tokens"], " tokens of history, then send"],
+  "3783b128bc59e4b3": "Create",
   "b0ddc339e97e7f96": ["Compact ", ["tokens"], " tokens of history before sending"],
   "5f76b92791b4a117": ["Next send keeps all ", ["tokens"], " tokens."],
   "9019ea486c8c2827": ["Next send compacts ", ["tokens"], " tokens first."],
@@ -9589,7 +9592,6 @@
   "afdcf9a76edcdcff": [["additions"], " additions, ", ["deletions"], " deletions"],
   "4c363d865e9f082e": "Choose a project",
   "348af08b0abfeedd": "Add a project",
-  "1bbfd30a652f7e0f": "or start without a project",
   "f003a9f95602d5f5": [
     {
       "i": 1,
@@ -9598,8 +9600,6 @@
     " to start"
   ],
   "99c183d2407cd36d": "Add a project to start",
-  "90f531e74be9f1ea": ["What should we build in ", ["project"], "?"],
-  "e89f7d6b263386e0": "What should we build?",
   "2c283e575bd29741": "Media",
   "b03fcaabf3fbb5a4": "Show screenshot",
   "f25f86888fdd2484": "Show accessibility JSON",
