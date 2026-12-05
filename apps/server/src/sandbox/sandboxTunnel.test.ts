@@ -16,9 +16,11 @@ import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import { FetchHttpClient } from "effect/http";
 
+import * as HandoffGit from "../peer/handoff/HandoffGit.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import * as ServerSettingsService from "../serverSettings.ts";
+import * as VcsProcess from "../vcs/VcsProcess.ts";
 import * as ManagedSandboxStore from "./ManagedSandboxStore.ts";
 import { buildSandboxBootstrapScript, T3_SANDBOX_PORT } from "./sandboxBootstrap.ts";
 import * as SandboxOrchestratorService from "./SandboxOrchestratorService.ts";
@@ -148,6 +150,7 @@ describe("sandboxTunnel", () => {
         ),
         Layer.provide(Layer.mock(SecretResolver.SecretResolver)({})),
         Layer.provide(ProcessRunner.layer),
+        Layer.provide(HandoffGit.layer.pipe(Layer.provide(VcsProcess.layer))),
         Layer.provide(FetchHttpClient.layer),
         Layer.provide(NodeCrypto.layer),
         Layer.provide(NodeServices.layer),
