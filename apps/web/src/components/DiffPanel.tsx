@@ -955,12 +955,6 @@ export default function DiffPanel({
   }, [focusedPendingFilePath, requestFile]);
   const isFocusedFileViewed =
     focusedCodeViewFile !== null && (viewedFilePaths?.has(focusedCodeViewFile.filePath) ?? false);
-  const setFocusedFileViewed = (viewed: boolean) => {
-    if (!collapseScopeKey || !focusedCodeViewFile) return;
-    useDiffPanelSessionStore
-      .getState()
-      .setFileViewed(collapseScopeKey, focusedCodeViewFile.filePath, viewed);
-  };
   const codeViewReveal = useCodeViewFileReveal();
   // Lazy files that sat above the saved position load again only when asked for.
   const codeViewScroll = useCodeViewScrollRestore(
@@ -1299,6 +1293,13 @@ export default function DiffPanel({
     const nextIndex = (focusedFileIndex + delta + codeViewFiles.length) % codeViewFiles.length;
     const nextFile = codeViewFiles[nextIndex];
     if (nextFile) openFileInFullReview(nextFile.filePath);
+  };
+  const setFocusedFileViewed = (viewed: boolean) => {
+    if (!collapseScopeKey || !focusedCodeViewFile) return;
+    useDiffPanelSessionStore
+      .getState()
+      .setFileViewed(collapseScopeKey, focusedCodeViewFile.filePath, viewed);
+    if (viewed && focusedFileIndex < codeViewFiles.length - 1) stepFocusedFile(1);
   };
   const showFileTreeSidebar = fileTreeOpen && (!toolCallSelection || diffFileKeys.length > 1);
   const showExpandedToolbarControls = !isCompactChangesBrowser && !isFocusedFileReview;
