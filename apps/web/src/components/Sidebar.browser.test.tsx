@@ -561,13 +561,13 @@ describe("sidebar thread card layout", () => {
   const RUNNING_TERMINALS = ["term-1"];
   // Heights per thread state, in the order above, including the li's py-0.5.
   it.each([
-    { name: "default", layout: {}, heights: [82, 82, 82, 82, 82] },
+    { name: "default", layout: {}, heights: [58, 58, 58, 58, 58] },
     // Heights are measured back at the 16px default, so the card must scale with its contents.
     {
       name: "default, 20px interface font",
       layout: {},
       fontSize: 20,
-      heights: [82, 82, 82, 82, 82],
+      heights: [58, 58, 58, 58, 58],
     },
     {
       name: "title beside the project icon",
@@ -625,7 +625,7 @@ describe("sidebar thread card layout", () => {
     {
       name: "fixed height with only the title",
       layout: {
-        top: [],
+        top: ["time"],
         middle: ["title"],
         bottom: [],
         hidden: [
@@ -741,7 +741,7 @@ describe("sidebar thread card layout", () => {
     {
       name: "two environments, default layout",
       layout: {},
-      heights: [82, 82, 82, 82, 82],
+      heights: [58, 58, 58, 58, 58],
       environments: 2,
     },
     {
@@ -757,7 +757,7 @@ describe("sidebar thread card layout", () => {
     {
       name: "two environments, wide environment crowding the title's line",
       layout: {
-        top: ["projectIcon", "title", "environment:wide", "spacer", "time"],
+        top: ["projectIcon", "title", "environment:wide", "spacer", "time", "projectName"],
         middle: [],
         bottom: ["branch", "spacer", "pullRequest", "agents"],
       },
@@ -895,6 +895,7 @@ describe("sidebar thread card layout", () => {
     if (!("hidden" in layout && layout.hidden.includes("pullRequest"))) {
       await expect.element(screen.getByRole("link", { name: /PR #4242/ })).toBeInTheDocument();
     }
+    const resolved = resolveSidebarRowLayout(layout);
     for (const [index, state] of states.entries()) {
       const item = screen.container.querySelector<HTMLElement>(
         `[data-thread-item$="thread-${state}"]`,
@@ -914,9 +915,8 @@ describe("sidebar thread card layout", () => {
       if (state === "working") {
         // The status takes the time's place: on its line, or the top line when the time is hidden.
         const timeLine =
-          (["middle", "bottom"] as const).find(
-            (line) =>
-              line in layout && (layout as Record<string, string[]>)[line]!.includes("time"),
+          (["middle", "bottom"] as const).find((line) =>
+            resolved[line].some((token) => token.id === "time"),
           ) ?? "top";
         const walker = document.createTreeWalker(card, NodeFilter.SHOW_TEXT);
         let working: Node | null = null;
@@ -930,7 +930,6 @@ describe("sidebar thread card layout", () => {
         );
       }
       // The environment shows wherever the layout places it, as on main, even with one machine.
-      const resolved = resolveSidebarRowLayout(layout);
       const placesEnvironment = (["top", "middle", "bottom"] as const).some((line) =>
         resolved[line].some((token) => token.id === "environment"),
       );
