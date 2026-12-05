@@ -1,17 +1,20 @@
 import {
   AntigravitySettings,
+  BoatSandboxProviderConfig,
   ClaudeSettings,
   CloudSpeechCredentials,
   CodexSettings,
   EasDeviceHostConfig,
   type ProviderInstanceConfig,
   type ProviderInstanceId,
+  type SandboxProviderConfig,
   type ServerSettings,
   type SettingsSecretValue,
   SimlockDeviceHostConfig,
   TextGeneratorConfig,
   UsageLimitSourceConfig,
   type UsageLimitSourceId,
+  VercelSandboxProviderConfig,
   isSecretReference,
   secretSettingsFields,
 } from "@t3tools/contracts";
@@ -45,6 +48,8 @@ const textGeneratorSecretFields = secretSettingsFields(TextGeneratorConfig);
 const voiceSecretFields = secretSettingsFields(CloudSpeechCredentials);
 const easDeviceHostSecretFields = secretSettingsFields(EasDeviceHostConfig);
 const simlockDeviceHostSecretFields = secretSettingsFields(SimlockDeviceHostConfig);
+const vercelSandboxSecretFields = secretSettingsFields(VercelSandboxProviderConfig);
+const boatSandboxSecretFields = secretSettingsFields(BoatSandboxProviderConfig);
 const encode = (value: string) => Buffer.from(value, "utf8").toString("base64url");
 
 export interface SettingsSecret {
@@ -241,6 +246,30 @@ function mapSecretFieldGroups(
       ) as SimlockDeviceHostConfig,
   );
 
+  const sandboxProviders: ReadonlyArray<SandboxProviderConfig> = settings.sandboxProviders.map(
+    (provider) => {
+      if (provider.kind === "vercel") {
+        return mapFields(
+          provider,
+          vercelSandboxSecretFields,
+          (field, serverHost) =>
+            `sandbox-provider-${encode(provider.id)}-${encode(field)}` +
+            (serverHost === null ? "" : `-${encode(serverHost)}`),
+        ) as VercelSandboxProviderConfig;
+      }
+      if (provider.kind === "boat") {
+        return mapFields(
+          provider,
+          boatSandboxSecretFields,
+          (field, serverHost) =>
+            `sandbox-provider-${encode(provider.id)}-${encode(field)}` +
+            (serverHost === null ? "" : `-${encode(serverHost)}`),
+        ) as BoatSandboxProviderConfig;
+      }
+      return provider;
+    },
+  );
+
   return {
     ...settings,
     cloudSpeechCredentials: mapFields(
@@ -254,6 +283,7 @@ function mapSecretFieldGroups(
     textGenerators,
     easDeviceHosts,
     simlockDeviceHosts,
+    sandboxProviders,
   };
 }
 
@@ -329,6 +359,9 @@ export function withoutRedirectedSecrets(
       : entry;
   };
   const simlockHosts = new Map(current.simlockDeviceHosts.map((host) => [host.id, host]));
+  const sandboxProvidersById = new Map(
+    current.sandboxProviders.map((provider) => [provider.id, provider]),
+  );
   return {
     ...next,
     providerInstances: Object.fromEntries(
@@ -366,5 +399,15 @@ export function withoutRedirectedSecrets(
     simlockDeviceHosts: next.simlockDeviceHosts.map((host) =>
       rebound(host, simlockHosts.get(host.id), "agentToken", "gatewayUrl"),
     ),
+    sandboxProviders: next.sandboxProviders.map((provider) => {
+      const previous = sandboxProvidersById.get(provider.id);
+      if (provider.kind === "vercel" && previous?.kind === "vercel") {
+        return rebound(provider, previous, "apiToken", "apiBaseUrl");
+      }
+      if (provider.kind === "boat" && previous?.kind === "boat") {
+        return rebound(provider, previous, "apiKey", "apiBaseUrl");
+      }
+      return provider;
+    }),
   };
 }

@@ -49,6 +49,7 @@ import { BranchToolbarEnvironmentSelector } from "./BranchToolbarEnvironmentSele
 import { openAddProjectToMachine } from "./AddProjectToMachineDialog";
 import { type AddProjectTarget, useAddProjectTargets } from "../hooks/useAddProjectTargets";
 import { BranchToolbarEnvModeSelector } from "./BranchToolbarEnvModeSelector";
+import { BranchToolbarCloudLauncher } from "./BranchToolbarCloudLauncher";
 import { PreviousWorktreeItemContent } from "./PreviousWorktreeItemContent";
 import { WorktreeRepositoriesControl } from "./WorktreeRepositoriesControl";
 import { useWorktreeBaseBranch } from "../worktreeRepositoryChoiceStore";
@@ -864,6 +865,17 @@ export const BranchToolbar = memo(function BranchToolbar({
               previousWorktreeLabel={previousWorktreeLabel}
               previousWorktreeBranch={previousWorktreeSeed?.branch ?? null}
               onUsePreviousWorktree={onUsePreviousWorktree}
+            />
+          ) : null}
+          {!isServerThread && !envLocked ? (
+            <BranchToolbarCloudLauncher
+              environmentId={environmentId}
+              projectId={projectId}
+              projectName={activeProject?.title}
+              repoUrl={activeProject?.repositoryIdentity?.locator.remoteUrl}
+              branch={activeThreadBranchOverride}
+              threadId={threadId}
+              onEnvironmentChange={onEnvironmentChange}
             />
           ) : null}
         </div>

@@ -36,6 +36,7 @@ export type SettingsPath =
   | "/settings/source-control"
   | "/settings/worktrees"
   | "/settings/connections"
+  | "/settings/sandboxes"
   | "/settings/access"
   | "/settings/secrets"
   | "/settings/maintenance"
@@ -118,6 +119,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/source-control": msg("Source control & issues"),
   "/settings/worktrees": msg("Worktrees"),
   "/settings/connections": msg("Environments"),
+  "/settings/sandboxes": msg("Cloud machines"),
   "/settings/access": msg("Sharing & access"),
   "/settings/secrets": msg("Secrets"),
   "/settings/maintenance": msg("Maintenance"),
@@ -172,7 +174,12 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
   },
   {
     heading: msg("Connections"),
-    paths: ["/settings/connections", "/settings/access", "/settings/secrets"],
+    paths: [
+      "/settings/connections",
+      "/settings/sandboxes",
+      "/settings/access",
+      "/settings/secrets",
+    ],
   },
   {
     heading: msg("More"),
@@ -1573,6 +1580,22 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("add pair backend host code ssh config agent tunnel saved t3 connect")],
   },
   {
+    id: "cloud-sandbox-providers",
+    title: msg("Cloud machines"),
+    to: "/settings/sandboxes",
+    targetId: "cloud-sandbox-providers",
+    searchTerms: [
+      msg("cloud sandbox machine boat vercel microvm vm vcpu ram specs snapshot remote conductor"),
+    ],
+  },
+  {
+    id: "cloud-sandbox-default-specs",
+    title: msg("Default machine specs"),
+    to: "/settings/sandboxes",
+    targetId: "cloud-sandbox-default-specs",
+    searchTerms: [msg("cloud sandbox vcpu memory disk region snapshot idle sleep lifetime")],
+  },
+  {
     id: "load-balancing",
     title: msg("Load balancing"),
     to: "/settings/connections",
@@ -1634,6 +1657,7 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/source-control": "environment-defaults",
   "/settings/worktrees": "project-defaults",
   "/settings/connections": "connections",
+  "/settings/sandboxes": "environment",
   "/settings/access": "connections",
   "/settings/secrets": null,
   "/settings/scheduled-tasks": null,

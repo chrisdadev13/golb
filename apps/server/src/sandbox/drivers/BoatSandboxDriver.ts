@@ -1,0 +1,381 @@
+import {
+  type BoatSandboxProviderConfig,
+  type ResolvedSandboxSpec,
+  SandboxError,
+  type SandboxStatus,
+} from "@t3tools/contracts";
+import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import * as Redacted from "effect/Redacted";
+import * as Schema from "effect/Schema";
+import { HttpClient, HttpClientRequest } from "effect/http";
+import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
+
+import { requireSettingsSecret } from "../../secrets/settingsSecretValue.ts";
+import type {
+  SandboxDriver,
+  SandboxDriverCreateInput,
+  SandboxDriverListItem,
+} from "../SandboxDriver.ts";
+
+const DEFAULT_BOAT_API_BASE_URL = "https://boat.dev/api/v1";
+
+const BoatSandboxObject = Schema.Struct({
+  id: Schema.String,
+  name: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  state: Schema.optionalKey(Schema.String),
+  status: Schema.optionalKey(Schema.String),
+  url: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  hostUrl: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  snapshotId: Schema.optionalKey(Schema.NullOr(Schema.String)),
+});
+
+const BoatSandboxEnvelope = Schema.Struct({
+  sandbox: Schema.optionalKey(BoatSandboxObject),
+  id: Schema.optionalKey(Schema.String),
+  name: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  state: Schema.optionalKey(Schema.String),
+  status: Schema.optionalKey(Schema.String),
+  url: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  hostUrl: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  snapshotId: Schema.optionalKey(Schema.NullOr(Schema.String)),
+});
+
+const BoatHostResponse = Schema.Struct({
+  url: Schema.optionalKey(Schema.String),
+  host: Schema.optionalKey(Schema.String),
+  hostUrl: Schema.optionalKey(Schema.String),
+});
+
+const BoatSnapshotResponse = Schema.Struct({
+  snapshot: Schema.optionalKey(Schema.Struct({ id: Schema.String })),
+  snapshotId: Schema.optionalKey(Schema.String),
+  id: Schema.optionalKey(Schema.String),
+});
+
+const BoatListResponse = Schema.Struct({
+  sandboxes: Schema.optionalKey(Schema.Array(BoatSandboxObject)),
+  data: Schema.optionalKey(Schema.Array(BoatSandboxObject)),
+});
+
+function mapSpecToBoatMachine(spec: ResolvedSandboxSpec): string {
+  if (spec.preset === "small" || spec.vcpus <= 2) return "small";
+  if (spec.preset === "large" || (spec.vcpus > 4 && spec.vcpus <= 8)) return "large";
+  if (spec.preset === "xl" || spec.vcpus > 8) return "xlarge";
+  return "default";
+}
+
+function mapBoatStatus(raw: string | undefined): SandboxStatus {
+  switch (raw?.toLowerCase()) {
+    case "provisioning":
+    case "creating":
+    case "starting":
+    case "resuming":
+      return "creating";
+    case "ready":
+    case "idle":
+    case "running":
+      return "running";
+    case "stopped":
+    case "paused":
+    case "sleeping":
+    case "snapshotted":
+      return "sleeping";
+    case "destroying":
+    case "deleting":
+      return "destroying";
+    case "destroyed":
+    case "deleted":
+      return "destroyed";
+    case "failed":
+    case "error":
+      return "error";
+    default:
+      return "running";
+  }
+}
+
+function normalizeHostUrl(res: typeof BoatHostResponse.Type): string | null {
+  const raw = res.url ?? res.hostUrl ?? res.host;
+  if (!raw) return null;
+  const trimmed = raw.trim().replace(/\/+$/, "");
+  if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) return trimmed;
+  return `https://${trimmed}`;
+}
+
+export const makeBoatSandboxDriver = Effect.fn("BoatSandboxDriver.make")(function* (
+  config: BoatSandboxProviderConfig,
+) {
+  const http = yield* HttpClient.HttpClient;
+  const secrets = yield* SecretResolver.SecretResolver;
+  const env = yield* HostProcess.Environment;
+  const baseUrl = (config.apiBaseUrl ?? DEFAULT_BOAT_API_BASE_URL).replace(/\/+$/, "");
+
+  // Helpers share the enclosing driver operation's span.
+  const resolveApiKey = Effect.fnUntraced(function* (operation: SandboxError["operation"]) {
+    const saved = yield* requireSettingsSecret(secrets, config.apiKey).pipe(
+      Effect.map((redacted) => Redacted.value(redacted).trim()),
+      Effect.mapError(
+        () =>
+          new SandboxError({
+            operation,
+            code: "missing_credentials",
+            detail: `Could not resolve Boat.dev API key for provider "${config.label}".`,
+          }),
+      ),
+    );
+    const key = saved.length > 0 ? saved : (env["BOAT_API_KEY"]?.trim() ?? "");
+    if (key.length === 0) {
+      return yield* new SandboxError({
+        operation,
+        code: "missing_credentials",
+        detail: `No Boat.dev API key configured for "${config.label}". Add one in Settings → Cloud Machines or set BOAT_API_KEY.`,
+      });
+    }
+    return key;
+  });
+
+  const requestJson = Effect.fnUntraced(function* <A>(
+    operation: SandboxError["operation"],
+    method: "GET" | "POST" | "DELETE",
+    path: string,
+    schema: Schema.Top & { readonly Type: A },
+    body?: unknown,
+  ): Effect.fn.Return<A, SandboxError> {
+    const apiKey = yield* resolveApiKey(operation);
+    let req = HttpClientRequest.make(method)(`${baseUrl}${path}`).pipe(
+      HttpClientRequest.bearerToken(apiKey),
+      HttpClientRequest.acceptJson,
+    );
+    if (body !== undefined) {
+      req = yield* HttpClientRequest.bodyJson(req, body).pipe(
+        Effect.mapError(
+          () =>
+            new SandboxError({
+              operation,
+              code: "provider_request_failed",
+              detail: `Failed to encode Boat.dev request payload for ${operation}.`,
+            }),
+        ),
+      );
+    }
+    const response = yield* http.execute(req).pipe(
+      Effect.mapError(
+        () =>
+          new SandboxError({
+            operation,
+            code: "provider_request_failed",
+            detail: `Could not reach Boat.dev API (${new URL(baseUrl).host}).`,
+          }),
+      ),
+    );
+    if (response.status >= 400) {
+      return yield* new SandboxError({
+        operation,
+        code:
+          response.status === 401 || response.status === 403
+            ? "missing_credentials"
+            : "provider_request_failed",
+        detail: `Boat.dev API returned HTTP ${response.status} during ${operation}.`,
+      });
+    }
+    if (response.status === 204) {
+      return undefined as A;
+    }
+    const json = yield* response.json.pipe(
+      Effect.mapError(
+        () =>
+          new SandboxError({
+            operation,
+            code: "provider_request_failed",
+            detail: `Boat.dev API returned invalid JSON during ${operation}.`,
+          }),
+      ),
+    );
+    const decoded = Schema.decodeUnknownOption(schema as Schema.Codec<A>)(json);
+    if (Option.isNone(decoded)) {
+      return yield* new SandboxError({
+        operation,
+        code: "provider_request_failed",
+        detail: `Unexpected Boat.dev API payload shape during ${operation}.`,
+      });
+    }
+    return decoded.value;
+  });
+
+  const create = Effect.fn("BoatSandboxDriver.create")(function* (input: SandboxDriverCreateInput) {
+    const created = yield* requestJson("create", "POST", "/sandboxes", BoatSandboxEnvelope, {
+      name: input.sandboxId,
+      machine: mapSpecToBoatMachine(input.spec),
+      ttlSeconds: input.spec.maxLifetimeMinutes * 60,
+      ...(config.defaultEnvironment ? { environment: config.defaultEnvironment } : {}),
+      ...(input.spec.snapshotId ? { snapshotId: input.spec.snapshotId } : {}),
+      ...(input.spec.region ? { region: input.spec.region } : {}),
+    });
+    const box = created.sandbox ?? created;
+    const externalId = box.id ?? input.sandboxId;
+
+    const hostRes = yield* requestJson(
+      "create",
+      "POST",
+      `/sandboxes/${encodeURIComponent(externalId)}/host`,
+      BoatHostResponse,
+      { port: input.t3Port },
+    ).pipe(Effect.option);
+
+    const endpointUrl = Option.match(hostRes, {
+      onNone: () => box.hostUrl ?? box.url ?? null,
+      onSome: (res) => normalizeHostUrl(res) ?? box.hostUrl ?? box.url ?? null,
+    });
+
+    yield* requestJson(
+      "create",
+      "POST",
+      `/sandboxes/${encodeURIComponent(externalId)}/commands`,
+      Schema.Unknown,
+      {
+        command: input.bootstrapScript,
+        detached: true,
+      },
+    ).pipe(Effect.ignore);
+
+    return {
+      externalId,
+      status: mapBoatStatus(box.state ?? box.status),
+      endpointUrl,
+      snapshotId: box.snapshotId ?? input.spec.snapshotId ?? null,
+    };
+  });
+
+  const status = Effect.fn("BoatSandboxDriver.status")(function* (externalId: string) {
+    const res = yield* requestJson(
+      "status",
+      "GET",
+      `/sandboxes/${encodeURIComponent(externalId)}`,
+      BoatSandboxEnvelope,
+    );
+    const box = res.sandbox ?? res;
+    return {
+      externalId: box.id ?? externalId,
+      status: mapBoatStatus(box.state ?? box.status),
+      endpointUrl: box.hostUrl ?? box.url ?? null,
+      snapshotId: box.snapshotId ?? null,
+    };
+  });
+
+  const pause = Effect.fn("BoatSandboxDriver.pause")(function* (externalId: string) {
+    const res = yield* requestJson(
+      "pause",
+      "POST",
+      `/sandboxes/${encodeURIComponent(externalId)}/stop`,
+      BoatSandboxEnvelope,
+      { force: false },
+    );
+    const box = res.sandbox ?? res;
+    return {
+      externalId: box.id ?? externalId,
+      status: "sleeping" as const,
+      endpointUrl: box.hostUrl ?? box.url ?? null,
+      snapshotId: box.snapshotId ?? null,
+    };
+  });
+
+  const resume = Effect.fn("BoatSandboxDriver.resume")(function* (
+    externalId: string,
+    input?: { readonly t3Port: number; readonly bootstrapScript: string },
+  ) {
+    const res = yield* requestJson(
+      "resume",
+      "POST",
+      `/sandboxes/${encodeURIComponent(externalId)}/resume`,
+      BoatSandboxEnvelope,
+      {},
+    );
+    const box = res.sandbox ?? res;
+    const resumedId = box.id ?? externalId;
+    if (input?.bootstrapScript) {
+      yield* requestJson(
+        "resume",
+        "POST",
+        `/sandboxes/${encodeURIComponent(resumedId)}/commands`,
+        Schema.Unknown,
+        {
+          command: input.bootstrapScript,
+          detached: true,
+        },
+      ).pipe(Effect.ignore);
+    }
+    return {
+      externalId: resumedId,
+      status: mapBoatStatus(box.state ?? box.status),
+      endpointUrl: box.hostUrl ?? box.url ?? null,
+      snapshotId: box.snapshotId ?? null,
+    };
+  });
+
+  const snapshot = Effect.fn("BoatSandboxDriver.snapshot")(function* (
+    externalId: string,
+    name?: string,
+  ) {
+    const res = yield* requestJson("snapshot", "POST", "/saved-snapshots", BoatSnapshotResponse, {
+      sandboxId: externalId,
+      ...(name ? { name } : {}),
+    });
+    const snapshotId = res.snapshot?.id ?? res.snapshotId ?? res.id;
+    if (!snapshotId) {
+      return yield* new SandboxError({
+        operation: "snapshot",
+        code: "provider_request_failed",
+        detail: "Boat.dev API did not return a snapshot id.",
+      });
+    }
+    return { snapshotId };
+  });
+
+  const destroy = Effect.fn("BoatSandboxDriver.destroy")(function* (externalId: string) {
+    yield* requestJson(
+      "destroy",
+      "DELETE",
+      `/sandboxes/${encodeURIComponent(externalId)}`,
+      Schema.Unknown,
+    ).pipe(
+      Effect.catchTags({
+        SandboxError: (error) =>
+          error.detail.includes("HTTP 404") ? Effect.void : Effect.fail(error),
+      }),
+    );
+  });
+
+  const list = Effect.fn("BoatSandboxDriver.list")(function* () {
+    const res = yield* requestJson("list", "GET", "/sandboxes", BoatListResponse);
+    const items = res.sandboxes ?? res.data ?? [];
+    return items.map((box): SandboxDriverListItem => ({
+      externalId: box.id,
+      name: box.name ?? null,
+      status: mapBoatStatus(box.state ?? box.status),
+      endpointUrl: box.hostUrl ?? box.url ?? null,
+    }));
+  });
+
+  const test = Effect.fn("BoatSandboxDriver.test")(function* () {
+    const res = yield* requestJson("test", "GET", "/sandboxes?limit=1", BoatListResponse);
+    const count = (res.sandboxes ?? res.data ?? []).length;
+    return {
+      ok: true,
+      accountLabel: null,
+      detail: `Connected to Boat.dev API (${count} sandbox${count === 1 ? "" : "es"} visible).`,
+    };
+  });
+
+  return {
+    create,
+    status,
+    pause,
+    resume,
+    snapshot,
+    destroy,
+    list,
+    test,
+  } satisfies SandboxDriver;
+});

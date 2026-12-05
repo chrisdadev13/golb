@@ -1,0 +1,381 @@
+import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
+
+import {
+  EnvironmentId,
+  IsoDateTime,
+  ProjectId,
+  ThreadId,
+  TrimmedNonEmptyString,
+  TrimmedString,
+} from "./baseSchemas.ts";
+import { SettingsSecretValue } from "./settingsSecretValue.ts";
+
+export const SandboxProviderId = TrimmedNonEmptyString.check(
+  Schema.isMaxLength(128),
+  Schema.isPattern(/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/),
+);
+export type SandboxProviderId = typeof SandboxProviderId.Type;
+
+export const SandboxId = TrimmedNonEmptyString.check(Schema.isMaxLength(128));
+export type SandboxId = typeof SandboxId.Type;
+
+export const SandboxProviderKind = Schema.Literals(["vercel", "boat", "command"]);
+export type SandboxProviderKind = typeof SandboxProviderKind.Type;
+
+export const SandboxPresetId = Schema.Literals(["small", "medium", "large", "xl", "custom"]);
+export type SandboxPresetId = typeof SandboxPresetId.Type;
+
+export const SANDBOX_PRESETS = {
+  small: { vcpus: 2, memoryMb: 4096, diskGb: 20 },
+  medium: { vcpus: 4, memoryMb: 8192, diskGb: 40 },
+  large: { vcpus: 8, memoryMb: 16384, diskGb: 80 },
+  xl: { vcpus: 16, memoryMb: 32768, diskGb: 160 },
+} as const;
+
+export const SandboxEnvEntry = Schema.Struct({
+  name: TrimmedNonEmptyString.check(
+    Schema.isMaxLength(128),
+    Schema.isPattern(/^[A-Za-z_][A-Za-z0-9_]*$/),
+  ),
+  value: Schema.String.check(Schema.isMaxLength(4096)),
+});
+export type SandboxEnvEntry = typeof SandboxEnvEntry.Type;
+
+export const SandboxSpec = Schema.Struct({
+  preset: SandboxPresetId.pipe(Schema.withDecodingDefaultKey(Effect.succeed("medium" as const))),
+  vcpus: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 64 }))),
+  memoryMb: Schema.optionalKey(
+    Schema.Int.check(Schema.isBetween({ minimum: 512, maximum: 262_144 })),
+  ),
+  diskGb: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 5, maximum: 2048 }))),
+  region: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(64))),
+  snapshotId: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(256))),
+  persistent: Schema.optionalKey(Schema.Boolean),
+  idleSleepMinutes: Schema.optionalKey(
+    Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1440 })),
+  ),
+  maxLifetimeMinutes: Schema.optionalKey(
+    Schema.Int.check(Schema.isBetween({ minimum: 5, maximum: 10_080 })),
+  ),
+  destroyOnSettle: Schema.optionalKey(Schema.Boolean),
+  envVars: Schema.optionalKey(Schema.Array(SandboxEnvEntry).check(Schema.isMaxLength(64))),
+});
+export type SandboxSpec = typeof SandboxSpec.Type;
+
+export const DEFAULT_SANDBOX_SPEC: SandboxSpec = {
+  preset: "medium",
+  vcpus: SANDBOX_PRESETS.medium.vcpus,
+  memoryMb: SANDBOX_PRESETS.medium.memoryMb,
+  diskGb: SANDBOX_PRESETS.medium.diskGb,
+  persistent: true,
+  idleSleepMinutes: 15,
+  maxLifetimeMinutes: 240,
+  destroyOnSettle: true,
+};
+
+export interface ResolvedSandboxSpec {
+  readonly preset: SandboxPresetId;
+  readonly vcpus: number;
+  readonly memoryMb: number;
+  readonly diskGb: number;
+  readonly region: string | undefined;
+  readonly snapshotId: string | undefined;
+  readonly persistent: boolean;
+  readonly idleSleepMinutes: number;
+  readonly maxLifetimeMinutes: number;
+  readonly destroyOnSettle: boolean;
+  readonly envVars: ReadonlyArray<SandboxEnvEntry>;
+}
+
+export function resolveSandboxSpec(
+  spec?: SandboxSpec,
+  defaults?: {
+    readonly spec?: SandboxSpec;
+    readonly region?: string;
+    readonly snapshotId?: string;
+    readonly idleSleepMinutes?: number;
+    readonly maxLifetimeMinutes?: number;
+  },
+): ResolvedSandboxSpec {
+  const preset = spec?.preset ?? defaults?.spec?.preset ?? "medium";
+  const presetValues = preset === "custom" ? SANDBOX_PRESETS.medium : SANDBOX_PRESETS[preset];
+  return {
+    preset,
+    vcpus:
+      spec?.vcpus ??
+      (preset === "custom" ? defaults?.spec?.vcpus : undefined) ??
+      presetValues.vcpus,
+    memoryMb:
+      spec?.memoryMb ??
+      (preset === "custom" ? defaults?.spec?.memoryMb : undefined) ??
+      presetValues.memoryMb,
+    diskGb:
+      spec?.diskGb ??
+      (preset === "custom" ? defaults?.spec?.diskGb : undefined) ??
+      presetValues.diskGb,
+    region: spec?.region ?? defaults?.spec?.region ?? defaults?.region,
+    snapshotId: spec?.snapshotId ?? defaults?.spec?.snapshotId ?? defaults?.snapshotId,
+    persistent: spec?.persistent ?? defaults?.spec?.persistent ?? true,
+    idleSleepMinutes:
+      spec?.idleSleepMinutes ??
+      defaults?.spec?.idleSleepMinutes ??
+      defaults?.idleSleepMinutes ??
+      15,
+    maxLifetimeMinutes:
+      spec?.maxLifetimeMinutes ??
+      defaults?.spec?.maxLifetimeMinutes ??
+      defaults?.maxLifetimeMinutes ??
+      240,
+    destroyOnSettle: spec?.destroyOnSettle ?? defaults?.spec?.destroyOnSettle ?? true,
+    envVars: spec?.envVars ?? defaults?.spec?.envVars ?? [],
+  };
+}
+
+const SandboxProviderCommonFields = {
+  id: SandboxProviderId,
+  label: TrimmedNonEmptyString.check(Schema.isMaxLength(120)),
+  defaultRegion: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(64))),
+  defaultSnapshotId: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(256))),
+  defaultSpec: SandboxSpec.pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed(DEFAULT_SANDBOX_SPEC)),
+  ),
+  maxConcurrentSandboxes: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 50 })).pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed(5)),
+  ),
+  defaultIdleSleepMinutes: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1440 })).pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed(15)),
+  ),
+  maxLifetimeMinutes: Schema.Int.check(Schema.isBetween({ minimum: 5, maximum: 10_080 })).pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed(240)),
+  ),
+};
+
+export const VercelSandboxProviderConfig = Schema.Struct({
+  kind: Schema.Literal("vercel"),
+  ...SandboxProviderCommonFields,
+  /** Vercel API token, stored encrypted or read from a secret provider. Falls back to VERCEL_TOKEN. */
+  apiToken: SettingsSecretValue.pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed("")),
+    Schema.annotateKey({ settingsSecret: true }),
+  ),
+  teamId: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(128))),
+  projectId: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(128))),
+  apiBaseUrl: Schema.optionalKey(
+    TrimmedNonEmptyString.check(Schema.isPattern(/^https?:\/\/[^\s/]+/)),
+  ),
+});
+export type VercelSandboxProviderConfig = typeof VercelSandboxProviderConfig.Type;
+
+export const BoatSandboxProviderConfig = Schema.Struct({
+  kind: Schema.Literal("boat"),
+  ...SandboxProviderCommonFields,
+  /** Boat.dev API key (`boat_...`), stored encrypted or read from a secret provider. Falls back to BOAT_API_KEY. */
+  apiKey: SettingsSecretValue.pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed("")),
+    Schema.annotateKey({ settingsSecret: true }),
+  ),
+  apiBaseUrl: Schema.optionalKey(
+    TrimmedNonEmptyString.check(Schema.isPattern(/^https?:\/\/[^\s/]+/)),
+  ),
+  defaultEnvironment: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(128))),
+});
+export type BoatSandboxProviderConfig = typeof BoatSandboxProviderConfig.Type;
+
+export const CommandSandboxProviderConfig = Schema.Struct({
+  kind: Schema.Literal("command"),
+  ...SandboxProviderCommonFields,
+  /**
+   * Executable or shell command that speaks the T3 sandbox JSON protocol on stdin/stdout
+   * (`create`, `status`, `pause`, `resume`, `snapshot`, `destroy`, `list`, `test`).
+   */
+  command: TrimmedNonEmptyString.check(Schema.isMaxLength(4096)),
+  workingDirectory: Schema.optionalKey(TrimmedString.check(Schema.isMaxLength(1024))),
+});
+export type CommandSandboxProviderConfig = typeof CommandSandboxProviderConfig.Type;
+
+export const SandboxProviderConfig = Schema.Union([
+  VercelSandboxProviderConfig,
+  BoatSandboxProviderConfig,
+  CommandSandboxProviderConfig,
+]);
+export type SandboxProviderConfig = typeof SandboxProviderConfig.Type;
+
+const uniqueSandboxProviderIds = Schema.makeFilter(
+  (providers: ReadonlyArray<{ readonly id: string }>) =>
+    new Set(providers.map((provider) => provider.id)).size === providers.length ||
+    "Sandbox provider ids must be unique.",
+);
+
+export const SandboxProviderConfigs =
+  Schema.Array(SandboxProviderConfig).check(uniqueSandboxProviderIds);
+export type SandboxProviderConfigs = typeof SandboxProviderConfigs.Type;
+
+export const SandboxStatus = Schema.Literals([
+  "creating",
+  "running",
+  "sleeping",
+  "stopped",
+  "destroying",
+  "destroyed",
+  "error",
+]);
+export type SandboxStatus = typeof SandboxStatus.Type;
+
+export const ManagedSandbox = Schema.Struct({
+  sandboxId: SandboxId,
+  providerId: SandboxProviderId,
+  providerKind: SandboxProviderKind,
+  providerLabel: TrimmedNonEmptyString,
+  externalId: Schema.NullOr(Schema.String),
+  environmentId: Schema.NullOr(EnvironmentId),
+  projectId: Schema.NullOr(ProjectId),
+  projectTitle: Schema.NullOr(Schema.String),
+  repoUrl: Schema.NullOr(Schema.String),
+  branch: Schema.NullOr(Schema.String),
+  threadId: Schema.NullOr(ThreadId),
+  status: SandboxStatus,
+  endpointUrl: Schema.NullOr(Schema.String),
+  spec: SandboxSpec,
+  snapshotId: Schema.NullOr(Schema.String),
+  errorMessage: Schema.NullOr(Schema.String),
+  createdAt: IsoDateTime,
+  updatedAt: IsoDateTime,
+  lastActiveAt: Schema.NullOr(IsoDateTime),
+});
+export type ManagedSandbox = typeof ManagedSandbox.Type;
+
+/**
+ * One-time connection credentials returned immediately after creating or resuming a sandbox.
+ * Never persisted in `sandbox.list` read models.
+ */
+export const SandboxConnectionBootstrap = Schema.Struct({
+  environmentId: EnvironmentId,
+  label: TrimmedNonEmptyString,
+  httpBaseUrl: TrimmedNonEmptyString,
+  wsBaseUrl: TrimmedNonEmptyString,
+  token: TrimmedNonEmptyString,
+});
+export type SandboxConnectionBootstrap = typeof SandboxConnectionBootstrap.Type;
+
+export const SandboxListInput = Schema.Struct({
+  includeDestroyed: Schema.optionalKey(Schema.Boolean),
+});
+export type SandboxListInput = typeof SandboxListInput.Type;
+
+export const SandboxListResult = Schema.Struct({
+  sandboxes: Schema.Array(ManagedSandbox),
+});
+export type SandboxListResult = typeof SandboxListResult.Type;
+
+export const SandboxCreateInput = Schema.Struct({
+  providerId: Schema.optionalKey(SandboxProviderId),
+  projectId: Schema.optionalKey(ProjectId),
+  projectTitle: Schema.optionalKey(TrimmedNonEmptyString),
+  repoUrl: Schema.optionalKey(TrimmedNonEmptyString),
+  branch: Schema.optionalKey(TrimmedNonEmptyString),
+  threadId: Schema.optionalKey(ThreadId),
+  label: Schema.optionalKey(TrimmedNonEmptyString),
+  spec: Schema.optionalKey(SandboxSpec),
+});
+export type SandboxCreateInput = typeof SandboxCreateInput.Type;
+
+export const SandboxCreateResult = Schema.Struct({
+  sandbox: ManagedSandbox,
+  connection: Schema.NullOr(SandboxConnectionBootstrap),
+});
+export type SandboxCreateResult = typeof SandboxCreateResult.Type;
+
+export const SandboxIdInput = Schema.Struct({
+  sandboxId: SandboxId,
+});
+export type SandboxIdInput = typeof SandboxIdInput.Type;
+
+export const SandboxPauseResult = Schema.Struct({
+  sandbox: ManagedSandbox,
+});
+export type SandboxPauseResult = typeof SandboxPauseResult.Type;
+
+export const SandboxResumeResult = Schema.Struct({
+  sandbox: ManagedSandbox,
+  connection: Schema.NullOr(SandboxConnectionBootstrap),
+});
+export type SandboxResumeResult = typeof SandboxResumeResult.Type;
+
+export const SandboxDestroyInput = Schema.Struct({
+  sandboxId: SandboxId,
+  force: Schema.optionalKey(Schema.Boolean),
+});
+export type SandboxDestroyInput = typeof SandboxDestroyInput.Type;
+
+export const SandboxDestroyResult = Schema.Struct({
+  sandboxId: SandboxId,
+});
+export type SandboxDestroyResult = typeof SandboxDestroyResult.Type;
+
+export const SandboxSnapshotInput = Schema.Struct({
+  sandboxId: SandboxId,
+  name: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(128))),
+});
+export type SandboxSnapshotInput = typeof SandboxSnapshotInput.Type;
+
+export const SandboxSnapshotResult = Schema.Struct({
+  sandbox: ManagedSandbox,
+  snapshotId: TrimmedNonEmptyString,
+});
+export type SandboxSnapshotResult = typeof SandboxSnapshotResult.Type;
+
+export const SandboxReconcileInput = Schema.Struct({
+  providerId: Schema.optionalKey(SandboxProviderId),
+});
+export type SandboxReconcileInput = typeof SandboxReconcileInput.Type;
+
+export const SandboxReconcileResult = Schema.Struct({
+  updated: Schema.Int,
+  orphansFound: Schema.Int,
+  sandboxes: Schema.Array(ManagedSandbox),
+});
+export type SandboxReconcileResult = typeof SandboxReconcileResult.Type;
+
+export const SandboxTestProviderInput = Schema.Struct({
+  providerId: Schema.optionalKey(SandboxProviderId),
+  provider: Schema.optionalKey(SandboxProviderConfig),
+});
+export type SandboxTestProviderInput = typeof SandboxTestProviderInput.Type;
+
+export const SandboxTestProviderResult = Schema.Struct({
+  ok: Schema.Boolean,
+  providerKind: SandboxProviderKind,
+  accountLabel: Schema.NullOr(Schema.String),
+  detail: Schema.String,
+});
+export type SandboxTestProviderResult = typeof SandboxTestProviderResult.Type;
+
+export class SandboxError extends Schema.TaggedError<SandboxError>()("SandboxError", {
+  operation: Schema.Literals([
+    "list",
+    "create",
+    "status",
+    "pause",
+    "resume",
+    "destroy",
+    "snapshot",
+    "reconcile",
+    "test",
+  ]),
+  code: Schema.Literals([
+    "provider_not_found",
+    "sandbox_not_found",
+    "concurrency_limit",
+    "missing_credentials",
+    "provider_request_failed",
+    "bootstrap_failed",
+    "invalid_state",
+    "unsupported",
+  ]),
+  detail: Schema.String,
+}) {
+  override get message(): string {
+    return this.detail;
+  }
+}
