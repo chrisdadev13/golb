@@ -131,28 +131,28 @@ async function pressModT(mac = false) {
 }
 
 describe("add surface launcher", () => {
-  it("opens the picker from chat with Cmd+T before any panel tabs exist", async () => {
+  it("opens a side chat directly with Cmd+T and keeps the picker on the plus button", async () => {
     using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");
-    const onAddTerminal = vi.fn();
-    const onEnterTab = vi.fn();
+    const onNewSideChat = vi.fn();
+    const onActivate = vi.fn();
     await using screen = await render(
       <RightPanelTabBar
         {...(panel(DIFF_SURFACE).props as RightPanelTabsProps)}
-        onEnterTab={onEnterTab}
+        onEnterTab={vi.fn()}
         chatTab="Chat"
-        surfaces={[]}
         activeSurfaceId={null}
         keybindings={DEFAULT_RESOLVED_KEYBINDINGS}
-        onAddTerminal={onAddTerminal}
+        onNewTab={onNewSideChat}
+        onActivate={onActivate}
       />,
     );
-    await expect.element(screen.getByRole("button", { name: "All changes" })).toBeVisible();
+    await screen.getByRole("button", { name: "All changes", exact: true }).click();
+    expect(onActivate).toHaveBeenCalledWith(DIFF_SURFACE);
     expect(await pressModT(true)).toBe(true);
+    expect(onNewSideChat).toHaveBeenCalledOnce();
+    await expect.element(page.getByRole("menu")).not.toBeInTheDocument();
+    await screen.getByRole("button", { name: "Add panel surface" }).click();
     await expect.element(page.getByRole("menu")).toBeVisible();
-    expect(onEnterTab).not.toHaveBeenCalled();
-    await userEvent.keyboard("t");
-    expect(onEnterTab).toHaveBeenCalledOnce();
-    expect(onAddTerminal).toHaveBeenCalledOnce();
   });
 
   it("keeps menu focus and surface shortcuts working when Mod+T is pressed again while the Add menu is open", async () => {

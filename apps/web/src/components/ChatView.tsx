@@ -345,7 +345,6 @@ import { NativeChildWorkDialog } from "./chat/NativeChildWorkDialog";
 import { ProviderSubagentBar } from "./chat/ProviderSubagentBar";
 import { getTriggerDisplayModelName } from "./chat/providerIconUtils";
 import { resolveScrollToEndClearance } from "./composerFooterLayout";
-import { selectThreadDiffPanelSelection, useDiffPanelStore } from "~/diffPanelStore";
 import { ChevronLeft } from "lucide-react";
 import { Button } from "./ui/button";
 import { ChatHeader } from "./chat/ChatHeader";
@@ -1267,9 +1266,6 @@ export default function ChatView(props: ChatViewProps) {
   const rightPanelState = useRightPanelStore((state) =>
     selectThreadRightPanelState(state.byThreadKey, activeThreadRef),
   );
-  const allChangesSelected = useDiffPanelStore(
-    (state) => selectThreadDiffPanelSelection(state.byThreadKey, activeThreadRef).kind === "branch",
-  );
   const shouldUsePlanSidebarSheet = prefersPlanSidebarSheet && rightPanelState.maximized !== true;
   const activeRightPanelSurface = useRightPanelStore((state) =>
     selectActiveRightPanelSurface(state.byThreadKey, activeThreadRef),
@@ -2048,10 +2044,17 @@ export default function ChatView(props: ChatViewProps) {
   const knownIsGitRepo = liveIsGitRepo ?? recallCheckoutIsRepo(environmentId, gitStatusCwd);
   const isGitRepo = knownIsGitRepo ?? true;
   // A plain folder holding tracked repositories has turn diffs without being a Git repository.
-  const diffAvailable =
-    isGitRepo ||
+  const hasRepositoryChanges =
+    knownIsGitRepo === true ||
     (activeProject?.trackedFolders?.length ?? 0) > 0 ||
     turnDiffSummaries.some((summary) => summary.repositories !== undefined);
+  const diffAvailable = knownIsGitRepo === undefined || hasRepositoryChanges;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- seeds the saved tab list when repository discovery confirms a diff is available
+  useEffect(() => {
+    if (activeThreadRef && !embedded && hasRepositoryChanges) {
+      useRightPanelStore.getState().ensureDefaultDiffTab(activeThreadRef);
+    }
+  }, [activeThreadRef, embedded, hasRepositoryChanges]);
   // Provider-native subagents cannot take messages; approvals and questions go to the top-level parent.
   const showProviderSubagentBar = isProviderSubagent;
   const composerMounted = !showProviderSubagentBar;
@@ -3239,7 +3242,23 @@ export default function ChatView(props: ChatViewProps) {
                   )
                 ? gt`Available once the thread's worktree is set up.`
                 : null;
-  const openSideChatStable = useStableCallback(() => void sideChat.open());
+  const newSideChatTab = useStableCallback(async () => {
+    if (!sideChat.available || sideChatDisabledReason) {
+      if (sideChatDisabledReason) toastManager.add({ type: "info", title: sideChatDisabledReason });
+      return;
+    }
+    if (
+      !activeThreadRef ||
+      !(await sideChat.open()) ||
+      currentRouteThreadKeyRef.current !== routeThreadKey
+    )
+      return;
+    const panel = useRightPanelStore.getState();
+    const tab = selectActiveRightPanelSurface(panel.byThreadKey, activeThreadRef);
+    if (tab?.kind !== "thread") return;
+    if (!rightPanelOpen) panel.setMaximized(activeThreadRef, true);
+    activateRightPanelSurfaceStable(tab);
+  });
   const openSurfaceInMainView = useOpenSurfaceInMainView(activeThreadRef);
   const sendSideChatStable = useStableCallback(sideChat.open);
   const { onConfirmRevertStable, onForkFromRunStable, onRevertTimelineTurnStable } =
@@ -3878,7 +3897,7 @@ export default function ChatView(props: ChatViewProps) {
     keybindings,
     getShortcutContext: getShortcutContextStable,
     shortcutsEnabled: !backgroundThread,
-    allChangesSelected,
+    onNewTab: newSideChatTab,
     selectionScope: activeThreadKey,
     environmentId: activeThread.environmentId,
     pendingSurfaceIds: pendingFileSurfaceIds,
@@ -3908,7 +3927,7 @@ export default function ChatView(props: ChatViewProps) {
     onAddPullRequest: addPullRequestSurfaceStable,
     onAddPullRequests: addPullRequestsSurfaceStable,
     onAddDevice: addDeviceSurfaceStable,
-    onAddSideChat: sideChatsOffered ? openSideChatStable : undefined,
+    onAddSideChat: sideChatsOffered ? newSideChatTab : undefined,
     browserAvailable: canOperatePreview && browserAvailable,
     terminalAvailable: activeProject !== null && canOperateTerminal,
     diffAvailable,

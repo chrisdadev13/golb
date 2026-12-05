@@ -144,7 +144,7 @@ export interface RightPanelTabsProps {
   inlineSize?: PreviewPanelInlineSize;
   layoutControls?: ReactNode;
   chatTab?: ReactNode;
-  allChangesSelected?: boolean;
+  onNewTab?: () => void;
   shortcutsEnabled?: boolean;
   selectionScope?: string | null;
   surfaces: readonly RightPanelSurface[];
@@ -1188,6 +1188,9 @@ function RightPanelTab(
       style={{ transform: translation, transition }}
       className={cn(
         "cursor-pointer group/tab relative isolate flex h-6 max-w-36 shrink-0 items-center gap-0.5 rounded-md pr-2 pl-1.5 text-xs",
+        "in-data-thread-tabs:h-full in-data-thread-tabs:rounded-none in-data-thread-tabs:border-b-2 in-data-thread-tabs:border-transparent in-data-thread-tabs:px-3",
+        props.active &&
+          "in-data-thread-tabs:border-b-foreground in-data-thread-tabs:bg-transparent",
         props.ownsDesktopTitleBar && "[-webkit-app-region:no-drag]",
         props.active
           ? "bg-accent text-foreground"
@@ -1364,6 +1367,15 @@ export function RightPanelTabBar({
 
   const addSurfaceMenuBlocked = () =>
     !addSurfaceMenuOpen && document.querySelector(LAUNCHER_SHORTCUT_BLOCKING_LAYERS) !== null;
+  const newTab = (focusTrigger: boolean) => {
+    if (props.onNewTab) {
+      setAddSurfaceMenuOpen(false);
+      props.onNewTab();
+    } else if (!addSurfaceMenuOpen) {
+      if (focusTrigger) addSurfaceTriggerRef.current?.focus();
+      setAddSurfaceMenuOpen(true);
+    }
+  };
   const onNewSurfaceKeyDown = useEffectEvent((event: KeyboardEvent) => {
     if (
       event.defaultPrevented ||
@@ -1380,15 +1392,12 @@ export function RightPanelTabBar({
     if (addSurfaceMenuBlocked()) return;
     event.preventDefault();
     event.stopPropagation();
-    if (!event.repeat && !addSurfaceMenuOpen) {
-      addSurfaceTriggerRef.current?.focus();
-      setAddSurfaceMenuOpen(true);
-    }
+    if (!event.repeat) newTab(true);
   });
   // Forwarded from a focused browser page. Focusing the trigger here would let ChatView's
   // window-focus handler see a plain button and refocus the composer, closing the menu.
   const onMenuAction = useEffectEvent((action: string) => {
-    if (action === "rightPanel.new" && !addSurfaceMenuBlocked()) setAddSurfaceMenuOpen(true);
+    if (action === "rightPanel.new" && !addSurfaceMenuBlocked()) newTab(false);
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes document keydown and the desktop menu action (forwarded from a focused browser page) for the new surface shortcut for the visible tab bar
   useEffect(() => {
@@ -1620,6 +1629,7 @@ export function RightPanelTabBar({
         ownsDesktopTitleBar && !inChatHeader && "wco:pr-(--workspace-native-controls-inset)",
         props.mode === "inline" && props.maximized && COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
       )}
+      data-thread-tabs={props.chatTab ? "" : undefined}
       data-right-panel-tabbar
     >
       <div ref={attachTabStrip} className="flex h-full min-w-0 max-w-max flex-1 items-center gap-1">
@@ -1641,16 +1651,6 @@ export function RightPanelTabBar({
         >
           <div className="flex h-full w-max min-w-full items-center gap-1 in-data-dragging-selection:overflow-x-clip">
             {props.chatTab}
-            {props.chatTab &&
-            props.diffAvailable &&
-            !(
-              props.allChangesSelected && props.surfaces.some((surface) => surface.kind === "diff")
-            ) ? (
-              <Button variant="ghost-muted" size="xs" onClick={() => openTab(props.onAddDiff)}>
-                <FileDiff />
-                {gt`All changes`}
-              </Button>
-            ) : null}
             <SortableTabList
               key={props.selectionScope}
               surfaces={props.surfaces}
@@ -1675,7 +1675,7 @@ export function RightPanelTabBar({
                     tabListRef={tabListRef}
                     pending={props.pendingSurfaceIds.has(surface.id)}
                     title={
-                      props.chatTab && surface.kind === "diff" && props.allChangesSelected
+                      props.chatTab && surface.kind === "diff"
                         ? gt`All changes`
                         : surfaceTitle(
                             surface,

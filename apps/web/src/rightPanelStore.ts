@@ -166,6 +166,7 @@ export interface ThreadRightPanelState {
   isOpen: boolean;
   activeSurfaceId: string | null;
   surfaces: RightPanelSurface[];
+  defaultDiffTabAdded?: true;
   dismissedDeviceSurfaceIds?: string[];
   maximized?: true;
   proactiveDiffTurnId?: RunId;
@@ -186,6 +187,7 @@ interface RightPanelStoreState {
   closeRevisionByThreadKey: Record<string, number>;
   /** Panel terminals the server last listed, per thread and terminal manager snapshot. */
   terminalObservationsByThreadKey: Record<string, PanelTerminalObservation>;
+  ensureDefaultDiffTab: (ref: ScopedThreadRef) => void;
   getUserActionRevision: (ref: ScopedThreadRef) => number;
   markUserAction: (ref: ScopedThreadRef) => number;
   /** Refused if the user chose a panel after expectedUserActionRevision was read. */
@@ -494,6 +496,7 @@ const updateThreadStateMap = (
     !next.isOpen &&
     next.activeSurfaceId === null &&
     next.surfaces.length === 0 &&
+    !next.defaultDiffTabAdded &&
     !next.dismissedDeviceSurfaceIds?.length &&
     next.proactiveDiffTurnId === undefined
   ) {
@@ -853,6 +856,9 @@ export function migratePersistedRightPanelState(persistedState: unknown): {
                   isOpen,
                   surfaces,
                   activeSurfaceId,
+                  ...(validThreadState?.defaultDiffTabAdded === true
+                    ? { defaultDiffTabAdded: true as const }
+                    : {}),
                   ...(typeof validThreadState?.proactiveDiffTurnId === "string"
                     ? { proactiveDiffTurnId: RunId.make(validThreadState.proactiveDiffTurnId) }
                     : {}),
@@ -906,6 +912,18 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
       userActionRevisionByThreadKey: {},
       closeRevisionByThreadKey: {},
       terminalObservationsByThreadKey: {},
+      ensureDefaultDiffTab: (ref) =>
+        set((state) => {
+          const key = scopedThreadKey(ref);
+          if (state.byThreadKey[key]?.defaultDiffTabAdded) return state;
+          return automaticUpdate(state, key, (thread) => ({
+            ...thread,
+            defaultDiffTabAdded: true,
+            surfaces: thread.surfaces.some((surface) => surface.kind === "diff")
+              ? thread.surfaces
+              : [singletonSurface("diff"), ...thread.surfaces],
+          }));
+        }),
       getUserActionRevision: (ref) =>
         get().userActionRevisionByThreadKey[scopedThreadKey(ref)] ?? 0,
       markUserAction: (ref) => {

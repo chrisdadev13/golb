@@ -274,7 +274,9 @@ export const ChatHeader = memo(function ChatHeader({
       ref={breadcrumbContainerRef}
       className={cn(
         "flex min-w-0 flex-1 items-center gap-2 sm:gap-3",
-        inTabBar ? "max-w-44 flex-initial rounded-md bg-accent px-2 sm:max-w-80" : "pr-10",
+        inTabBar
+          ? "h-full max-w-44 flex-initial border-b-2 border-foreground px-3 sm:max-w-80"
+          : "pr-10",
       )}
       onContextMenu={handleHeaderContextMenu}
     >
