@@ -453,6 +453,7 @@ const make = Effect.gen(function* () {
       spec: provider.defaultSpec,
       ...(provider.defaultRegion ? { region: provider.defaultRegion } : {}),
       ...(defaultSnapshotId ? { snapshotId: defaultSnapshotId } : {}),
+      ...(provider.defaultIngressMode ? { ingressMode: provider.defaultIngressMode } : {}),
       idleSleepMinutes: provider.defaultIdleSleepMinutes,
       maxLifetimeMinutes: provider.maxLifetimeMinutes,
     });
@@ -492,6 +493,7 @@ const make = Effect.gen(function* () {
         idleSleepMinutes: finalSpec.idleSleepMinutes,
         maxLifetimeMinutes: finalSpec.maxLifetimeMinutes,
         destroyOnSettle: finalSpec.destroyOnSettle,
+        ...(finalSpec.ingressMode === "tunnel" ? { ingressMode: finalSpec.ingressMode } : {}),
         ...(finalSpec.envVars.length > 0 ? { envVars: [...finalSpec.envVars] } : {}),
       },
       snapshotId: finalSpec.snapshotId ?? null,
@@ -528,6 +530,7 @@ const make = Effect.gen(function* () {
       branch: effectiveBranch,
       envVars: runtimeEnvVars,
       handoff: handoff?.payload,
+      ingressMode: finalSpec.ingressMode,
     });
     const driver = yield* buildDriver(provider);
     const label =
@@ -662,6 +665,7 @@ const make = Effect.gen(function* () {
       repoUrl: existing.repoUrl ?? undefined,
       branch: existing.branch ?? undefined,
       envVars: runtimeEnvVars,
+      ingressMode: existing.spec.ingressMode ?? provider.defaultIngressMode,
     });
     const driver = yield* buildDriver(provider);
     const resumed = yield* driver.resume(existing.externalId, {

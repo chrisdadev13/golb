@@ -6,12 +6,15 @@ import {
   type EnvironmentId,
   ExecutionEnvironmentDescriptor,
   type SandboxEnvEntry,
+  type SandboxIngressMode,
 } from "@t3tools/contracts";
 import * as Clock from "effect/Clock";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
+
+import { buildSandboxTunnelBootstrapSnippet } from "./sandboxTunnel.ts";
 
 export const T3_SANDBOX_PORT = 3773;
 export const MAX_INLINE_HANDOFF_BUNDLE_BYTES = 2 * 1024 * 1024;
@@ -127,7 +130,11 @@ export function buildSandboxBootstrapScript(input: {
   readonly branch?: string | undefined;
   readonly envVars?: ReadonlyArray<SandboxEnvEntry> | undefined;
   readonly handoff?: SandboxHandoffPayload | undefined;
+  readonly ingressMode?: SandboxIngressMode | undefined;
+  readonly tunnelToken?: string | undefined;
 }): string {
+  const ingressMode: SandboxIngressMode = input.ingressMode ?? "direct";
+  const bindHost = ingressMode === "tunnel" ? "127.0.0.1" : "0.0.0.0";
   const lines: string[] = [
     "set -eu",
     'export PATH="$HOME/.local/bin:$HOME/.t3/bin:/usr/local/bin:$PATH"',
@@ -172,11 +179,22 @@ export function buildSandboxBootstrapScript(input: {
     "if command -v t3 >/dev/null 2>&1; then",
     `  if ! curl -fsS "http://127.0.0.1:\${T3_PORT}${SANDBOX_WELL_KNOWN_PATH}" >/dev/null 2>&1; then`,
     '    cd "$WORKSPACE_DIR"',
-    `    ${bootstrapEnvPrefix}T3CODE_LAN=true nohup t3 serve --port "$T3_PORT" --host 0.0.0.0 --no-browser >/tmp/t3-sandbox.log 2>&1 </dev/null &`,
+    ingressMode === "tunnel"
+      ? `    ${bootstrapEnvPrefix}nohup t3 serve --port "$T3_PORT" --host ${bindHost} --no-browser >/tmp/t3-sandbox.log 2>&1 </dev/null &`
+      : `    ${bootstrapEnvPrefix}T3CODE_LAN=true nohup t3 serve --port "$T3_PORT" --host ${bindHost} --no-browser >/tmp/t3-sandbox.log 2>&1 </dev/null &`,
     "    echo $! > /tmp/t3-sandbox.pid",
     "  fi",
     "fi",
   );
+
+  if (ingressMode === "tunnel") {
+    lines.push(
+      buildSandboxTunnelBootstrapSnippet({
+        t3Port: input.t3Port,
+        tunnelToken: input.tunnelToken,
+      }),
+    );
+  }
 
   return lines.join("\n");
 }
