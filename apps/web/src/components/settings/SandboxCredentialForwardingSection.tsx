@@ -10,6 +10,7 @@ import { useState } from "react";
 
 import { Button } from "../ui/button";
 import { Switch } from "../ui/switch";
+import { SettingsGroup } from "./SettingsGroup";
 import { SecretSourceInput, useSecretSources } from "./SecretSourceInput";
 
 type SecretDraftState =
@@ -136,8 +137,8 @@ export function SandboxCredentialForwardingSection(props: {
   };
 
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-border/70 p-4">
-      <div className="flex items-start gap-2 rounded-md bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
+    <SettingsGroup>
+      <div className="flex items-start gap-2 px-4 py-3 text-xs text-muted-foreground">
         <ShieldCheckIcon className="mt-0.5 size-3.5 shrink-0" />
         <span>
           <T>
@@ -147,7 +148,7 @@ export function SandboxCredentialForwardingSection(props: {
         </span>
       </div>
 
-      <div className="flex flex-col divide-y divide-border/60">
+      <div className="flex flex-col divide-y divide-border/50 px-4">
         {rows.map((row) => {
           const enabled = toggles[row.toggleField];
           const savedSecret = props.profile[row.secretField];
@@ -208,17 +209,17 @@ export function SandboxCredentialForwardingSection(props: {
         })}
       </div>
 
-      <div className="flex justify-end pt-1">
+      <div className="flex justify-end px-4 py-3">
         <Button
           type="button"
           size="sm"
-          variant="default"
+          variant="outline"
           disabled={!allValid || props.saving}
           onClick={handleSave}
         >
           <T>Save credential profile</T>
         </Button>
       </div>
-    </div>
+    </SettingsGroup>
   );
 }
