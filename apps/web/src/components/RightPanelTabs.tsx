@@ -56,6 +56,7 @@ import {
   Globe2,
   MessagesSquare,
   Plus,
+  X,
   TerminalSquare,
   Volume2Icon,
   VolumeOffIcon,
@@ -101,7 +102,6 @@ import {
 } from "~/components/ui/menu";
 import { useBrowserDefaults } from "~/browser/browserDefaults";
 import { ScrollArea } from "~/components/ui/scroll-area";
-import { PanelTabCloseButton } from "~/components/ui/panel-tab-close-button";
 import { faviconUrlForOrigin } from "@t3tools/shared/favicon";
 import { useTheme } from "~/hooks/useTheme";
 import { useDeviceState } from "~/state/device";
@@ -112,7 +112,7 @@ import {
   useSharedPullRequestSummary,
 } from "~/state/pullRequests";
 import { useEnvironmentQuery } from "~/state/query";
-import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "~/workspaceTitlebar";
+import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS, WORKSPACE_TAB_CLASS } from "~/workspaceTitlebar";
 
 import { PreviewPanelShell, type PreviewPanelMode } from "./preview/PreviewPanelShell";
 import { FaviconImage } from "./preview/PreviewFaviconIcon";
@@ -144,6 +144,7 @@ export interface RightPanelTabsProps {
   inlineSize?: PreviewPanelInlineSize;
   layoutControls?: ReactNode;
   chatTab?: ReactNode;
+  hideTabBar?: boolean;
   onNewTab?: () => void;
   shortcutsEnabled?: boolean;
   selectionScope?: string | null;
@@ -1075,7 +1076,10 @@ function RightPanelTab(
   const sideChatState = sideChatTabState(sideChatShell);
   const content = (
     <>
-      <PanelTabCloseButton label={gt`Close ${{ title }}`} onClick={() => onClose(surface)}>
+      <span
+        aria-hidden
+        className="pointer-events-none relative flex size-3.5 shrink-0 items-center justify-center"
+      >
         <SurfaceIcon
           surface={surface}
           previewUrl={props.previewUrl}
@@ -1090,7 +1094,7 @@ function RightPanelTab(
             aria-hidden
           />
         ) : null}
-      </PanelTabCloseButton>
+      </span>
       {audio === "none" || !audioRuntimeTabId ? null : (
         <SharedTooltipTrigger
           render={
@@ -1145,7 +1149,7 @@ function RightPanelTab(
                   onStartRename(surface.id);
                 }
               }}
-              className="cursor-pointer flex min-w-0 items-center before:absolute before:inset-0 before:-z-10 before:rounded-md"
+              className="cursor-pointer flex h-full min-w-0 flex-1 items-center before:absolute before:inset-0 before:-z-10 before:rounded-md"
               aria-pressed={props.active || props.selected}
               aria-label={
                 sideChatState === null
@@ -1170,6 +1174,14 @@ function RightPanelTab(
           }
         />
       )}
+      <button
+        type="button"
+        aria-label={gt`Close ${{ title }}`}
+        onClick={() => onClose(surface)}
+        className="ml-auto flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-sm opacity-0 hover:bg-muted focus-visible:opacity-100 group-hover/tab:opacity-100 group-focus-within/tab:opacity-100 pointer-coarse:opacity-100"
+      >
+        <X className="size-3.5" />
+      </button>
     </>
   );
   return (
@@ -1187,14 +1199,9 @@ function RightPanelTab(
       ref={setNodeRef}
       style={{ transform: translation, transition }}
       className={cn(
-        "cursor-pointer group/tab relative isolate flex h-6 max-w-36 shrink-0 items-center gap-0.5 rounded-md pr-2 pl-1.5 text-xs",
-        "in-data-thread-tabs:h-full in-data-thread-tabs:rounded-none in-data-thread-tabs:border-b-2 in-data-thread-tabs:border-transparent in-data-thread-tabs:px-3",
-        props.active &&
-          "in-data-thread-tabs:border-b-foreground in-data-thread-tabs:bg-transparent",
+        WORKSPACE_TAB_CLASS,
+        "cursor-pointer",
         props.ownsDesktopTitleBar && "[-webkit-app-region:no-drag]",
-        props.active
-          ? "bg-accent text-foreground"
-          : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
         props.selected &&
           "bg-primary/15 text-foreground ring-1 ring-inset ring-primary/50 hover:bg-primary/20",
         props.selected &&
@@ -1385,7 +1392,7 @@ export function RightPanelTabBar({
       return;
     if (
       resolveShortcutCommand(event, props.keybindings, {
-        context: { ...props.getShortcutContext(), rightPanelOpen: !inChatHeader },
+        context: { rightPanelOpen: !inChatHeader, ...props.getShortcutContext() },
       }) !== "rightPanel.new"
     )
       return;
@@ -1572,7 +1579,7 @@ export function RightPanelTabBar({
   // A newly active tab, or tabs that start overflowing, can sit outside the scrolled strip.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scrolls the active tab DOM node into view after it changes or the tab strip starts overflowing
   useEffect(() => {
-    if (!props.activeSurfaceId || !tabScrollState.hasOverflow) return;
+    if (!tabScrollState.hasOverflow) return;
     const activeTab = tabListRef.current?.querySelector<HTMLElement>("[data-active-tab='true']");
     activeTab?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [props.activeSurfaceId, tabScrollState.hasOverflow]);
@@ -1621,7 +1628,7 @@ export function RightPanelTabBar({
       className={cn(
         "flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center gap-1 pl-2",
         inChatHeader
-          ? "min-w-0 flex-1 pr-24"
+          ? "min-w-0 flex-1 pl-0"
           : props.mode === "inline" && !props.layoutControls
             ? "pr-28"
             : "pr-3",
@@ -1629,7 +1636,16 @@ export function RightPanelTabBar({
         ownsDesktopTitleBar && !inChatHeader && "wco:pr-(--workspace-native-controls-inset)",
         props.mode === "inline" && props.maximized && COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
       )}
-      data-thread-tabs={props.chatTab ? "" : undefined}
+      onMouseDown={inChatHeader && focusedSurface ? preventThumbButtonFocus : undefined}
+      onMouseUp={
+        inChatHeader && focusedSurface
+          ? (event) =>
+              takeThumbButtonNavigation(
+                event,
+                focusedSurface.kind === "preview" ? dispatchPreviewAction : undefined,
+              )
+          : undefined
+      }
       data-right-panel-tabbar
     >
       <div ref={attachTabStrip} className="flex h-full min-w-0 max-w-max flex-1 items-center gap-1">
@@ -1884,7 +1900,7 @@ export function RightPanelTabs({ children, ...props }: RightPanelTabsProps) {
         )
       }
     >
-      <RightPanelTabBar {...props} />
+      {props.hideTabBar ? null : <RightPanelTabBar {...props} />}
       <div className="flex min-h-0 flex-1 flex-col" data-right-panel-surface-content>
         {props.activeSurfaceId === null ? (
           <RightPanelEmptyState
