@@ -132,6 +132,7 @@ import { nativeLanguageName, SYSTEM_LANGUAGE } from "@t3tools/client-runtime/loc
 import { SUPPORTED_LOCALES } from "../../i18n/locales";
 import { BackgroundActivitySettingsRow } from "./BackgroundActivitySettings";
 import { AdvancedSettings } from "./AdvancedSettings";
+import { FoldedSettingsSection } from "./FoldedSettingsSection";
 import { PullRequestLinksOpenInAppSetting } from "./IntegrationsSettings";
 import { StorageCleanupSections } from "./StorageSettings";
 import { UpdateTrackSwitchDialog } from "./UpdateTrackSwitchDialog";
@@ -877,6 +878,94 @@ export function GeneralSettingsPanel() {
 
   return (
     <SettingsPageContainer>
+      <SettingsSection id="display" title={gt`Display`}>
+        <SettingsRow
+          {...setting("language")}
+          description={<T>System default follows your browser or OS language.</T>}
+          resetAction={
+            settings.language !== DEFAULT_UNIFIED_SETTINGS.language ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset language to default`}
+                onClick={() =>
+                  updateSettings({
+                    language: DEFAULT_UNIFIED_SETTINGS.language,
+                  })
+                }
+              />
+            ) : null
+          }
+          control={
+            <Select
+              value={languageValue}
+              onValueChange={(value) => {
+                if (value) {
+                  updateSettings({ language: value });
+                }
+              }}
+            >
+              <SelectTrigger size="sm" className="w-full sm:w-40" aria-label={gt`Language`}>
+                <SelectValue>
+                  {languageValue === SYSTEM_LANGUAGE
+                    ? m(TIMESTAMP_FORMAT_LABELS.locale)
+                    : nativeLanguageName(languageValue)}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectPopup align="end" alignItemWithTrigger={false}>
+                <SelectItem hideIndicator value={SYSTEM_LANGUAGE}>
+                  {m(TIMESTAMP_FORMAT_LABELS.locale)}
+                </SelectItem>
+                {SUPPORTED_LOCALES.map((locale) => (
+                  <SelectItem hideIndicator key={locale} value={locale}>
+                    {nativeLanguageName(locale)}
+                  </SelectItem>
+                ))}
+              </SelectPopup>
+            </Select>
+          }
+        />
+        <SettingsRow
+          {...setting("time-format")}
+          description={<T>System default follows your browser or OS clock preference.</T>}
+          resetAction={
+            settings.timestampFormat !== DEFAULT_UNIFIED_SETTINGS.timestampFormat ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset time format to default`}
+                onClick={() =>
+                  updateSettings({
+                    timestampFormat: DEFAULT_UNIFIED_SETTINGS.timestampFormat,
+                  })
+                }
+              />
+            ) : null
+          }
+          control={
+            <Select
+              value={settings.timestampFormat}
+              onValueChange={(value) => {
+                if (value === "locale" || value === "12-hour" || value === "24-hour") {
+                  updateSettings({ timestampFormat: value });
+                }
+              }}
+            >
+              <SelectTrigger size="sm" className="w-full sm:w-40" aria-label={gt`Timestamp format`}>
+                <SelectValue>{m(TIMESTAMP_FORMAT_LABELS[settings.timestampFormat])}</SelectValue>
+              </SelectTrigger>
+              <SelectPopup align="end" alignItemWithTrigger={false}>
+                <SelectItem hideIndicator value="locale">
+                  {m(TIMESTAMP_FORMAT_LABELS.locale)}
+                </SelectItem>
+                <SelectItem hideIndicator value="12-hour">
+                  {m(TIMESTAMP_FORMAT_LABELS["12-hour"])}
+                </SelectItem>
+                <SelectItem hideIndicator value="24-hour">
+                  {m(TIMESTAMP_FORMAT_LABELS["24-hour"])}
+                </SelectItem>
+              </SelectPopup>
+            </Select>
+          }
+        />
+      </SettingsSection>
+
       <SettingsSection id="notifications" title={gt`Notifications`}>
         <NotificationSettings />
         <SettingsRow
@@ -898,7 +987,6 @@ export function GeneralSettingsPanel() {
       </SettingsSection>
 
       <SettingsSection id="sidebar" title={gt`Sidebar`}>
-        <SidebarNavigationSettings />
         <SettingsRow
           {...setting("project-grouping")}
           description={<T>Combine matching repositories across environments.</T>}
@@ -974,92 +1062,46 @@ export function GeneralSettingsPanel() {
             </Select>
           }
         />
-        <SettingsRow
-          {...setting("working-shelf")}
-          description={
-            <T>
-              Fold working and monitoring threads into a Working section. They return to the top of
-              the inbox when they need you. The boring sidebar in Labs has no Working section.
-            </T>
-          }
-          resetAction={
-            settings.sidebarWorkingShelfEnabled !==
-            DEFAULT_UNIFIED_SETTINGS.sidebarWorkingShelfEnabled ? (
-              <SettingResetButton
-                ariaLabel={gt`Reset working section to default`}
-                onClick={() =>
-                  updateSettings({
-                    sidebarWorkingShelfEnabled: DEFAULT_UNIFIED_SETTINGS.sidebarWorkingShelfEnabled,
-                  })
+        <AdvancedSettings
+          targetIds={[setting("navigation-entries").id, setting("working-shelf").id]}
+        >
+          <SidebarNavigationSettings />
+          <SettingsRow
+            {...setting("working-shelf")}
+            description={
+              <T>
+                Fold working and monitoring threads into a Working section. They return to the top
+                of the inbox when they need you. The boring sidebar in Labs has no Working section.
+              </T>
+            }
+            resetAction={
+              settings.sidebarWorkingShelfEnabled !==
+              DEFAULT_UNIFIED_SETTINGS.sidebarWorkingShelfEnabled ? (
+                <SettingResetButton
+                  ariaLabel={gt`Reset working section to default`}
+                  onClick={() =>
+                    updateSettings({
+                      sidebarWorkingShelfEnabled:
+                        DEFAULT_UNIFIED_SETTINGS.sidebarWorkingShelfEnabled,
+                    })
+                  }
+                />
+              ) : null
+            }
+            control={
+              <Switch
+                checked={settings.sidebarWorkingShelfEnabled}
+                onCheckedChange={(checked) =>
+                  updateSettings({ sidebarWorkingShelfEnabled: Boolean(checked) })
                 }
+                aria-label={gt`Working section`}
               />
-            ) : null
-          }
-          control={
-            <Switch
-              checked={settings.sidebarWorkingShelfEnabled}
-              onCheckedChange={(checked) =>
-                updateSettings({ sidebarWorkingShelfEnabled: Boolean(checked) })
-              }
-              aria-label={gt`Working section`}
-            />
-          }
-        />
+            }
+          />
+        </AdvancedSettings>
       </SettingsSection>
 
       <SettingsSection id="confirmations" title={gt`Confirmations`}>
-        <SettingsRow
-          {...setting("unpin-confirmation")}
-          description={<T>Ask before unpinning a thread from the pinned section.</T>}
-          resetAction={
-            settings.confirmThreadUnpin !== DEFAULT_UNIFIED_SETTINGS.confirmThreadUnpin ? (
-              <SettingResetButton
-                ariaLabel={gt`Reset unpin confirmation to default`}
-                onClick={() =>
-                  updateSettings({
-                    confirmThreadUnpin: DEFAULT_UNIFIED_SETTINGS.confirmThreadUnpin,
-                  })
-                }
-              />
-            ) : null
-          }
-          control={
-            <Switch
-              checked={settings.confirmThreadUnpin}
-              onCheckedChange={(checked) =>
-                updateSettings({ confirmThreadUnpin: Boolean(checked) })
-              }
-              aria-label={gt`Confirm thread unpinning`}
-            />
-          }
-        />
-        <SettingsRow
-          {...setting("archive-confirmation")}
-          description={
-            <T>Require a second click on the inline archive action before a thread is archived.</T>
-          }
-          resetAction={
-            settings.confirmThreadArchive !== DEFAULT_UNIFIED_SETTINGS.confirmThreadArchive ? (
-              <SettingResetButton
-                ariaLabel={gt`Reset archive confirmation to default`}
-                onClick={() =>
-                  updateSettings({
-                    confirmThreadArchive: DEFAULT_UNIFIED_SETTINGS.confirmThreadArchive,
-                  })
-                }
-              />
-            ) : null
-          }
-          control={
-            <Switch
-              checked={settings.confirmThreadArchive}
-              onCheckedChange={(checked) =>
-                updateSettings({ confirmThreadArchive: Boolean(checked) })
-              }
-              aria-label={gt`Confirm thread archiving`}
-            />
-          }
-        />
         <SettingsRow
           {...setting("delete-confirmation")}
           description={<T>Ask before deleting a thread and its chat history.</T>}
@@ -1153,94 +1195,64 @@ export function GeneralSettingsPanel() {
             }
           />
         ) : null}
-      </SettingsSection>
-
-      <SettingsSection id="display" title={gt`Display`}>
-        <SettingsRow
-          {...setting("language")}
-          description={<T>System default follows your browser or OS language.</T>}
-          resetAction={
-            settings.language !== DEFAULT_UNIFIED_SETTINGS.language ? (
-              <SettingResetButton
-                ariaLabel={gt`Reset language to default`}
-                onClick={() =>
-                  updateSettings({
-                    language: DEFAULT_UNIFIED_SETTINGS.language,
-                  })
+        <AdvancedSettings
+          targetIds={[setting("unpin-confirmation").id, setting("archive-confirmation").id]}
+        >
+          <SettingsRow
+            {...setting("unpin-confirmation")}
+            description={<T>Ask before unpinning a thread from the pinned section.</T>}
+            resetAction={
+              settings.confirmThreadUnpin !== DEFAULT_UNIFIED_SETTINGS.confirmThreadUnpin ? (
+                <SettingResetButton
+                  ariaLabel={gt`Reset unpin confirmation to default`}
+                  onClick={() =>
+                    updateSettings({
+                      confirmThreadUnpin: DEFAULT_UNIFIED_SETTINGS.confirmThreadUnpin,
+                    })
+                  }
+                />
+              ) : null
+            }
+            control={
+              <Switch
+                checked={settings.confirmThreadUnpin}
+                onCheckedChange={(checked) =>
+                  updateSettings({ confirmThreadUnpin: Boolean(checked) })
                 }
+                aria-label={gt`Confirm thread unpinning`}
               />
-            ) : null
-          }
-          control={
-            <Select
-              value={languageValue}
-              onValueChange={(value) => {
-                if (value) {
-                  updateSettings({ language: value });
+            }
+          />
+          <SettingsRow
+            {...setting("archive-confirmation")}
+            description={
+              <T>
+                Require a second click on the inline archive action before a thread is archived.
+              </T>
+            }
+            resetAction={
+              settings.confirmThreadArchive !== DEFAULT_UNIFIED_SETTINGS.confirmThreadArchive ? (
+                <SettingResetButton
+                  ariaLabel={gt`Reset archive confirmation to default`}
+                  onClick={() =>
+                    updateSettings({
+                      confirmThreadArchive: DEFAULT_UNIFIED_SETTINGS.confirmThreadArchive,
+                    })
+                  }
+                />
+              ) : null
+            }
+            control={
+              <Switch
+                checked={settings.confirmThreadArchive}
+                onCheckedChange={(checked) =>
+                  updateSettings({ confirmThreadArchive: Boolean(checked) })
                 }
-              }}
-            >
-              <SelectTrigger size="sm" className="w-full sm:w-40" aria-label={gt`Language`}>
-                <SelectValue>
-                  {languageValue === SYSTEM_LANGUAGE
-                    ? m(TIMESTAMP_FORMAT_LABELS.locale)
-                    : nativeLanguageName(languageValue)}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectPopup align="end" alignItemWithTrigger={false}>
-                <SelectItem hideIndicator value={SYSTEM_LANGUAGE}>
-                  {m(TIMESTAMP_FORMAT_LABELS.locale)}
-                </SelectItem>
-                {SUPPORTED_LOCALES.map((locale) => (
-                  <SelectItem hideIndicator key={locale} value={locale}>
-                    {nativeLanguageName(locale)}
-                  </SelectItem>
-                ))}
-              </SelectPopup>
-            </Select>
-          }
-        />
-        <SettingsRow
-          {...setting("time-format")}
-          description={<T>System default follows your browser or OS clock preference.</T>}
-          resetAction={
-            settings.timestampFormat !== DEFAULT_UNIFIED_SETTINGS.timestampFormat ? (
-              <SettingResetButton
-                ariaLabel={gt`Reset time format to default`}
-                onClick={() =>
-                  updateSettings({
-                    timestampFormat: DEFAULT_UNIFIED_SETTINGS.timestampFormat,
-                  })
-                }
+                aria-label={gt`Confirm thread archiving`}
               />
-            ) : null
-          }
-          control={
-            <Select
-              value={settings.timestampFormat}
-              onValueChange={(value) => {
-                if (value === "locale" || value === "12-hour" || value === "24-hour") {
-                  updateSettings({ timestampFormat: value });
-                }
-              }}
-            >
-              <SelectTrigger size="sm" className="w-full sm:w-40" aria-label={gt`Timestamp format`}>
-                <SelectValue>{m(TIMESTAMP_FORMAT_LABELS[settings.timestampFormat])}</SelectValue>
-              </SelectTrigger>
-              <SelectPopup align="end" alignItemWithTrigger={false}>
-                <SelectItem hideIndicator value="locale">
-                  {m(TIMESTAMP_FORMAT_LABELS.locale)}
-                </SelectItem>
-                <SelectItem hideIndicator value="12-hour">
-                  {m(TIMESTAMP_FORMAT_LABELS["12-hour"])}
-                </SelectItem>
-                <SelectItem hideIndicator value="24-hour">
-                  {m(TIMESTAMP_FORMAT_LABELS["24-hour"])}
-                </SelectItem>
-              </SelectPopup>
-            </Select>
-          }
-        />
+            }
+          />
+        </AdvancedSettings>
       </SettingsSection>
     </SettingsPageContainer>
   );
@@ -1336,36 +1348,6 @@ export function ChatSettingsPanel() {
             </Select>
           }
         />
-        <AdvancedSettings targetIds={[setting("skills-in-slash-menu").id]}>
-          <SettingsRow
-            {...setting("skills-in-slash-menu")}
-            description={gt`Also include skills in the / command menu. Skills always appear when you type $.`}
-            resetAction={
-              settings.showSkillsInSlashMenu !== DEFAULT_UNIFIED_SETTINGS.showSkillsInSlashMenu ? (
-                <SettingResetButton
-                  ariaLabel={gt`Reset skills in slash menu to default`}
-                  onClick={() =>
-                    updateSettings({
-                      showSkillsInSlashMenu: DEFAULT_UNIFIED_SETTINGS.showSkillsInSlashMenu,
-                    })
-                  }
-                />
-              ) : null
-            }
-            control={
-              <Switch
-                checked={settings.showSkillsInSlashMenu}
-                onCheckedChange={(checked) =>
-                  updateSettings({ showSkillsInSlashMenu: Boolean(checked) })
-                }
-                aria-label={gt`Show skills in slash menu`}
-              />
-            }
-          />
-        </AdvancedSettings>
-      </SettingsSection>
-
-      <SettingsSection id="follow-ups" title={gt`Follow-ups`}>
         <SettingsRow
           {...setting("follow-up-behavior")}
           description={
@@ -1416,9 +1398,37 @@ export function ChatSettingsPanel() {
             </Select>
           }
         />
+        <AdvancedSettings targetIds={[setting("skills-in-slash-menu").id]}>
+          <SettingsRow
+            {...setting("skills-in-slash-menu")}
+            description={gt`Also include skills in the / command menu. Skills always appear when you type $.`}
+            resetAction={
+              settings.showSkillsInSlashMenu !== DEFAULT_UNIFIED_SETTINGS.showSkillsInSlashMenu ? (
+                <SettingResetButton
+                  ariaLabel={gt`Reset skills in slash menu to default`}
+                  onClick={() =>
+                    updateSettings({
+                      showSkillsInSlashMenu: DEFAULT_UNIFIED_SETTINGS.showSkillsInSlashMenu,
+                    })
+                  }
+                />
+              ) : null
+            }
+            control={
+              <Switch
+                checked={settings.showSkillsInSlashMenu}
+                onCheckedChange={(checked) =>
+                  updateSettings({ showSkillsInSlashMenu: Boolean(checked) })
+                }
+                aria-label={gt`Show skills in slash menu`}
+              />
+            }
+          />
+        </AdvancedSettings>
       </SettingsSection>
 
-      <SettingsSection id="side-threads" title={gt`Subagents and side chats`}>
+      <SettingsSection id="activity" title={gt`Activity`}>
+        <ToolCallVisibilityRow />
         <SettingsRow
           {...setting("side-thread-open-target")}
           description={
@@ -1469,14 +1479,17 @@ export function ChatSettingsPanel() {
         />
       </SettingsSection>
 
-      <SettingsSection id="activity" title={gt`Activity`}>
-        <ToolCallVisibilityRow />
-      </SettingsSection>
-
-      <SettingsSection id="screen-reader" title={gt`Screen reader`}>
+      <FoldedSettingsSection
+        id="screen-reader"
+        targetIds={[
+          setting("screen-reader-announcements").id,
+          setting("screen-reader-window-title").id,
+        ]}
+        title={gt`Screen reader`}
+      >
         <ScreenReaderAnnouncementsRow />
         <ScreenReaderWindowTitleRow />
-      </SettingsSection>
+      </FoldedSettingsSection>
     </SettingsPageContainer>
   );
 }
@@ -1977,7 +1990,48 @@ export function ThreadsSettingsPanel() {
 
   return (
     <SettingsPageContainer>
-      <SettingsSection id="new-projects" title={gt`New projects`}>
+      <ProjectDefaultsSettings category="general" />
+
+      <SettingsSection id="usage-limits" title={gt`Usage limits`}>
+        <SettingsRow
+          serverScoped
+          {...setting("auto-resume-limited-threads")}
+          description={gt`Automatically resume threads when their usage limits reset. You can cancel auto-resume in each thread.`}
+          settingKeys={["autoResumeLimitedThreads"]}
+          control={
+            <ScopedSwitch
+              settingKeys={["autoResumeLimitedThreads"]}
+              checked={settings.autoResumeLimitedThreads}
+              onCheckedChange={(checked) =>
+                updateSettings({ autoResumeLimitedThreads: Boolean(checked) })
+              }
+              aria-label={gt`Resume after usage limits`}
+            />
+          }
+        />
+        <SettingsRow
+          serverScoped
+          {...setting("snooze-limited-threads")}
+          description={gt`Snooze threads until their usage limits reset. Enable auto-resume to continue the agent after the reset.`}
+          settingKeys={["snoozeLimitedThreads"]}
+          control={
+            <ScopedSwitch
+              settingKeys={["snoozeLimitedThreads"]}
+              checked={settings.snoozeLimitedThreads}
+              onCheckedChange={(checked) =>
+                updateSettings({ snoozeLimitedThreads: Boolean(checked) })
+              }
+              aria-label={gt`Snooze until limits reset`}
+            />
+          }
+        />
+      </SettingsSection>
+
+      <FoldedSettingsSection
+        id="new-projects"
+        targetIds={[setting("add-project-starts-in").id, setting("ghq-clone-layout").id]}
+        title={gt`New projects`}
+      >
         <SettingsRow
           serverScoped
           settingKeys={["addProjectBaseDirectory"]}
@@ -2033,53 +2087,28 @@ export function ThreadsSettingsPanel() {
             />
           }
         />
-      </SettingsSection>
-
-      <ProjectDefaultsSettings category="general" />
+      </FoldedSettingsSection>
 
       {!isProjectScope ? (
-        <SettingsSection id="snooze" title={gt`Snooze`}>
+        <FoldedSettingsSection
+          id="snooze"
+          targetIds={[setting("snooze-options").id]}
+          title={gt`Snooze`}
+        >
           <SnoozePresetsRow />
-        </SettingsSection>
+        </FoldedSettingsSection>
       ) : null}
 
-      <SettingsSection id="usage-limits" title={gt`Usage limits`}>
-        <SettingsRow
-          serverScoped
-          {...setting("auto-resume-limited-threads")}
-          description={gt`Automatically resume threads when their usage limits reset. You can cancel auto-resume in each thread.`}
-          settingKeys={["autoResumeLimitedThreads"]}
-          control={
-            <ScopedSwitch
-              settingKeys={["autoResumeLimitedThreads"]}
-              checked={settings.autoResumeLimitedThreads}
-              onCheckedChange={(checked) =>
-                updateSettings({ autoResumeLimitedThreads: Boolean(checked) })
-              }
-              aria-label={gt`Resume after usage limits`}
-            />
-          }
-        />
-        <SettingsRow
-          serverScoped
-          {...setting("snooze-limited-threads")}
-          description={gt`Snooze threads until their usage limits reset. Enable auto-resume to continue the agent after the reset.`}
-          settingKeys={["snoozeLimitedThreads"]}
-          control={
-            <ScopedSwitch
-              settingKeys={["snoozeLimitedThreads"]}
-              checked={settings.snoozeLimitedThreads}
-              onCheckedChange={(checked) =>
-                updateSettings({ snoozeLimitedThreads: Boolean(checked) })
-              }
-              aria-label={gt`Snooze until limits reset`}
-            />
-          }
-        />
-      </SettingsSection>
-
       {hasServerTargets ? (
-        <SettingsSection id="auto-settle" title={gt`Auto-settle`}>
+        <FoldedSettingsSection
+          id="auto-settle"
+          targetIds={[
+            setting("auto-settle-merged-threads").id,
+            setting("auto-settle-inactive-threads").id,
+            setting("days-before-auto-settle").id,
+          ]}
+          title={gt`Auto-settle`}
+        >
           <SettingsRow
             serverScoped
             settingKeys={["sidebarAutoSettleOnMerge"]}
@@ -2176,10 +2205,18 @@ export function ThreadsSettingsPanel() {
               }
             />
           ) : null}
-        </SettingsSection>
+        </FoldedSettingsSection>
       ) : null}
 
-      <SettingsSection id="text-generation" title={gt`Text generation`}>
+      <FoldedSettingsSection
+        id="text-generation"
+        targetIds={[
+          setting("text-generation-model").id,
+          setting("thread-title-instructions").id,
+          setting("response-streaming").id,
+        ]}
+        title={gt`Text generation`}
+      >
         <SettingsRow
           serverScoped
           settingKeys={["textGenerationModelSelection"]}
@@ -2343,7 +2380,7 @@ export function ThreadsSettingsPanel() {
             }
           />
         </AdvancedSettings>
-      </SettingsSection>
+      </FoldedSettingsSection>
     </SettingsPageContainer>
   );
 }

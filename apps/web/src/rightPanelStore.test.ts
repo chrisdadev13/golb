@@ -57,6 +57,23 @@ describe("rightPanelStore", () => {
     );
   });
 
+  it("adds the default diff tab without switching views and remembers closing it", async () => {
+    const store = useRightPanelStore.getState();
+    const readPanel = () =>
+      selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA);
+    store.ensureDefaultDiffTab(refA);
+    expect(readPanel().isOpen).toBe(false);
+    expect(readPanel().surfaces.map((surface) => surface.id)).toEqual(["diff"]);
+    store.activateSurface(refA, "diff");
+    expect(readPanel().activeSurfaceId).toBe("diff");
+    store.closeSurface(refA, "diff");
+    await reloadRightPanelStore();
+    store.ensureDefaultDiffTab(refA);
+    expect(readPanel().surfaces).toEqual([]);
+    store.open(refA, "diff");
+    expect(readPanel().activeSurfaceId).toBe("diff");
+  });
+
   it("records single and bulk tab closes, newest first", () => {
     const store = useRightPanelStore.getState();
     const pr = pullRequestSurface({

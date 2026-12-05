@@ -16,6 +16,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { APP_DISPLAY_NAME, APP_VERSION } from "../branding";
 import { AppSidebarLayout } from "../components/AppSidebarLayout";
+import { isSettingsPage } from "../components/sidebar/mainAppLocation";
 import { CommandPalette } from "../components/CommandPalette";
 import { CustomSnoozeDialogHost } from "../components/CustomSnoozeDialog";
 import { GuestShareDialogHost } from "../components/chat/GuestShareControls";
@@ -186,6 +187,7 @@ function RootRouteBranch() {
   }
 
   const isWelcome = pathname === "/welcome";
+  const isSettings = isSettingsPage(pathname);
   if (authGateState.status !== "authenticated" && authGateState.status !== "hosted-static") {
     return <Outlet />;
   }
@@ -221,8 +223,8 @@ function RootRouteBranch() {
   );
   const appShell = (
     <CommandPalette>
-      {/* Setup starts with an empty workspace, so the Welcome page has no thread list. */}
-      <AppSidebarLayout showSidebar={!isWelcome}>
+      {/* Welcome and Settings use their own full-page chrome without the thread sidebar. */}
+      <AppSidebarLayout showSidebar={!isWelcome && !isSettings}>
         <Outlet />
       </AppSidebarLayout>
     </CommandPalette>

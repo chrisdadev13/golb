@@ -90,7 +90,9 @@ The server automatically links open PRs matching an unsettled thread's branch. O
 
 ## Open a thread beside the one you are in
 
-On web and desktop, subagents, side chats, and [threads on linked machines](./remote-access.md#read-a-linked-machines-threads) open as a tab in the right panel by default so your main thread stays visible.
+On web and desktop, Git threads start with an **All changes** tab. You can move or close it like the other tabs and reopen it from **+ → Diff**. Use **+** to open a terminal, side chat, or another tab. Select the thread title in the panel to return to the full chat.
+
+Subagents, side chats, and [threads on linked machines](./remote-access.md#read-a-linked-machines-threads) open as a tab in the right panel by default so your main thread stays visible.
 
 ![The right panel, highlighted, open beside a thread. Its + button opens a new tab: Browser, Terminal, Files, Diff, Pull request, Linked items, Device, or Side chat](./images/right-panel.webp)
 
@@ -103,7 +105,7 @@ On web and desktop, subagents, side chats, and [threads on linked machines](./re
 
 Ask a quick side question about a thread without polluting its history. A side chat starts with the parent thread's context, folder, model, and permissions while the parent keeps working.
 
-- **Start** (web/desktop): Send `/side <question>` or `/btw <question>`, or choose **Side chat** from the right panel's **+** menu.
+- **Start** (web/desktop): Press `Cmd+T` on Mac desktop or `Ctrl+T` on Windows/Linux desktop, send `/side <question>` or `/btw <question>`, or choose **Side chat** from the right panel's **+** menu.
 - **Find later**: Listed under **Side chats** in thread details (web/desktop) or above the composer (mobile); hidden from the main sidebar.
-- **Bring results back**: Click **Add to chat** in the side chat, or `@`-mention its title in the parent composer (not readable by external OpenCode servers).
+- **Bring results back**: Open the **…** menu on the side chat’s tab row and choose **Add to chat**, or `@`-mention its title in the parent composer (not readable by external OpenCode servers).
 - **Lifecycle**: Closing an unused side chat deletes it. Deleting or archiving the parent thread deletes or archives its side chats.

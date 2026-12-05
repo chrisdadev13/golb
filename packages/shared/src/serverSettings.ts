@@ -602,6 +602,7 @@ export function applyServerSettingsPatch(
           ),
         }
       : {}),
+    ...(patch.modelLoadout !== undefined ? { modelLoadout: patch.modelLoadout } : {}),
     ...(patch.defaultModelSelection !== undefined
       ? { defaultModelSelection: patch.defaultModelSelection }
       : {}),

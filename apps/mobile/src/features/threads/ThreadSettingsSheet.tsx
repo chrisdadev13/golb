@@ -1,4 +1,8 @@
 import {
+  buildModelLoadoutPatch,
+  toggleModelInLoadout,
+} from "@t3tools/client-runtime/model-loadout";
+import {
   getPromptControlledTraits,
   getTraitSelectChange,
 } from "@t3tools/client-runtime/model-traits";
@@ -419,14 +423,26 @@ function ThreadSettingsSessionProvider(
     saveSettings,
     settings,
   ]);
+  const modelLoadout = settings?.modelLoadout ?? null;
   const favoriteKeys = new Set(
-    modelFavorites.map((favorite) => modelFavoriteKey(favorite.provider, favorite.model)),
+    modelLoadout !== null
+      ? modelLoadout.map((entry) => modelFavoriteKey(entry.instanceId, entry.model))
+      : modelFavorites.map((favorite) => modelFavoriteKey(favorite.provider, favorite.model)),
   );
   const toggleFavorite = async (option: ModelOption) => {
     const environmentId = props.environmentId;
     if (!favoritesLoaded || !environmentId) return;
     const currentSettings = registry.get(environmentServerConfigsAtom).get(environmentId)?.settings;
     if (!currentSettings) return;
+    if (currentSettings.modelLoadout !== null) {
+      void Haptics.selectionAsync();
+      const nextLoadout = toggleModelInLoadout(currentSettings.modelLoadout, option.selection);
+      await saveSettings({
+        environmentId,
+        input: { patch: buildModelLoadoutPatch(nextLoadout) },
+      });
+      return;
+    }
     const favorites = resolveModelPreferences(currentSettings, {
       favorites: legacyFavorites,
     }).favorites;

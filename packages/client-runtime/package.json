@@ -75,6 +75,10 @@
       "types": "./src/locales.ts",
       "default": "./src/locales.ts"
     },
+    "./model-loadout": {
+      "types": "./src/modelLoadout.ts",
+      "default": "./src/modelLoadout.ts"
+    },
     "./model-search": {
       "types": "./src/modelSearch.ts",
       "default": "./src/modelSearch.ts"
@@ -350,6 +354,10 @@
     "./state/device": {
       "types": "./src/state/device.ts",
       "default": "./src/state/device.ts"
+    },
+    "./state/sandbox": {
+      "types": "./src/state/sandbox.ts",
+      "default": "./src/state/sandbox.ts"
     },
     "./state/deviceHubAccess": {
       "types": "./src/state/deviceHubAccess.ts",

@@ -161,6 +161,7 @@ export function ChatCanvas({
     threadRef,
     preview,
     detailsCardInlineOpen,
+    rightPanelOpen,
   });
   const context = {
     container: model.container,

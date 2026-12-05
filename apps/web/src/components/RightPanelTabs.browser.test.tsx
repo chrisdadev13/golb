@@ -8,7 +8,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "~/components/ui/input-group";
 import type { RightPanelSurface } from "~/rightPanelStore";
 import { act, render } from "../../test/render";
-import { RightPanelTabs, type RightPanelTabsProps } from "./RightPanelTabs";
+import { RightPanelTabBar, RightPanelTabs, type RightPanelTabsProps } from "./RightPanelTabs";
 import { subscribePreviewAction } from "./preview/previewActionBus";
 
 const navigateHistory = vi.hoisted(() => vi.fn());
@@ -116,10 +116,11 @@ describe("right panel thumb buttons", () => {
   });
 });
 
-async function pressModT() {
+async function pressModT(mac = false) {
   const event = new KeyboardEvent("keydown", {
     key: "t",
-    ctrlKey: true,
+    metaKey: mac,
+    ctrlKey: !mac,
     bubbles: true,
     cancelable: true,
   });
@@ -130,6 +131,30 @@ async function pressModT() {
 }
 
 describe("add surface launcher", () => {
+  it("opens a side chat directly with Cmd+T and keeps the picker on the plus button", async () => {
+    using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");
+    const onNewSideChat = vi.fn();
+    const onActivate = vi.fn();
+    await using screen = await render(
+      <RightPanelTabBar
+        {...(panel(DIFF_SURFACE).props as RightPanelTabsProps)}
+        onEnterTab={vi.fn()}
+        chatTab="Chat"
+        activeSurfaceId={null}
+        keybindings={DEFAULT_RESOLVED_KEYBINDINGS}
+        onNewTab={onNewSideChat}
+        onActivate={onActivate}
+      />,
+    );
+    await screen.getByRole("button", { name: "All changes", exact: true }).click();
+    expect(onActivate).toHaveBeenCalledWith(DIFF_SURFACE);
+    expect(await pressModT(true)).toBe(true);
+    expect(onNewSideChat).toHaveBeenCalledOnce();
+    await expect.element(page.getByRole("menu")).not.toBeInTheDocument();
+    await screen.getByRole("button", { name: "Add panel surface" }).click();
+    await expect.element(page.getByRole("menu")).toBeVisible();
+  });
+
   it("keeps menu focus and surface shortcuts working when Mod+T is pressed again while the Add menu is open", async () => {
     using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
     const onAddFiles = vi.fn();

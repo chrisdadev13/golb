@@ -27,6 +27,7 @@ export type SettingsPath =
   | "/settings/diffs"
   | "/settings/keybindings"
   | "/settings/snap-shot"
+  | "/settings/models"
   | "/settings/providers"
   | "/settings/tools"
   | "/settings/threads"
@@ -36,6 +37,7 @@ export type SettingsPath =
   | "/settings/source-control"
   | "/settings/worktrees"
   | "/settings/connections"
+  | "/settings/sandboxes"
   | "/settings/access"
   | "/settings/secrets"
   | "/settings/maintenance"
@@ -109,6 +111,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/diffs": msg("Diffs & pull requests"),
   "/settings/keybindings": msg("Keybindings"),
   "/settings/snap-shot": msg("SnapShots"),
+  "/settings/models": msg("Default models"),
   "/settings/providers": msg("Providers"),
   "/settings/threads": msg("Threads"),
   "/settings/browser": msg("Browser"),
@@ -118,6 +121,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/source-control": msg("Source control & issues"),
   "/settings/worktrees": msg("Worktrees"),
   "/settings/connections": msg("Environments"),
+  "/settings/sandboxes": msg("Cloud machines"),
   "/settings/access": msg("Sharing & access"),
   "/settings/secrets": msg("Secrets"),
   "/settings/maintenance": msg("Maintenance"),
@@ -130,54 +134,112 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
 /** Sidebar labels; an entry of its own lets a translator shorten one below its page title. */
 export const SETTINGS_NAV_LABELS: Readonly<Record<SettingsPath, string | Msg>> = {
   ...SETTINGS_SECTION_LABELS,
-  "/settings/source-control": msg({ context: "settings navigation item" })`Source control & issues`,
+  "/settings/models": msg({ context: "settings navigation item" })`Models`,
+  "/settings/source-control": msg({ context: "settings navigation item" })`Source control`,
   "/settings/access": msg({ context: "settings navigation item" })`Sharing & access`,
+  "/settings/browser": msg({ context: "settings navigation item" })`Integrations`,
+  "/settings/about": msg({ context: "settings navigation item" })`System`,
 };
+
+export interface SettingsPageTab {
+  readonly to: SettingsPath;
+  readonly label: string | Msg;
+}
+
+export interface SettingsNavItem {
+  readonly to: SettingsPath;
+  readonly label: string | Msg;
+  readonly tabs?: ReadonlyArray<SettingsPageTab>;
+}
 
 type SettingsNavGroup = {
   readonly heading: string;
   readonly headingHidden?: true;
   readonly paths: ReadonlyArray<SettingsPath>;
+  readonly items: ReadonlyArray<SettingsNavItem>;
 };
 
-/** Sidebar order. A group with a hidden heading is set apart on screen by space alone. */
-const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
+const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<Omit<SettingsNavGroup, "paths">> = [
   {
     heading: msg("Preferences"),
     headingHidden: true,
-    paths: [
-      "/settings/general",
-      "/settings/appearance",
-      "/settings/chat",
-      "/settings/diffs",
-      "/settings/keybindings",
-      "/settings/voice",
-      "/settings/snap-shot",
+    items: [
+      { to: "/settings/general", label: SETTINGS_NAV_LABELS["/settings/general"] },
+      { to: "/settings/appearance", label: SETTINGS_NAV_LABELS["/settings/appearance"] },
+      { to: "/settings/keybindings", label: SETTINGS_NAV_LABELS["/settings/keybindings"] },
     ],
   },
   {
-    heading: msg("Agents"),
-    paths: [
-      "/settings/providers",
-      "/settings/tools",
-      "/settings/threads",
-      "/settings/browser",
-      "/settings/devices",
-      "/settings/scheduled-tasks",
+    heading: msg("Workspace"),
+    items: [
+      { to: "/settings/models", label: SETTINGS_NAV_LABELS["/settings/models"] },
+      {
+        to: "/settings/providers",
+        label: SETTINGS_NAV_LABELS["/settings/providers"],
+        tabs: [
+          { to: "/settings/providers", label: SETTINGS_SECTION_LABELS["/settings/providers"] },
+          { to: "/settings/tools", label: SETTINGS_SECTION_LABELS["/settings/tools"] },
+        ],
+      },
+      {
+        to: "/settings/chat",
+        label: SETTINGS_NAV_LABELS["/settings/chat"],
+        tabs: [
+          { to: "/settings/chat", label: SETTINGS_SECTION_LABELS["/settings/chat"] },
+          { to: "/settings/threads", label: SETTINGS_SECTION_LABELS["/settings/threads"] },
+          { to: "/settings/voice", label: SETTINGS_SECTION_LABELS["/settings/voice"] },
+        ],
+      },
+      { to: "/settings/projects", label: SETTINGS_NAV_LABELS["/settings/projects"] },
+      {
+        to: "/settings/source-control",
+        label: SETTINGS_NAV_LABELS["/settings/source-control"],
+        tabs: [
+          { to: "/settings/source-control", label: msg("Repositories") },
+          { to: "/settings/diffs", label: SETTINGS_SECTION_LABELS["/settings/diffs"] },
+          { to: "/settings/worktrees", label: SETTINGS_SECTION_LABELS["/settings/worktrees"] },
+        ],
+      },
+      {
+        to: "/settings/browser",
+        label: SETTINGS_NAV_LABELS["/settings/browser"],
+        tabs: [
+          { to: "/settings/browser", label: SETTINGS_SECTION_LABELS["/settings/browser"] },
+          { to: "/settings/devices", label: SETTINGS_SECTION_LABELS["/settings/devices"] },
+          {
+            to: "/settings/scheduled-tasks",
+            label: SETTINGS_SECTION_LABELS["/settings/scheduled-tasks"],
+          },
+          { to: "/settings/snap-shot", label: SETTINGS_SECTION_LABELS["/settings/snap-shot"] },
+        ],
+      },
     ],
   },
   {
-    heading: msg("Code"),
-    paths: ["/settings/projects", "/settings/source-control", "/settings/worktrees"],
-  },
-  {
-    heading: msg("Connections"),
-    paths: ["/settings/connections", "/settings/access", "/settings/secrets"],
-  },
-  {
-    heading: msg("More"),
+    heading: msg("System"),
     headingHidden: true,
-    paths: ["/settings/maintenance", "/settings/labs", "/settings/about", "/settings/archived"],
+    items: [
+      {
+        to: "/settings/connections",
+        label: SETTINGS_NAV_LABELS["/settings/connections"],
+        tabs: [
+          { to: "/settings/connections", label: SETTINGS_SECTION_LABELS["/settings/connections"] },
+          { to: "/settings/sandboxes", label: SETTINGS_SECTION_LABELS["/settings/sandboxes"] },
+          { to: "/settings/access", label: SETTINGS_SECTION_LABELS["/settings/access"] },
+          { to: "/settings/secrets", label: SETTINGS_SECTION_LABELS["/settings/secrets"] },
+        ],
+      },
+      {
+        to: "/settings/about",
+        label: SETTINGS_NAV_LABELS["/settings/about"],
+        tabs: [
+          { to: "/settings/about", label: SETTINGS_SECTION_LABELS["/settings/about"] },
+          { to: "/settings/maintenance", label: SETTINGS_SECTION_LABELS["/settings/maintenance"] },
+          { to: "/settings/labs", label: SETTINGS_SECTION_LABELS["/settings/labs"] },
+          { to: "/settings/archived", label: SETTINGS_SECTION_LABELS["/settings/archived"] },
+        ],
+      },
+    ],
   },
 ];
 
@@ -188,25 +250,69 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
 export function settingsNavGroups(
   hasSecretProvidersEnvironment: boolean,
   hasMcpGatewayEnvironment: boolean,
-) {
+): ReadonlyArray<SettingsNavGroup> {
   return NAV_GROUPS_BY_AVAILABILITY[
     `${hasSecretProvidersEnvironment ? 1 : 0}${hasMcpGatewayEnvironment ? 1 : 0}`
   ]!;
 }
 
-const navGroupsWithout = (hidden: ReadonlySet<string>) =>
-  ALL_SETTINGS_NAV_GROUPS.map((group) => ({
-    ...group,
-    paths: group.paths.filter((path) => !hidden.has(path)),
-  }));
+const navGroupsWithout = (hidden: ReadonlySet<string>): ReadonlyArray<SettingsNavGroup> =>
+  ALL_SETTINGS_NAV_GROUPS.map((group) => {
+    const items = group.items
+      .filter((item) => !hidden.has(item.to))
+      .map((item) => {
+        if (!item.tabs) return item;
+        const visibleTabs = item.tabs.filter((tab) => !hidden.has(tab.to));
+        return visibleTabs.length > 1
+          ? { ...item, tabs: visibleTabs }
+          : { to: item.to, label: item.label };
+      });
+    return {
+      ...group,
+      items,
+      paths: items.map((item) => item.to),
+    };
+  });
 
 /** Built once per combination, so the sidebar gets a stable list. */
-const NAV_GROUPS_BY_AVAILABILITY: Readonly<Record<string, ReturnType<typeof navGroupsWithout>>> = {
+const NAV_GROUPS_BY_AVAILABILITY: Readonly<Record<string, ReadonlyArray<SettingsNavGroup>>> = {
   "11": navGroupsWithout(new Set()),
   "10": navGroupsWithout(new Set(["/settings/tools"])),
   "01": navGroupsWithout(new Set(["/settings/secrets"])),
   "00": navGroupsWithout(new Set(["/settings/secrets", "/settings/tools"])),
 };
+
+// Detail pages without a nav entry or tab highlight the page that links to them.
+export const SETTINGS_DETAIL_PAGE_PARENTS: Readonly<Record<string, SettingsPath>> = {
+  "/settings/diagnostics": "/settings/maintenance",
+  "/settings/open-source-licenses": "/settings/about",
+};
+
+/** Finds the sidebar item (and any inline tabs) owning a settings route path. */
+export function resolveSettingsNavOwner(
+  pathname: string,
+  hasSecretProvidersEnvironment: boolean,
+  hasMcpGatewayEnvironment: boolean,
+): {
+  readonly item: SettingsNavItem;
+  readonly detailParent?: SettingsPath;
+} | null {
+  const normalizedPathname = pathname.replace(/\/+$/, "") || "/";
+  const detailParent = SETTINGS_DETAIL_PAGE_PARENTS[normalizedPathname];
+  const lookupPath = detailParent ?? normalizedPathname;
+  for (const group of settingsNavGroups(hasSecretProvidersEnvironment, hasMcpGatewayEnvironment)) {
+    for (const item of group.items) {
+      if (
+        item.to === lookupPath ||
+        lookupPath.startsWith(`${item.to}/`) ||
+        item.tabs?.some((tab) => tab.to === lookupPath || lookupPath.startsWith(`${tab.to}/`))
+      ) {
+        return detailParent ? { item, detailParent } : { item };
+      }
+    }
+  }
+  return null;
+}
 
 export function keybindingSearchAnchorId<Command extends KeybindingCommand>(command: Command) {
   return `keybinding-${command}` as const;
@@ -776,6 +882,12 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("sidebar inactivity days no activity automatically")],
     requiresThreadAutoSettlement: true,
     scope: "project-defaults",
+  },
+  {
+    id: "model-loadout",
+    title: msg("Model loadout"),
+    to: "/settings/models",
+    searchTerms: [msg("default models loadout picker effort fast favorites")],
   },
   {
     id: "compact-idle-threads",
@@ -1573,6 +1685,36 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("add pair backend host code ssh config agent tunnel saved t3 connect")],
   },
   {
+    id: "cloud-sandbox-providers",
+    title: msg("Cloud machines"),
+    to: "/settings/sandboxes",
+    targetId: "cloud-sandbox-providers",
+    searchTerms: [
+      msg("cloud sandbox machine boat vercel microvm vm vcpu ram specs snapshot remote conductor"),
+    ],
+  },
+  {
+    id: "cloud-sandbox-default-specs",
+    title: msg("Default machine specs"),
+    to: "/settings/sandboxes",
+    targetId: "cloud-sandbox-default-specs",
+    searchTerms: [msg("cloud sandbox vcpu memory disk region snapshot idle sleep lifetime")],
+  },
+  {
+    id: "cloud-sandbox-base-snapshots",
+    title: msg("Project base snapshots"),
+    to: "/settings/sandboxes",
+    targetId: "cloud-sandbox-base-snapshots",
+    searchTerms: [msg("cloud sandbox bake base snapshot prewarm dependencies fast boot")],
+  },
+  {
+    id: "cloud-sandbox-credentials",
+    title: msg("Credential forwarding"),
+    to: "/settings/sandboxes",
+    targetId: "cloud-sandbox-credentials",
+    searchTerms: [msg("cloud sandbox credentials github token api key anthropic openai gemini")],
+  },
+  {
     id: "load-balancing",
     title: msg("Load balancing"),
     to: "/settings/connections",
@@ -1627,6 +1769,7 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/diffs": null,
   "/settings/snap-shot": null,
   "/settings/keybindings": null,
+  "/settings/models": null,
   "/settings/providers": null,
   "/settings/threads": null,
   "/settings/browser": null,
@@ -1634,6 +1777,7 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/source-control": "environment-defaults",
   "/settings/worktrees": "project-defaults",
   "/settings/connections": "connections",
+  "/settings/sandboxes": "connections",
   "/settings/access": "connections",
   "/settings/secrets": null,
   "/settings/scheduled-tasks": null,

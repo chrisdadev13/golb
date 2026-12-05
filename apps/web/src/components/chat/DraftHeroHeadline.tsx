@@ -4,9 +4,10 @@ import { resolveEnvironmentMachineKind, type ScopedProjectRef } from "@t3tools/c
 import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import { T, useGT, Var } from "gt-react";
-import { FolderPlusIcon } from "lucide-react";
+import { ChevronDownIcon, FolderPlusIcon, MessageSquareIcon } from "lucide-react";
 import { useAtomValue } from "@effect/atom-react";
-import { useRef, useState } from "react";
+import { type ComponentProps, useRef, useState } from "react";
+import { cn } from "~/lib/utils";
 
 import { openCommandPalette } from "~/commandPaletteBus";
 import { shortcutLabelForCommand } from "~/keybindings";
@@ -47,11 +48,24 @@ import {
 import { Tooltip, TooltipPopup, TooltipScrollDismissArea, TooltipTrigger } from "../ui/tooltip";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { InlineButton } from "../ui/button";
+import { ComposerControl } from "./ComposerControl";
 import { DraftProjectName } from "./DraftProjectName";
-import { DraftHeroProjectHeading } from "./DraftHeroProjectHeading";
 import { TriageDraftHero } from "./TriageDraftHero";
 
 const ADD_PROJECT_VALUE = "add-project";
+
+function DraftProjectHeadingTrigger({ className, ...props }: ComponentProps<"button">) {
+  return (
+    <button
+      type="button"
+      className={cn(
+        "group/project-picker pointer-events-auto -ms-1.5 inline-flex min-w-0 max-w-full cursor-pointer items-center gap-2.5 rounded-xl px-1.5 py-1 text-left transition-colors hover:bg-accent/70 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-popup-open:bg-accent/70",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
 
 interface PickerItem {
   readonly value: string;
@@ -198,6 +212,29 @@ export function DraftHeroHeadline({
     return true;
   };
 
+  const activeProjectIcon =
+    !isScratchDraft && (activeProjectGroup || activeProject) ? (
+      <span
+        aria-hidden="true"
+        className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-border/60 bg-card shadow-2xs sm:size-10"
+      >
+        {activeProjectGroup ? (
+          <ProjectFavicon
+            project={activeProjectGroup}
+            fallbackProjects={groupIconFallbacks(
+              activeProjectGroup.memberProjects,
+              activeProjectGroup,
+            )}
+            className="size-5 shrink-0 sm:size-6"
+          />
+        ) : activeProject ? (
+          <ProjectFavicon project={activeProject} className="size-5 shrink-0 sm:size-6" />
+        ) : null}
+      </span>
+    ) : null;
+
+  const isHeroProjectTrigger = hasResolvedProject && !isScratchDraft;
+
   const projectSelector = shouldShowProjectMenu ? (
     <Combobox
       items={pickerItems}
@@ -231,24 +268,57 @@ export function DraftHeroHeadline({
       <Tooltip>
         <TooltipTrigger
           render={
-            <ComboboxTrigger
-              render={<InlineButton tone="picker" />}
-              data-draft-project-trigger=""
-              className="pointer-events-auto min-w-0 max-w-full align-baseline"
-            />
+            isHeroProjectTrigger ? (
+              <ComboboxTrigger
+                render={<DraftProjectHeadingTrigger />}
+                data-draft-project-trigger=""
+                className="min-w-0 max-w-full"
+              />
+            ) : isScratchDraft ? (
+              <ComboboxTrigger
+                render={<ComposerControl size="xs" />}
+                data-draft-project-trigger=""
+                className="pointer-events-auto min-w-0 max-w-full"
+              />
+            ) : (
+              <ComboboxTrigger
+                render={<InlineButton tone="picker" />}
+                data-draft-project-trigger=""
+                className="pointer-events-auto min-w-0 max-w-full align-baseline"
+              />
+            )
           }
         >
-          <DraftProjectName
-            value={isScratchDraft ? gt`No project` : (resolvedProjectTitle ?? gt`Choose a project`)}
-            singleLine
-          />
+          {isHeroProjectTrigger ? (
+            <>
+              {activeProjectIcon}
+              <span className="min-w-0 font-semibold text-2xl text-foreground tracking-tight sm:text-3xl">
+                <DraftProjectName value={resolvedProjectTitle ?? gt`Choose a project`} singleLine />
+              </span>
+              <ChevronDownIcon
+                aria-hidden="true"
+                className="size-4 shrink-0 text-muted-foreground/60 opacity-0 transition-opacity group-hover/project-picker:opacity-100 group-focus-visible/project-picker:opacity-100 group-data-popup-open/project-picker:opacity-100"
+              />
+            </>
+          ) : isScratchDraft ? (
+            <>
+              <DraftProjectName value={gt`No project`} singleLine />
+              <ChevronDownIcon
+                aria-hidden="true"
+                data-composer-control-chevron
+                className="size-3 shrink-0 text-muted-foreground/60"
+              />
+            </>
+          ) : (
+            <DraftProjectName value={resolvedProjectTitle ?? gt`Choose a project`} singleLine />
+          )}
         </TooltipTrigger>
         {resolvedProjectTitle && !isScratchDraft ? (
           <TooltipPopup side="top">{resolvedProjectTitle}</TooltipPopup>
         ) : null}
       </Tooltip>
       <ComboboxPopup
-        align="center"
+        align={isScratchDraft ? "end" : "start"}
         className="w-72 overflow-hidden"
         render={<TooltipScrollDismissArea holdPositionOnExit />}
       >
@@ -316,21 +386,22 @@ export function DraftHeroHeadline({
     <button
       type="button"
       onClick={openAddProject}
-      className="pointer-events-auto inline min-w-0 max-w-full cursor-pointer border-muted-foreground/35 border-b border-dotted text-muted-foreground/60 transition-colors hover:border-muted-foreground/60 hover:text-muted-foreground/80 focus-visible:rounded-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+      className="pointer-events-auto inline-flex min-w-0 max-w-full cursor-pointer items-center gap-2.5 rounded-xl px-1.5 py-1 -ms-1.5 font-semibold text-foreground text-xl tracking-tight transition-colors hover:bg-accent/70 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:text-2xl"
     >
+      {activeProjectIcon}
       <DraftProjectName value={resolvedProjectTitle ?? gt`Add a project`} singleLine />
     </button>
   );
 
   const noProjectShortcut = shortcutLabelForCommand(keybindings, "chat.newWithoutProject");
-  const orStartWithoutProject =
+  const startWithoutProject =
     scratchWorkspaceRoot !== null && !isScratchDraft && (hasResolvedProject || canChooseProject) ? (
       <Tooltip>
         <TooltipTrigger
           render={
             <InlineButton
               tone="muted"
-              className="pointer-events-auto"
+              className="pointer-events-auto shrink-0"
               onClick={() =>
                 void startScratch().then((started) => {
                   if (started) {
@@ -341,7 +412,7 @@ export function DraftHeroHeadline({
             />
           }
         >
-          <T>or start without a project</T>
+          <T>Start without a project</T>
         </TooltipTrigger>
         {noProjectShortcut ? <TooltipPopup side="bottom">{noProjectShortcut}</TooltipPopup> : null}
       </Tooltip>
@@ -360,15 +431,23 @@ export function DraftHeroHeadline({
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col items-center">
-      {hasResolvedProject && !isScratchDraft ? (
-        <DraftHeroProjectHeading projectName={resolvedProjectTitle ?? gt`Choose a project`}>
-          {projectSelector}
-        </DraftHeroProjectHeading>
+    <div className="flex w-full items-center justify-between gap-3 px-0">
+      {isHeroProjectTrigger ? (
+        <h1 className="min-w-0 flex-1">{projectSelector}</h1>
       ) : (
-        <h1 className="w-full text-center font-normal text-2xl text-foreground tracking-tight sm:text-3xl">
+        <h1 className="flex min-w-0 flex-1 items-center gap-3 font-semibold text-2xl text-foreground tracking-tight sm:text-3xl">
           {isScratchDraft ? (
-            <T>What should we work on?</T>
+            <>
+              <span
+                aria-hidden="true"
+                className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-border/60 bg-card text-muted-foreground shadow-2xs sm:size-10"
+              >
+                <MessageSquareIcon className="size-4.5 sm:size-5" />
+              </span>
+              <span className="truncate">
+                <T>What should we work on?</T>
+              </span>
+            </>
           ) : canChooseProject ? (
             <T>
               <Var>{projectSelector}</Var> to start
@@ -379,9 +458,15 @@ export function DraftHeroHeadline({
         </h1>
       )}
       {scratchWorkspaceRoot === null ? null : (
-        <p className="mt-2 flex h-6 w-full items-center justify-center text-sm">
-          {isScratchDraft ? projectSelector : orStartWithoutProject}
-        </p>
+        <div
+          className={cn(
+            "flex shrink-0 items-center text-xs",
+            !isScratchDraft &&
+              "opacity-45 transition-opacity duration-150 hover:opacity-100 focus-within:opacity-100",
+          )}
+        >
+          {isScratchDraft ? projectSelector : startWithoutProject}
+        </div>
       )}
     </div>
   );

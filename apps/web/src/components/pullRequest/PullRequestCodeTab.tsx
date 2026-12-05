@@ -40,6 +40,7 @@ import {
   FlaskConicalOffIcon,
   FolderTreeIcon,
   InfoIcon,
+  Maximize2Icon,
   MessageSquareOffIcon,
   PilcrowIcon,
   Rows3Icon,
@@ -195,7 +196,9 @@ type ReviewAnnotation = DiffLineAnnotation<ReviewAnnotationGroup>;
 
 const COMMIT_PAGE_SIZE = 10;
 
-const PULL_REQUEST_FILE_TREE_STORAGE_KEY = "t3code.pullRequestFileTreeOpen";
+const PULL_REQUEST_FILE_TREE_STORAGE_KEY = "t3code.pullRequestFileTreeOpen.v2";
+const DEFAULT_FILE_TREE_PREF: boolean | null = null;
+const NullableBooleanSchema = Schema.NullOr(Schema.Boolean);
 
 interface DiffSlice {
   readonly source: PullRequestDiffResult;
@@ -478,6 +481,8 @@ function PullRequestCodeTab({
   revealRequest = null,
   revealUrl,
   onRevealSettled,
+  maximized = false,
+  onRequestMaximize,
 }: {
   scrollerRef: (node: HTMLDivElement | null) => void;
   environmentId: EnvironmentId;
@@ -499,6 +504,8 @@ function PullRequestCodeTab({
   revealUrl?: string | undefined;
   onRevealSettled?: ((revealUrl: string) => void) | undefined;
   revealRequest?: { readonly path: string; readonly nonce: number } | null;
+  maximized?: boolean;
+  onRequestMaximize?: (() => void) | undefined;
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -531,11 +538,14 @@ function PullRequestCodeTab({
   const wordWrap = wordWrapOverride ?? settings.wordWrap;
   const [ignoreWhitespaceOverride, setIgnoreWhitespaceOverride] = useState<boolean | null>(null);
   const ignoreWhitespace = ignoreWhitespaceOverride ?? settings.diffIgnoreWhitespace;
-  const [fileTreeOpen, setFileTreeOpen] = useLocalStorage(
+  const [storedFileTreeOpen, setFileTreeOpen] = useLocalStorage(
     PULL_REQUEST_FILE_TREE_STORAGE_KEY,
-    false,
-    Schema.Boolean,
+    DEFAULT_FILE_TREE_PREF,
+    NullableBooleanSchema,
   );
+  const fileTreeOpen = storedFileTreeOpen ?? maximized;
+  const [activeFilePath, setActiveFilePath] = useState<string | null>(null);
+  const [activeFileRevealId, setActiveFileRevealId] = useState(0);
   const [hideTestFiles, setHideTestFiles] = useHideTestFiles();
   const [selectedLines, setSelectedLines] = useState<{
     id: string;
@@ -857,8 +867,39 @@ function PullRequestCodeTab({
       slice.omittedFileStats.map((file) => [file.path, file] as const),
     ),
   );
-  const fileTreeEntries = diffFileTreeEntries(files);
   const threadsByPath = reviewThreadsByPath(detail.reviewThreads);
+  const fileTreeStatsByPath = new Map<
+    string,
+    { readonly additions: number; readonly deletions: number }
+  >();
+  for (const [path, stat] of sourceFileStats) fileTreeStatsByPath.set(path, stat);
+  for (const [path, stat] of omittedFileStats) {
+    if (!fileTreeStatsByPath.has(path)) {
+      fileTreeStatsByPath.set(path, { additions: stat.additions, deletions: stat.deletions });
+    }
+  }
+  const fileTreeCommentsByPath = new Map<string, number>();
+  for (const [path, threads] of threadsByPath) {
+    if (threads.length > 0) fileTreeCommentsByPath.set(path, threads.length);
+  }
+  if (commit === null) {
+    for (const comment of pendingComments) {
+      fileTreeCommentsByPath.set(comment.path, (fileTreeCommentsByPath.get(comment.path) ?? 0) + 1);
+    }
+  }
+  const fileTreeViewedByPath = new Map<string, boolean>();
+  if (filesViewedEnabled) {
+    for (const path of filePaths) {
+      if (isFileViewed(path) && !isFileViewedStale(path)) {
+        fileTreeViewedByPath.set(path, true);
+      }
+    }
+  }
+  const fileTreeEntries = diffFileTreeEntries(files, {
+    statsByPath: fileTreeStatsByPath,
+    commentCountByPath: fileTreeCommentsByPath,
+    viewedByPath: fileTreeViewedByPath,
+  });
   // File membership does not guarantee a rendered hunk for the thread.
   const placedThreadIds = (() => {
     const placed = new Set<string>();
@@ -1056,6 +1097,20 @@ function PullRequestCodeTab({
     items.filter((item) => item.collapsed === true).map((item) => item.id),
   );
   const allFilesCollapsed = areAllDiffFilesCollapsed(fileKeys, collapsedFileKeys);
+  const isCompactChangesBrowser = Boolean(onRequestMaximize && !maximized);
+  const firstExpandedFilePath =
+    annotatedFiles.find((_, index) => items[index]?.collapsed !== true)?.path ?? null;
+  const highlightedFilePath =
+    (activeFilePath && fileTreeEntries.some((entry) => entry.path === activeFilePath)
+      ? activeFilePath
+      : null) ?? firstExpandedFilePath;
+  const totalFileStat = fileTreeEntries.reduce(
+    (total, entry) => ({
+      additions: total.additions + (entry.additions ?? 0),
+      deletions: total.deletions + (entry.deletions ?? 0),
+    }),
+    { additions: 0, deletions: 0 },
+  );
 
   // Do not re-arm the visible sentinel after failure; it would retry indefinitely.
   const canLoadNextSlice =
@@ -1115,12 +1170,27 @@ function PullRequestCodeTab({
   const revealFile = (path: string, range?: SelectedLineRange) => {
     const item = items.find((candidate) => resolveFileDiffPath(candidate.fileDiff) === path);
     if (item === undefined) return;
+    setActiveFilePath(path);
+    setActiveFileRevealId((id) => id + 1);
     // Record the unfold even when already open, so a Viewed mark that loads later cannot fold it.
     setFoldChoices(path, (current) =>
       withFileDiffFold(current, buildFileDiffFoldKey(item.fileDiff), false),
     );
     if (range) setSelectedLines({ id: item.id, range });
     codeViewReveal.request(item.id, range);
+  };
+  const openFileInFullReview = (path: string) => {
+    revealFile(path);
+    if (isCompactChangesBrowser && onRequestMaximize) {
+      onRequestMaximize();
+    }
+  };
+  const openFullReview = () => {
+    const firstFile = annotatedFiles[0];
+    if (firstFile && allFilesCollapsed) {
+      revealFile(firstFile.path);
+    }
+    onRequestMaximize?.();
   };
 
   const toggleAllFiles = () => {
@@ -1719,128 +1789,134 @@ function PullRequestCodeTab({
           </PullRequestMetaLine>
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          <DropdownMenu>
-            <SharedTooltipTrigger
-              render={
-                <DropdownMenuTrigger
-                  render={<Button size="icon-sm" variant="ghost" />}
-                  className="@lg:hidden"
-                  aria-label={gt`Diff options`}
-                />
-              }
-              label={
-                <>
-                  <T>Diff options</T>
-                </>
-              }
-            >
-              <Settings2Icon className="size-3.5" />
-            </SharedTooltipTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuCheckboxItem
-                checked={ignoreWhitespace}
-                onCheckedChange={(checked) => changeIgnoreWhitespace(checked)}
-              >
-                <T>Hide whitespace changes</T>
-              </DropdownMenuCheckboxItem>
-              <DropdownMenuCheckboxItem
-                checked={wordWrap}
-                onCheckedChange={(checked) => setWordWrapOverride(checked)}
-              >
-                <T>Wrap lines</T>
-              </DropdownMenuCheckboxItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuRadioGroup
-                value={diffLayout}
-                onValueChange={(value) => {
-                  if (value === "stacked" || value === "split") {
-                    updateClientSettings({ diffLayout: value });
+          {!isCompactChangesBrowser ? (
+            <>
+              <DropdownMenu>
+                <SharedTooltipTrigger
+                  render={
+                    <DropdownMenuTrigger
+                      render={<Button size="icon-sm" variant="ghost" />}
+                      className="@lg:hidden"
+                      aria-label={gt`Diff options`}
+                    />
                   }
-                }}
-              >
-                <DropdownMenuRadioItem value="stacked" closeOnClick>
-                  <T context="diff layout">Stacked</T>
-                </DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="split" closeOnClick>
-                  <T context="diff layout">Split</T>
-                </DropdownMenuRadioItem>
-              </DropdownMenuRadioGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <div className="hidden items-center gap-1 @lg:flex">
-            <SharedTooltipTrigger
-              render={
-                <Toggle
-                  aria-label={
+                  label={
+                    <>
+                      <T>Diff options</T>
+                    </>
+                  }
+                >
+                  <Settings2Icon className="size-3.5" />
+                </SharedTooltipTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuCheckboxItem
+                    checked={ignoreWhitespace}
+                    onCheckedChange={(checked) => changeIgnoreWhitespace(checked)}
+                  >
+                    <T>Hide whitespace changes</T>
+                  </DropdownMenuCheckboxItem>
+                  <DropdownMenuCheckboxItem
+                    checked={wordWrap}
+                    onCheckedChange={(checked) => setWordWrapOverride(checked)}
+                  >
+                    <T>Wrap lines</T>
+                  </DropdownMenuCheckboxItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuRadioGroup
+                    value={diffLayout}
+                    onValueChange={(value) => {
+                      if (value === "stacked" || value === "split") {
+                        updateClientSettings({ diffLayout: value });
+                      }
+                    }}
+                  >
+                    <DropdownMenuRadioItem value="stacked" closeOnClick>
+                      <T context="diff layout">Stacked</T>
+                    </DropdownMenuRadioItem>
+                    <DropdownMenuRadioItem value="split" closeOnClick>
+                      <T context="diff layout">Split</T>
+                    </DropdownMenuRadioItem>
+                  </DropdownMenuRadioGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
+              <div className="hidden items-center gap-1 @lg:flex">
+                <SharedTooltipTrigger
+                  render={
+                    <Toggle
+                      aria-label={
+                        ignoreWhitespace ? gt`Show whitespace changes` : gt`Hide whitespace changes`
+                      }
+                      variant="ghost"
+                      size="sm"
+                      pressed={ignoreWhitespace}
+                      onPressedChange={(pressed) => changeIgnoreWhitespace(Boolean(pressed))}
+                    />
+                  }
+                  label={
                     ignoreWhitespace ? gt`Show whitespace changes` : gt`Hide whitespace changes`
                   }
-                  variant="ghost"
-                  size="sm"
-                  pressed={ignoreWhitespace}
-                  onPressedChange={(pressed) => changeIgnoreWhitespace(Boolean(pressed))}
-                />
-              }
-              label={ignoreWhitespace ? gt`Show whitespace changes` : gt`Hide whitespace changes`}
-            >
-              <PilcrowIcon className="size-3.5" />
-            </SharedTooltipTrigger>
-            <ToggleGroup
-              aria-label={gt`Diff layout`}
-              className="shrink-0"
-              variant="segmented"
-              value={[diffLayout]}
-              onValueChange={(value) => {
-                const next = value[0];
-                if (next === "stacked" || next === "split") {
-                  updateClientSettings({ diffLayout: next });
-                }
-              }}
-            >
-              <Toggle aria-label={gt`Stacked diff view`} value="stacked">
-                <Rows3Icon className="size-3.5" />
-              </Toggle>
-              <Toggle aria-label={gt`Split diff view`} value="split">
-                <Columns2Icon className="size-3.5" />
-              </Toggle>
-            </ToggleGroup>
-            <SharedTooltipTrigger
-              render={
-                <Toggle
-                  aria-label={
-                    wordWrap ? gt`Disable diff line wrapping` : gt`Enable diff line wrapping`
-                  }
-                  variant="ghost"
-                  size="sm"
-                  pressed={wordWrap}
-                  onPressedChange={(pressed) => {
-                    setWordWrapOverride(Boolean(pressed));
+                >
+                  <PilcrowIcon className="size-3.5" />
+                </SharedTooltipTrigger>
+                <ToggleGroup
+                  aria-label={gt`Diff layout`}
+                  className="shrink-0"
+                  variant="segmented"
+                  value={[diffLayout]}
+                  onValueChange={(value) => {
+                    const next = value[0];
+                    if (next === "stacked" || next === "split") {
+                      updateClientSettings({ diffLayout: next });
+                    }
                   }}
-                />
-              }
-              label={wordWrap ? gt`Disable line wrapping` : gt`Enable line wrapping`}
-            >
-              <TextWrapIcon className="size-3.5" />
-            </SharedTooltipTrigger>
-          </div>
-          {fileKeys.length > 0 ? (
-            <SharedTooltipTrigger
-              render={
-                <Button
-                  type="button"
-                  size="icon-sm"
-                  variant="ghost"
-                  aria-label={allFilesCollapsed ? gt`Expand all files` : gt`Collapse all files`}
-                  onClick={toggleAllFiles}
-                />
-              }
-              label={allFilesCollapsed ? gt`Expand all files` : gt`Collapse all files`}
-            >
-              {allFilesCollapsed ? (
-                <ChevronsUpDownIcon className="size-3.5" />
-              ) : (
-                <ChevronsDownUpIcon className="size-3.5" />
-              )}
-            </SharedTooltipTrigger>
+                >
+                  <Toggle aria-label={gt`Stacked diff view`} value="stacked">
+                    <Rows3Icon className="size-3.5" />
+                  </Toggle>
+                  <Toggle aria-label={gt`Split diff view`} value="split">
+                    <Columns2Icon className="size-3.5" />
+                  </Toggle>
+                </ToggleGroup>
+                <SharedTooltipTrigger
+                  render={
+                    <Toggle
+                      aria-label={
+                        wordWrap ? gt`Disable diff line wrapping` : gt`Enable diff line wrapping`
+                      }
+                      variant="ghost"
+                      size="sm"
+                      pressed={wordWrap}
+                      onPressedChange={(pressed) => {
+                        setWordWrapOverride(Boolean(pressed));
+                      }}
+                    />
+                  }
+                  label={wordWrap ? gt`Disable line wrapping` : gt`Enable line wrapping`}
+                >
+                  <TextWrapIcon className="size-3.5" />
+                </SharedTooltipTrigger>
+              </div>
+              {fileKeys.length > 0 ? (
+                <SharedTooltipTrigger
+                  render={
+                    <Button
+                      type="button"
+                      size="icon-sm"
+                      variant="ghost"
+                      aria-label={allFilesCollapsed ? gt`Expand all files` : gt`Collapse all files`}
+                      onClick={toggleAllFiles}
+                    />
+                  }
+                  label={allFilesCollapsed ? gt`Expand all files` : gt`Collapse all files`}
+                >
+                  {allFilesCollapsed ? (
+                    <ChevronsUpDownIcon className="size-3.5" />
+                  ) : (
+                    <ChevronsDownUpIcon className="size-3.5" />
+                  )}
+                </SharedTooltipTrigger>
+              ) : null}
+            </>
           ) : null}
           {testFileCount > 0 ? (
             <SharedTooltipTrigger
@@ -1858,7 +1934,26 @@ function PullRequestCodeTab({
               <FlaskConicalOffIcon className="size-3.5" />
             </SharedTooltipTrigger>
           ) : null}
-          {fileKeys.length > 0 ? (
+          {isCompactChangesBrowser && fileKeys.length > 0 ? (
+            <SharedTooltipTrigger
+              render={
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="secondary"
+                  aria-label={gt`Open full-panel review`}
+                  onClick={openFullReview}
+                />
+              }
+              label={gt`Review changes in full panel`}
+            >
+              <Maximize2Icon className="size-3" />
+              <span>
+                <T context="verb, open code review">Review</T>
+              </span>
+            </SharedTooltipTrigger>
+          ) : null}
+          {!isCompactChangesBrowser && fileKeys.length > 0 ? (
             <SharedTooltipTrigger
               render={
                 <Toggle
@@ -2023,6 +2118,54 @@ function PullRequestCodeTab({
     );
   }
 
+  const fileTreeFooter =
+    nextCursor === null ? null : (
+      <div className="shrink-0 border-t border-border/60 p-2">
+        <Button
+          type="button"
+          size="xs"
+          variant="outline"
+          className="w-full"
+          disabled={diffQuery.isPending}
+          onClick={diffQuery.error !== null ? () => diffQuery.refresh() : loadNextSlice}
+        >
+          {diffQuery.error !== null
+            ? gt`Retry`
+            : diffQuery.isPending
+              ? gt`Loading more files...`
+              : gt`Load more files`}
+        </Button>
+      </div>
+    );
+
+  const fileTreeAriaLabel = gt`${select(
+    { term },
+    {
+      mr: "Merge request",
+      cr: "Change request",
+      other: "Pull request",
+    },
+  )} #${{ number: detail.number }} files`;
+
+  if (isCompactChangesBrowser) {
+    return (
+      <div className="flex h-full min-h-0 w-full flex-col">
+        {toolbar}
+        <DiffFileTree
+          variant="browser"
+          ariaLabel={fileTreeAriaLabel}
+          entries={fileTreeEntries}
+          totalStat={totalFileStat}
+          selectedPath={highlightedFilePath}
+          revealRequestId={activeFileRevealId}
+          onSelectFile={openFileInFullReview}
+          footer={fileTreeFooter}
+        />
+        {unstructured}
+      </div>
+    );
+  }
+
   // Wait here rather than in the viewer's own placeholder, so panel focus stays on this scroller.
   if (!workerPoolReady) {
     return withToolbar(diffLoading);
@@ -2153,41 +2296,18 @@ function PullRequestCodeTab({
             resizable
             storageKey="t3code:diff-file-tree-width"
             defaultWidth={320}
-            defaultWidthFraction={0.4}
+            defaultWidthFraction={0.32}
             minWidth={192}
             resizeLabel={gt`Resize PR Code files`}
           >
             <DiffFileTree
-              ariaLabel={gt`${select(
-                { term },
-                {
-                  mr: "Merge request",
-                  cr: "Change request",
-                  other: "Pull request",
-                },
-              )} #${{ number: detail.number }} files`}
+              ariaLabel={fileTreeAriaLabel}
               entries={fileTreeEntries}
+              totalStat={totalFileStat}
+              selectedPath={highlightedFilePath}
+              revealRequestId={activeFileRevealId}
               onSelectFile={revealFile}
-              footer={
-                nextCursor === null ? null : (
-                  <div className="shrink-0 border-t border-border/60 p-2">
-                    <Button
-                      type="button"
-                      size="xs"
-                      variant="outline"
-                      className="w-full"
-                      disabled={diffQuery.isPending}
-                      onClick={diffQuery.error !== null ? () => diffQuery.refresh() : loadNextSlice}
-                    >
-                      {diffQuery.error !== null
-                        ? gt`Retry`
-                        : diffQuery.isPending
-                          ? gt`Loading more files...`
-                          : gt`Load more files`}
-                    </Button>
-                  </div>
-                )
-              }
+              footer={fileTreeFooter}
             />
           </FileExplorerPane>
         ) : null}

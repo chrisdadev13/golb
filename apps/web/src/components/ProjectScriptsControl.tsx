@@ -1,6 +1,7 @@
 import { m } from "../i18n/messages";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { ThreadDetailsControl } from "./chat/ThreadDetailsControl";
+import { useDismissThreadDetailsPanel } from "./chat/threadDetailsDismiss";
 import {
   AuthSettingsWriteScope,
   type EnvironmentId,
@@ -101,6 +102,7 @@ export default function ProjectScriptsControl({
 }: ProjectScriptsControlProps) {
   const gt = useGT();
   const messages = useMessages();
+  const dismissThreadDetailsPanel = useDismissThreadDetailsPanel();
   const isPanel = displayMode === "panel";
   const ActionGroup = isPanel ? "div" : Group;
   const panelAnchorRef = React.useRef<HTMLDivElement | null>(null);
@@ -166,6 +168,10 @@ export default function ProjectScriptsControl({
       autoOpenPreview: fileScript.previewUrl ? (fileScript.autoOpenPreview ?? false) : false,
     };
     const result = await onAddScript(payload);
+    if (result._tag === "Success") {
+      dismissThreadDetailsPanel?.();
+      return;
+    }
     if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
 
     const message = thrownErrorMessage(squashAtomCommandFailure(result), m);
@@ -228,7 +234,11 @@ export default function ProjectScriptsControl({
             key={script.id}
             className="group"
             disabled={!onRunScript}
-            onClick={() => onRunScript?.(script)}
+            onClick={() => {
+              if (!onRunScript) return;
+              onRunScript(script);
+              dismissThreadDetailsPanel?.();
+            }}
           >
             <ScriptIcon icon={script.icon} className="size-4" />
             <MenuItemLabel>{projectScriptMenuLabel(script, messages)}</MenuItemLabel>
@@ -341,7 +351,11 @@ export default function ProjectScriptsControl({
                 // Tooltip replaces the button data-slot, so toolbar theming needs a separate hook.
                 data-toolbar-control=""
                 aria-disabled={!onRunScript || undefined}
-                onClick={() => onRunScript?.(primaryScript)}
+                onClick={() => {
+                  if (!onRunScript) return;
+                  onRunScript(primaryScript);
+                  dismissThreadDetailsPanel?.();
+                }}
               />
             }
             label={
