@@ -1,4 +1,6 @@
-import type { SandboxEnvEntry } from "@t3tools/contracts";
+import type { SandboxEnvEntry, SandboxIngressMode } from "@t3tools/contracts";
+
+import { buildSandboxTunnelBootstrapSnippet } from "./sandboxTunnel.ts";
 
 export const T3_SANDBOX_PORT = 3773;
 
@@ -27,7 +29,11 @@ export function buildSandboxBootstrapScript(input: {
   readonly repoUrl?: string | undefined;
   readonly branch?: string | undefined;
   readonly envVars?: ReadonlyArray<SandboxEnvEntry> | undefined;
+  readonly ingressMode?: SandboxIngressMode | undefined;
+  readonly tunnelToken?: string | undefined;
 }): string {
+  const ingressMode: SandboxIngressMode = input.ingressMode ?? "direct";
+  const bindHost = ingressMode === "tunnel" ? "127.0.0.1" : "0.0.0.0";
   const lines: string[] = [
     "set -eu",
     'export PATH="$HOME/.local/bin:$HOME/.t3/bin:/usr/local/bin:$PATH"',
@@ -62,10 +68,21 @@ export function buildSandboxBootstrapScript(input: {
     "if command -v t3 >/dev/null 2>&1; then",
     '  if ! curl -fsS "http://127.0.0.1:${T3_PORT}/api/health" >/dev/null 2>&1; then',
     '    cd "$WORKSPACE_DIR"',
-    '    T3CODE_LAN=true nohup t3 serve --port "$T3_PORT" --host 0.0.0.0 --no-browser >/tmp/t3-sandbox.log 2>&1 </dev/null &',
+    ingressMode === "tunnel"
+      ? `    nohup t3 serve --port "$T3_PORT" --host ${bindHost} --no-browser >/tmp/t3-sandbox.log 2>&1 </dev/null &`
+      : `    T3CODE_LAN=true nohup t3 serve --port "$T3_PORT" --host ${bindHost} --no-browser >/tmp/t3-sandbox.log 2>&1 </dev/null &`,
     "  fi",
     "fi",
   );
+
+  if (ingressMode === "tunnel") {
+    lines.push(
+      buildSandboxTunnelBootstrapSnippet({
+        t3Port: input.t3Port,
+        tunnelToken: input.tunnelToken,
+      }),
+    );
+  }
 
   return lines.join("\n");
 }

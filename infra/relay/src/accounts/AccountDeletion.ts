@@ -30,8 +30,10 @@ import {
   relayEnvironmentLinks,
   relayLiveActivities,
   relayManagedEndpointAllocations,
+  relayManagedSandboxes,
   relayManagedTunnelLimits,
   relayMobileDevices,
+  relaySandboxProviders,
 } from "../persistence/schema.ts";
 import * as T3ChatAccounts from "../t3chat/T3ChatAccounts.ts";
 
@@ -237,6 +239,8 @@ const make = Effect.gen(function* () {
           yield* db
             .delete(relayManagedTunnelLimits)
             .where(eq(relayManagedTunnelLimits.userId, userId));
+          yield* db.delete(relayManagedSandboxes).where(eq(relayManagedSandboxes.userId, userId));
+          yield* db.delete(relaySandboxProviders).where(eq(relaySandboxProviders.userId, userId));
         }),
       )
       .pipe(

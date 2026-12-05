@@ -5,6 +5,7 @@ import type {
   RelayAgentAwarenessPreferences,
   RelayManagedEndpointOrigin,
 } from "@t3tools/contracts/relay";
+import type { SandboxIngressMode, SandboxSpec, SandboxStatus } from "@t3tools/contracts";
 import {
   bigint,
   boolean,
@@ -221,5 +222,73 @@ export const relayAccountDeletions = pgTable(
     index("idx_relay_account_deletions_pending")
       .on(table.attempts, table.requestedAt)
       .where(sql`${table.completedAt} is null`),
+  ],
+);
+
+export interface RelaySandboxProviderConfigJson {
+  readonly defaultRegion?: string | undefined;
+  readonly defaultSnapshotId?: string | undefined;
+  readonly defaultIngressMode?: SandboxIngressMode | undefined;
+  readonly defaultSpec: SandboxSpec;
+  readonly maxConcurrentSandboxes: number;
+  readonly defaultIdleSleepMinutes: number;
+  readonly maxLifetimeMinutes: number;
+  readonly teamId?: string | undefined;
+  readonly projectId?: string | undefined;
+  readonly apiBaseUrl?: string | undefined;
+  readonly defaultEnvironment?: string | undefined;
+}
+
+export const relaySandboxProviders = pgTable(
+  "relay_sandbox_providers",
+  {
+    userId: varchar("user_id", { length: 191 }).notNull(),
+    providerId: varchar("provider_id", { length: 128 }).notNull(),
+    kind: varchar("kind", { length: 32 }).notNull().$type<"vercel" | "boat">(),
+    label: text("label").notNull(),
+    configJson: jsonb("config_json").notNull().$type<RelaySandboxProviderConfigJson>(),
+    /** AES-256-GCM encrypted BYOC API key/token bound with AAD `${userId}:${providerId}`. */
+    encryptedSecret: text("encrypted_secret").notNull(),
+    isDefault: boolean("is_default").notNull().default(false),
+    createdAt: varchar("created_at", { length: 64 }).notNull(),
+    updatedAt: varchar("updated_at", { length: 64 }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.providerId] }),
+    index("idx_relay_sandbox_providers_user").on(table.userId),
+  ],
+);
+
+export const relayManagedSandboxes = pgTable(
+  "relay_managed_sandboxes",
+  {
+    userId: varchar("user_id", { length: 191 }).notNull(),
+    sandboxId: varchar("sandbox_id", { length: 128 }).notNull(),
+    providerId: varchar("provider_id", { length: 128 }).notNull(),
+    providerKind: varchar("provider_kind", { length: 32 }).notNull().$type<"vercel" | "boat">(),
+    providerLabel: text("provider_label").notNull(),
+    externalId: varchar("external_id", { length: 256 }),
+    environmentId: varchar("environment_id", { length: 191 }),
+    projectId: varchar("project_id", { length: 191 }),
+    projectTitle: text("project_title"),
+    repoUrl: text("repo_url"),
+    branch: text("branch"),
+    threadId: varchar("thread_id", { length: 512 }),
+    status: varchar("status", { length: 32 }).notNull().$type<SandboxStatus>(),
+    endpointUrl: text("endpoint_url"),
+    specJson: jsonb("spec_json").notNull().$type<SandboxSpec>(),
+    snapshotId: varchar("snapshot_id", { length: 256 }),
+    errorMessage: text("error_message"),
+    createdAt: varchar("created_at", { length: 64 }).notNull(),
+    updatedAt: varchar("updated_at", { length: 64 }).notNull(),
+    lastActiveAt: varchar("last_active_at", { length: 64 }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.sandboxId] }),
+    index("idx_relay_managed_sandboxes_user_provider").on(
+      table.userId,
+      table.providerId,
+      table.status,
+    ),
   ],
 );

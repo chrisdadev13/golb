@@ -26,6 +26,9 @@ export type SandboxProviderKind = typeof SandboxProviderKind.Type;
 export const SandboxPresetId = Schema.Literals(["small", "medium", "large", "xl", "custom"]);
 export type SandboxPresetId = typeof SandboxPresetId.Type;
 
+export const SandboxIngressMode = Schema.Literals(["direct", "tunnel"]);
+export type SandboxIngressMode = typeof SandboxIngressMode.Type;
+
 export const SANDBOX_PRESETS = {
   small: { vcpus: 2, memoryMb: 4096, diskGb: 20 },
   medium: { vcpus: 4, memoryMb: 8192, diskGb: 40 },
@@ -59,6 +62,7 @@ export const SandboxSpec = Schema.Struct({
     Schema.Int.check(Schema.isBetween({ minimum: 5, maximum: 10_080 })),
   ),
   destroyOnSettle: Schema.optionalKey(Schema.Boolean),
+  ingressMode: Schema.optionalKey(SandboxIngressMode),
   envVars: Schema.optionalKey(Schema.Array(SandboxEnvEntry).check(Schema.isMaxLength(64))),
 });
 export type SandboxSpec = typeof SandboxSpec.Type;
@@ -85,6 +89,7 @@ export interface ResolvedSandboxSpec {
   readonly idleSleepMinutes: number;
   readonly maxLifetimeMinutes: number;
   readonly destroyOnSettle: boolean;
+  readonly ingressMode: SandboxIngressMode;
   readonly envVars: ReadonlyArray<SandboxEnvEntry>;
 }
 
@@ -96,6 +101,7 @@ export function resolveSandboxSpec(
     readonly snapshotId?: string;
     readonly idleSleepMinutes?: number;
     readonly maxLifetimeMinutes?: number;
+    readonly ingressMode?: SandboxIngressMode;
   },
 ): ResolvedSandboxSpec {
   const preset = spec?.preset ?? defaults?.spec?.preset ?? "medium";
@@ -128,6 +134,8 @@ export function resolveSandboxSpec(
       defaults?.maxLifetimeMinutes ??
       240,
     destroyOnSettle: spec?.destroyOnSettle ?? defaults?.spec?.destroyOnSettle ?? true,
+    ingressMode:
+      spec?.ingressMode ?? defaults?.spec?.ingressMode ?? defaults?.ingressMode ?? "direct",
     envVars: spec?.envVars ?? defaults?.spec?.envVars ?? [],
   };
 }
@@ -137,6 +145,7 @@ const SandboxProviderCommonFields = {
   label: TrimmedNonEmptyString.check(Schema.isMaxLength(120)),
   defaultRegion: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(64))),
   defaultSnapshotId: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(256))),
+  defaultIngressMode: Schema.optionalKey(SandboxIngressMode),
   defaultSpec: SandboxSpec.pipe(
     Schema.withDecodingDefaultKey(Effect.succeed(DEFAULT_SANDBOX_SPEC)),
   ),
