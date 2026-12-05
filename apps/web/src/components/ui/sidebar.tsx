@@ -305,6 +305,7 @@ function Sidebar({
   variant = "sidebar",
   collapsible = "offcanvas",
   resizable = false,
+  obscured = false,
   className,
   children,
   ...props
@@ -313,6 +314,7 @@ function Sidebar({
   variant?: "sidebar" | "floating" | "inset";
   collapsible?: "offcanvas" | "icon" | "none";
   resizable?: boolean | SidebarResizableOptions;
+  obscured?: boolean;
 }) {
   const { isMobile, state, openMobile, setOpenMobile, setMobileSheetMounted } = useSidebar();
   const gt = useGT();
@@ -352,7 +354,7 @@ function Sidebar({
           onOpenChangeComplete={(open) => {
             if (!open) setMobileSheetMounted(false);
           }}
-          open={openMobile}
+          open={openMobile && !obscured}
         >
           {/* Children stay mounted while closed so their window shortcuts, like thread jumps, keep working. */}
           <SheetPopup
@@ -398,10 +400,13 @@ function Sidebar({
   return (
     <SidebarInstanceContext value={instanceContextValue}>
       <div
-        className="group peer hidden text-sidebar-foreground md:block"
+        className={cn(
+          "group peer hidden text-sidebar-foreground md:block",
+          obscured && "md:invisible",
+        )}
         data-collapsible={state === "collapsed" ? collapsible : ""}
         data-collapsible-mode={collapsible}
-        inert={offcanvasCollapsed}
+        inert={offcanvasCollapsed || obscured}
         data-side={side}
         data-slot="sidebar"
         data-state={state}
@@ -443,9 +448,10 @@ function Sidebar({
           </div>
         </div>
       </div>
-      {offcanvasCollapsed && side === "left" && resolvedResizable?.collapseOnResize && (
-        <SidebarRestoreHandle options={resolvedResizable} />
-      )}
+      {!obscured &&
+        offcanvasCollapsed &&
+        side === "left" &&
+        resolvedResizable?.collapseOnResize && <SidebarRestoreHandle options={resolvedResizable} />}
     </SidebarInstanceContext>
   );
 }

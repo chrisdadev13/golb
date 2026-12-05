@@ -6,7 +6,7 @@ import { RotateCcwIcon } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { closeOpenPopups } from "../components/ui/open-popups";
 import { useSettingsRestore } from "../components/settings/SettingsPanels";
-import { useCloseAppModal } from "../components/sidebar/mainAppLocation";
+import { isSettingsPage, useCloseAppModal } from "../components/sidebar/mainAppLocation";
 import { useNativeTitlebarHeight } from "../lib/windowControlsOverlay";
 
 import { SettingsSidebarNav } from "../components/settings/SettingsSidebarNav";
@@ -151,9 +151,12 @@ function SettingsContentLayout() {
   const closeSettings = useCloseAppModal();
   const nativeTitlebarHeight = useNativeTitlebarHeight();
   const pageRef = useRef<HTMLDivElement>(null);
+  const leavingRef = useRef(false);
   const contentArea = workspaceAreaProps("settings", 1, gt`Settings content`);
-  const navPathname = useLocation({ select: (location) => location.pathname });
   const pathname = useRenderedSettingsPathname();
+  const navPathname = useLocation({
+    select: (location) => (isSettingsPage(location.pathname) ? location.pathname : pathname),
+  });
   const { search, environment } = useSettingsScope();
   const contentScopeKey =
     pathname === "/settings/diagnostics" ||
@@ -165,6 +168,8 @@ function SettingsContentLayout() {
   const [restoreSignal, setRestoreSignal] = useState(0);
 
   const leaveSettings = () => {
+    if (leavingRef.current) return;
+    leavingRef.current = true;
     blurFocusedWithin(pageRef.current);
     void closeSettings();
   };
@@ -227,7 +232,7 @@ function SettingsContentLayout() {
       ref={pageRef}
       tabIndex={-1}
       data-settings-page=""
-      className="relative flex h-dvh min-h-0 w-full flex-1 overflow-hidden bg-background text-foreground outline-none"
+      className="fixed inset-0 z-45 flex h-dvh min-h-0 w-full overflow-hidden bg-background text-foreground outline-none [-webkit-app-region:no-drag]"
     >
       <SettingsSidebarNav pathname={navPathname} onBack={leaveSettings} />
       <main

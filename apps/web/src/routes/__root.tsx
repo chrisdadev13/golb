@@ -16,7 +16,6 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { APP_DISPLAY_NAME, APP_VERSION } from "../branding";
 import { AppSidebarLayout } from "../components/AppSidebarLayout";
-import { isSettingsPage } from "../components/sidebar/mainAppLocation";
 import { CommandPalette } from "../components/CommandPalette";
 import { CustomSnoozeDialogHost } from "../components/CustomSnoozeDialog";
 import { GuestShareDialogHost } from "../components/chat/GuestShareControls";
@@ -158,36 +157,41 @@ function RootRouteView() {
 }
 
 function RootRouteBranch() {
-  const pathname = useLocation({ select: (location) => location.pathname });
+  const routeBranch = useLocation({
+    select: (location) => {
+      const { pathname } = location;
+      if (pathname === GUEST_PAGE_PATH) return "guest" as const;
+      if (
+        pathname === "/pair" ||
+        pathname === "/connect" ||
+        pathname === "/connect-agent" ||
+        pathname === "/approve-agent"
+      ) {
+        return "standalone" as const;
+      }
+      if (pathname === "/welcome") return "welcome" as const;
+      return "app" as const;
+    },
+  });
   const { authGateState } = Route.useRouteContext();
   const primaryEnvironmentAuthenticated = authGateState.status === "authenticated";
   // A sync IPC read; the setting only changes across a relaunch.
   const [localEnvironmentDisabled] = useState(isLocalEnvironmentDisabled);
+  const isWelcome = routeBranch === "welcome";
   // Once true, stays true: a visit to /welcome means the bootstrap already chose a route.
-  const [returningFromWelcome, setReturningFromWelcome] = useState(pathname === "/welcome");
-  if (pathname === "/welcome" && !returningFromWelcome) setReturningFromWelcome(true);
+  const [returningFromWelcome, setReturningFromWelcome] = useState(isWelcome);
+  if (isWelcome && !returningFromWelcome) setReturningFromWelcome(true);
   const hostedPromptLinkLanding = useHostedPromptLinkLanding(
     authGateState.status === "hosted-static",
   );
 
-  if (pathname === GUEST_PAGE_PATH) return <Outlet />;
-
-  if (
-    pathname === "/pair" ||
-    pathname === "/connect" ||
-    pathname === "/connect-agent" ||
-    pathname === "/approve-agent"
-  ) {
-    return <Outlet />;
-  }
+  if (routeBranch === "guest" || routeBranch === "standalone") return <Outlet />;
 
   // Handle links before onboarding redirects lose them.
   if (hostedPromptLinkLanding !== null) {
     return hostedPromptLinkLanding;
   }
 
-  const isWelcome = pathname === "/welcome";
-  const isSettings = isSettingsPage(pathname);
   if (authGateState.status !== "authenticated" && authGateState.status !== "hosted-static") {
     return <Outlet />;
   }
@@ -223,8 +227,8 @@ function RootRouteBranch() {
   );
   const appShell = (
     <CommandPalette>
-      {/* Welcome and Settings use their own full-page chrome without the thread sidebar. */}
-      <AppSidebarLayout showSidebar={!isWelcome && !isSettings}>
+      {/* Welcome has no thread sidebar; Settings keeps it mounted behind its full-page view. */}
+      <AppSidebarLayout showSidebar={!isWelcome}>
         <Outlet />
       </AppSidebarLayout>
     </CommandPalette>

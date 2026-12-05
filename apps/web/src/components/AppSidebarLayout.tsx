@@ -435,11 +435,24 @@ export function AppSidebarLayout({
   }));
   const { active: panelAnimationsActive, durationMs: panelAnimationDurationMs } =
     usePanelAnimationSettings();
+  const settingsOpen = useMatches({
+    select: (matches) => matches.some((match) => isSettingsPage(match.pathname)),
+  });
+  const overlayOpen = useMatches({
+    select: (matches) =>
+      matches.some((match) => isAppModalPage(match.pathname) || isSettingsPage(match.pathname)),
+  });
   // The rendered route, not the location: a navigation moves the location one commit before
   // its route renders, and suppressing from there rendered the outgoing thread once more.
   const renderedPathname = useMatches({ select: (matches) => matches.at(-1)?.pathname ?? "" });
+  const [workspacePathname, setWorkspacePathname] = useState(() =>
+    overlayOpen ? "" : renderedPathname,
+  );
+  if (!overlayOpen && workspacePathname !== renderedPathname) {
+    setWorkspacePathname(renderedPathname);
+  }
   const panelAnimationsSuppressed = usePanelNavigationSuppression(
-    renderedPathname,
+    workspacePathname,
     panelAnimationsActive,
   );
   const routePanelAnimationsActive = panelAnimationsActive && !panelAnimationsSuppressed;
@@ -488,6 +501,7 @@ export function AppSidebarLayout({
             <Sidebar
               side="left"
               collapsible="offcanvas"
+              obscured={settingsOpen}
               data-app-sidebar=""
               {...sidebarArea}
               role="navigation"
@@ -511,7 +525,7 @@ export function AppSidebarLayout({
         ) : null}
         {children}
         <BackgroundThreadAnnouncer />
-        <SidebarControl showSidebar={showSidebar} />
+        <SidebarControl showSidebar={showSidebar && !settingsOpen} />
         {isElectron ? <HistorySwipeNavigation /> : null}
       </SidebarProvider>
     </PanelAnimationSuppressionProvider>

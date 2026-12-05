@@ -115,18 +115,9 @@ export function useCloseAppModal() {
     // client navigation.
     if (!(returnIndex >= initialHistoryIndex && steps > 0))
       return navigate({ href, replace: true });
-    // Stepping back past this document's first entry reloads the page, so return to that entry
-    // itself: the modal stays a forward stop rather than becoming a duplicate back stop.
-    if (returnIndex === initialHistoryIndex) {
-      dismissAppModalEntries(appModalEntryKeys);
-      return router.history.go(-steps);
-    }
-    // Go back to the entry before the return page and push it again: only a push drops the
-    // modal's entries from forward history, and reusing the old entry avoids a duplicate stop.
-    const unsubscribe = router.history.subscribe(() => {
-      unsubscribe();
-      void navigate({ href });
-    });
-    router.history.go(-(steps + 1));
+    // Step straight back to the return entry in one hop so the mounted background thread never
+    // swaps through an earlier history entry; dismissed forward entries bounce back on Forward.
+    if (appModalEntryKeys.length > 0) dismissAppModalEntries(appModalEntryKeys);
+    return router.history.go(-steps);
   };
 }

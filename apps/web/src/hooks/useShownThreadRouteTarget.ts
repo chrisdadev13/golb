@@ -5,6 +5,7 @@ import { useState } from "react";
 import {
   getAppModalReturnThreadTarget,
   isAppModalPage,
+  isSettingsPage,
 } from "../components/sidebar/mainAppLocation";
 import type { ThreadRouteTarget } from "../threadRoutes";
 import { useThreadRouteTarget } from "./useThreadRouteTarget";
@@ -21,11 +22,18 @@ export function useShownThreadRouteTarget() {
   const modalOpen = useMatches({
     select: (matches) => matches.some((match) => isAppModalPage(match.pathname)),
   });
+  const settingsOpen = useMatches({
+    select: (matches) => matches.some((match) => isSettingsPage(match.pathname)),
+  });
+  const overlayOpen = modalOpen || settingsOpen;
   const [backgroundTarget, setBackgroundTarget] = useState(() =>
-    modalOpen ? getAppModalReturnThreadTarget() : routeTarget,
+    overlayOpen ? getAppModalReturnThreadTarget() : routeTarget,
   );
-  if (!modalOpen && threadRouteTargetKey(backgroundTarget) !== threadRouteTargetKey(routeTarget)) {
+  if (
+    !overlayOpen &&
+    threadRouteTargetKey(backgroundTarget) !== threadRouteTargetKey(routeTarget)
+  ) {
     setBackgroundTarget(routeTarget);
   }
-  return { shownTarget: modalOpen ? backgroundTarget : routeTarget, modalOpen };
+  return { shownTarget: overlayOpen ? backgroundTarget : routeTarget, modalOpen, settingsOpen };
 }
