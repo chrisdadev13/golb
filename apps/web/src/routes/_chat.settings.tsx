@@ -1,13 +1,14 @@
 import { workspaceAreaProps } from "../lib/workspaceFocus";
 import { Outlet, createFileRoute, redirect, useLocation, useRouter } from "@tanstack/react-router";
-import { useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { T, useGT, useMessages, Var } from "gt-react";
 import { RotateCcwIcon } from "lucide-react";
 import { Button } from "../components/ui/button";
+import { closeOpenPopups } from "../components/ui/open-popups";
 import { useSettingsRestore } from "../components/settings/SettingsPanels";
+import { useCloseAppModal } from "../components/sidebar/mainAppLocation";
+import { useNativeTitlebarHeight } from "../lib/windowControlsOverlay";
 
-import { AppRouteModal, AppRouteModalClose } from "../components/AppRouteModal";
-import { SettingsBreadcrumb } from "../components/settings/SettingsBreadcrumb";
 import { SettingsSidebarNav } from "../components/settings/SettingsSidebarNav";
 import {
   SettingsScopeProvider,
@@ -16,7 +17,10 @@ import {
 import { useEnvironments } from "../state/environments";
 import { SettingsScopeNotice } from "../components/settings/SettingsScopeNotice";
 import { SETTINGS_DEVICE_ONLY_PATHS } from "../components/settings/SettingsScopeSentence";
-import { SettingsPageContainer } from "../components/settings/settingsLayout";
+import {
+  SettingsPageContainer,
+  SettingsPageHeaderActionProvider,
+} from "../components/settings/settingsLayout";
 import { useRenderedSettingsPathname } from "../components/settings/useRenderedSettingsPathname";
 import {
   retainSettingsScope,
@@ -28,6 +32,11 @@ import {
   isSettingsSearchScopeAvailable,
   movedSettingsPath,
 } from "../components/settings/settingsSearch";
+
+function blurFocusedWithin(container: HTMLElement | null) {
+  const focused = document.activeElement;
+  if (focused instanceof HTMLElement && container?.contains(focused)) focused.blur();
+}
 
 function RestoreDeviceDefaultsButton({ onRestored }: { onRestored: () => void }) {
   const { changedSettingLabels, restoreDefaults } = useSettingsRestore(onRestored);
@@ -138,6 +147,10 @@ function SettingsScopeBoundary({ pathname, children }: { pathname: string; child
 
 function SettingsContentLayout() {
   const gt = useGT();
+  const router = useRouter();
+  const closeSettings = useCloseAppModal();
+  const nativeTitlebarHeight = useNativeTitlebarHeight();
+  const pageRef = useRef<HTMLDivElement>(null);
   const contentArea = workspaceAreaProps("settings", 1, gt`Settings content`);
   const navPathname = useLocation({ select: (location) => location.pathname });
   const pathname = useRenderedSettingsPathname();
@@ -150,30 +163,92 @@ function SettingsContentLayout() {
       : JSON.stringify(search);
   const [restoreSignal, setRestoreSignal] = useState(0);
 
+  const leaveSettings = () => {
+    blurFocusedWithin(pageRef.current);
+    void closeSettings();
+  };
+  const onEscapeLeave = useEffectEvent(leaveSettings);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- popups opened before a keyboard shortcut opened Settings would stay drawn above it
+  useEffect(closeOpenPopups, []);
+
+  // Leaving the page via history navigation unmounts focused fields before blur fires,
+  // so commit-on-blur rows would drop unsaved input unless blurred on beforeLoad.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- router listener that blurs a field before navigation unmounts it
+  useEffect(
+    () =>
+      router.subscribe("onBeforeLoad", ({ pathChanged }) => {
+        const focused = document.activeElement;
+        if (pathChanged && focused?.matches("input, textarea, [contenteditable]")) {
+          blurFocusedWithin(pageRef.current);
+        }
+      }),
+    [router],
+  );
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- window keydown listener so Escape leaves Settings when no nested control claims it
+  useEffect(() => {
+    const handleKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.defaultPrevented || event.repeat || event.isComposing || event.key !== "Escape") {
+        return;
+      }
+      const target = event.target;
+      if (
+        target instanceof HTMLElement &&
+        (target.matches("input, textarea, select, [contenteditable]") ||
+          target.closest(
+            '[role="dialog"], [aria-modal="true"], [data-slot$="popup"], [data-context-menu="true"], [data-keybinding-capture]',
+          ) !== null)
+      ) {
+        return;
+      }
+      if (
+        document.querySelector(
+          '[role="dialog"], [aria-modal="true"], [data-slot$="popup"][data-open], [data-context-menu="true"]',
+        ) !== null
+      ) {
+        return;
+      }
+      event.preventDefault();
+      onEscapeLeave();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
+
+  const headerAction =
+    pathname === "/settings/general" ? (
+      <RestoreDeviceDefaultsButton onRestored={() => setRestoreSignal((value) => value + 1)} />
+    ) : null;
+
   return (
-    <AppRouteModal label={gt`Settings`}>
-      <div className="relative flex min-h-0 flex-1">
-        <SettingsSidebarNav pathname={navPathname} />
-        <div {...contentArea} className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <header className="flex h-12 shrink-0 items-center gap-3 border-b ps-5 pe-2">
-            <SettingsBreadcrumb pathname={pathname} />
-            <div className="ms-auto flex shrink-0 items-center gap-1">
-              {pathname === "/settings/general" ? (
-                <RestoreDeviceDefaultsButton
-                  onRestored={() => setRestoreSignal((value) => value + 1)}
-                />
-              ) : null}
-              <AppRouteModalClose />
-            </div>
-          </header>
-          <div key={`${contentScopeKey}:${restoreSignal}`} className="min-h-0 flex flex-1 flex-col">
+    <div
+      ref={pageRef}
+      tabIndex={-1}
+      data-settings-page=""
+      className="relative flex h-dvh min-h-0 w-full flex-1 overflow-hidden bg-background text-foreground outline-none"
+    >
+      <SettingsSidebarNav pathname={navPathname} onBack={leaveSettings} />
+      <main
+        {...contentArea}
+        className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-background pb-safe"
+      >
+        {nativeTitlebarHeight > 0 ? (
+          <div
+            aria-hidden
+            style={{ height: nativeTitlebarHeight }}
+            className="pointer-events-none absolute inset-x-0 top-0 z-10 [-webkit-app-region:drag]"
+          />
+        ) : null}
+        <SettingsPageHeaderActionProvider action={headerAction}>
+          <div key={`${contentScopeKey}:${restoreSignal}`} className="flex min-h-0 flex-1 flex-col">
             <SettingsScopeBoundary pathname={pathname}>
               <Outlet />
             </SettingsScopeBoundary>
           </div>
-        </div>
-      </div>
-    </AppRouteModal>
+        </SettingsPageHeaderActionProvider>
+      </main>
+    </div>
   );
 }
 

@@ -74,6 +74,9 @@ export function SettingsScopeSentence() {
   const pathname = useRenderedSettingsPathname();
   const { environments } = useEnvironments();
   if (scope === null || SETTINGS_DEVICE_ONLY_PATHS.has(pathname)) return null;
+  const hasProjectChoice = scope.groups.length > 0 || Boolean(scope.search.project);
+  const hasEnvironmentChoice = environments.length > 1 || Boolean(scope.search.machine);
+  if (!hasProjectChoice && !hasEnvironmentChoice && !scope.search.checkout) return null;
   const props: SettingsScopeMenuProps = {
     value: scope.search,
     singleEnvironment: scope.singleEnvironment,
@@ -87,8 +90,33 @@ export function SettingsScopeSentence() {
   const environment = <EnvironmentScopeMenu {...props} />;
   const checkout = <CheckoutScopeMenu {...props} />;
   const onEnvironment = scope.search.machine || scope.scope.kind === "checkout";
+  if (!hasEnvironmentChoice) {
+    return (
+      <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 px-0.5 text-xs text-muted-foreground">
+        {hasCheckouts ? (
+          <T context="settings scope sentence; each variable is a menu">
+            <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+              <span className="shrink-0">Applying settings for</span>
+              <Var>{project}</Var>
+            </span>
+            <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+              <span className="shrink-0">in</span>
+              <Var>{checkout}</Var>
+            </span>
+          </T>
+        ) : (
+          <T context="settings scope sentence; each variable is a menu">
+            <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+              <span className="shrink-0">Applying settings for</span>
+              <Var>{project}</Var>
+            </span>
+          </T>
+        )}
+      </p>
+    );
+  }
   return (
-    <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 px-3 text-sm text-muted-foreground sm:px-4">
+    <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 px-0.5 text-xs text-muted-foreground">
       {onEnvironment && hasCheckouts ? (
         <T context="settings scope sentence; each variable is a menu">
           <span className="flex min-w-0 flex-wrap items-center gap-1.5">
@@ -199,7 +227,7 @@ function ScopeMenu({
   const trigger = (
     <Trigger
       aria-label={`${ariaLabel}: ${label}`}
-      render={<Button variant="outline" size="sm" />}
+      render={<Button variant="outline" size="xs" />}
       className="min-w-0 max-w-[min(100%,18rem)]"
     >
       {icon}
