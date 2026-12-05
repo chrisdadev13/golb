@@ -3,7 +3,9 @@ import {
   type ProviderInstanceId,
   type EnvironmentId,
   type ProviderDriverKind,
+  type ProviderOptionSelection,
   type ResolvedKeybindingsConfig,
+  type RuntimeMode,
 } from "@t3tools/contracts";
 import { RegistryContext } from "@effect/atom-react";
 import { T, useGT, plural, part } from "gt-react";
@@ -22,7 +24,10 @@ import { Badge } from "../ui/badge";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { cn } from "~/lib/utils";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { LoadoutModelPicker } from "./LoadoutModelPicker";
 import { ModelPickerContent, resolveModelPickerSelectedModel } from "./ModelPickerContent";
+import type { RuntimeModeOption } from "./ComposerFooterControls";
+import type { TraitsSelectionInput } from "./TraitsPicker";
 import { retainedModelWhileProviderLocked } from "./ProviderModelPicker.logic";
 import { ChatGptSharingControl } from "./ChatGptSharingControl";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
@@ -117,13 +122,28 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   onOpenChange?: (open: boolean) => void;
   onOpenProviderSetup?: (instanceId: ProviderInstanceId) => void;
   getModelDisabledReason?: (instanceId: ProviderInstanceId, model: string) => string | null;
-  onInstanceModelChange: (instanceId: ProviderInstanceId, model: string) => void;
+  onInstanceModelChange: (
+    instanceId: ProviderInstanceId,
+    model: string,
+    options?: { readonly modelOptions?: ReadonlyArray<ProviderOptionSelection> },
+  ) => void;
   /** Shown after the model name inside the same trigger, such as the effort level. */
   triggerSuffix?: ReactNode;
   /** Names the suffix for the tooltip and screen readers. */
   triggerDetail?: string | null;
   /** Composer shortcuts this trigger answers besides the picker's own. */
   triggerShortcuts?: string;
+  /**
+   * Renders the compact single-column loadout picker with inline effort, speed, and permissions
+   * controls and an Edit footer.
+   */
+  loadoutControls?: {
+    readonly traits: TraitsSelectionInput | null;
+    readonly runtimeMode: RuntimeMode;
+    readonly runtimeModeOptions: ReadonlyArray<RuntimeModeOption>;
+    readonly onRuntimeModeChange: (mode: RuntimeMode) => void;
+    readonly onCycleEffort: () => void;
+  };
   /**
    * Docks an effort column beside the list and a footer under both. The popup then stays open
    * until Escape or an outside press, and picking a model moves focus to its levels.
@@ -157,7 +177,9 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   // Touch opens on the popup itself so the on-screen keyboard stays down until the search is tapped.
   const isCoarsePointer = useMediaQuery({ pointer: "coarse" });
   const size = props.size ?? "sm";
+  const hasLoadoutControls = props.loadoutControls !== undefined;
   const docked = props.effortColumn !== undefined;
+  const composerPopup = hasLoadoutControls || docked;
 
   const activeEntry =
     props.instanceEntries.find((entry) => entry.instanceId === props.activeInstanceId) ?? null;
@@ -216,6 +238,16 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   };
   const openTarget = (target: "effort" | "permissions") => {
     if (target === "effort") {
+      if (hasLoadoutControls) {
+        const effortTrigger = popupRef.current?.querySelector<HTMLButtonElement>(
+          "[data-composer-effort-trigger]",
+        );
+        if (effortTrigger) {
+          effortTrigger.focus({ preventScroll: true });
+          effortTrigger.click();
+          return;
+        }
+      }
       focusEffort("any");
       return;
     }
@@ -224,9 +256,13 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
       ?.click();
   };
 
-  const handleInstanceModelChange = (instanceId: ProviderInstanceId, model: string) => {
+  const handleInstanceModelChange = (
+    instanceId: ProviderInstanceId,
+    model: string,
+    options?: { readonly modelOptions?: ReadonlyArray<ProviderOptionSelection> },
+  ) => {
     if (props.disabled) return;
-    props.onInstanceModelChange(instanceId, model);
+    props.onInstanceModelChange(instanceId, model, options);
     if (!docked) {
       setIsMenuOpen(false);
       return;
@@ -302,7 +338,43 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
     "data-chat-provider-model-picker-label": "true",
   } as const;
 
-  const picker = (
+  const loadoutPicker = props.loadoutControls ? (
+    <LoadoutModelPicker
+      searchInputRef={searchInputRef}
+      environmentId={props.environmentId}
+      activeInstanceId={activeInstanceId}
+      model={props.model}
+      {...(props.selectedModels !== undefined ? { selectedModels: props.selectedModels } : {})}
+      {...(props.onToggleModel
+        ? {
+            onToggleModel: (instanceId: ProviderInstanceId, model: string) => {
+              if (!props.disabled) props.onToggleModel?.(instanceId, model);
+            },
+          }
+        : {})}
+      lockedProvider={props.lockedProvider}
+      lockedContinuationGroupKey={props.lockedContinuationGroupKey ?? null}
+      instanceEntries={props.instanceEntries}
+      {...(props.keybindings ? { keybindings: props.keybindings } : {})}
+      modelOptionsByInstance={props.modelOptionsByInstance}
+      terminalOpen={props.terminalOpen ?? false}
+      onRequestClose={() => setIsMenuOpen(false)}
+      {...(props.onOpenProviderSetup ? { onOpenProviderSetup: props.onOpenProviderSetup } : {})}
+      getModelDisabledReason={(instanceId, model) =>
+        props.disabled
+          ? gt`Model picker is disabled`
+          : (props.getModelDisabledReason?.(instanceId, model) ?? null)
+      }
+      onInstanceModelChange={handleInstanceModelChange}
+      traits={props.loadoutControls.traits}
+      runtimeMode={props.loadoutControls.runtimeMode}
+      runtimeModeOptions={props.loadoutControls.runtimeModeOptions}
+      onRuntimeModeChange={props.loadoutControls.onRuntimeModeChange}
+      onCycleEffort={props.loadoutControls.onCycleEffort}
+    />
+  ) : null;
+
+  const picker = loadoutPicker ?? (
     <ModelPickerContent
       searchInputRef={searchInputRef}
       environmentId={props.environmentId}
@@ -356,7 +428,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
       }}
       onOpenChangeComplete={(open) => {
         const target = takeOpenTarget(triggerRef.current);
-        if (open && docked && target) openTarget(target);
+        if (open && composerPopup && target) openTarget(target);
       }}
     >
       <PopoverTrigger
@@ -373,7 +445,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
             data-chat-provider-model-picker="true"
             data-composer-shortcut={props.triggerShortcuts}
             onClick={(event) => {
-              if (!isMenuOpen || !docked) return;
+              if (!isMenuOpen || !composerPopup) return;
               const target = takeOpenTarget(triggerRef.current);
               if (!target) return;
               // A shortcut aimed at the open picker moves within it instead of closing it.
@@ -481,9 +553,8 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
         }}
         initialFocus={isCoarsePointer ? popupRef : searchInputRef}
         align={props.popupAlign ?? "start"}
-        // Docked, the popup opens above the composer and slides over it when that space is short,
-        // so a short window gets its full height (Floating UI sizes to the viewport) instead of a sliver.
-        {...(docked
+        // Docked or loadout, the popup opens above the composer and slides over it when that space is short.
+        {...(composerPopup
           ? { side: "top" as const, collisionAvoidance: { side: "shift", align: "shift" } as const }
           : {})}
         className="before:hidden"
@@ -517,7 +588,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
         ) : (
           picker
         )}
-        {props.selectedModels === undefined && !docked ? (
+        {props.selectedModels === undefined && !composerPopup ? (
           <ChatGptSharingControl provider={activeEntry?.snapshot ?? null} />
         ) : null}
       </PopoverPopup>

@@ -36,6 +36,7 @@ import type {
   EnvironmentId,
   ModelSelection,
   ProjectId,
+  ProviderOptionSelection,
   PreviewAnnotationPayload,
   ThreadContextRecord,
   EnvironmentContextRecord,
@@ -241,7 +242,13 @@ import { ComposerFooterPrimaryActions } from "./ComposerFooterControls";
 import { ComposerPendingUserInputPanel } from "./ComposerPendingUserInputPanel";
 import { resolveComposerMenuActiveItemId } from "./composerMenuHighlight";
 import { buildPullRequestReferenceContext } from "../pullRequest/pullRequestDetail.logic";
-import { getComposerPromptInjectionState, getComposerReasoningStep } from "./composerProviderState";
+import { resolveEffectiveModelLoadout } from "@t3tools/client-runtime/model-loadout";
+import { isProviderInstancePickerReady } from "../../providerInstances";
+import {
+  getComposerFastToggle,
+  getComposerPromptInjectionState,
+  getComposerReasoningStep,
+} from "./composerProviderState";
 import { readPromptUltrathink } from "./TraitsPicker";
 import { useApplyThreadModelPick } from "./useApplyThreadModelPick";
 import {
@@ -376,6 +383,8 @@ export interface ChatComposerHandle {
   replyToResponse: (response: ResponseContextRecord) => boolean;
   openModelPicker: () => void;
   stepReasoningEffort: (direction: 1 | -1) => void;
+  toggleFastMode: () => void;
+  selectLoadoutSlot: (index: number) => boolean;
   toggleModelPicker: () => void;
   openControl: (command: KeybindingCommand) => void;
   isModelPickerOpen: () => boolean;
@@ -559,7 +568,10 @@ export interface ChatComposerProps {
   onProviderModelSelect: (
     instanceId: ProviderInstanceId,
     model: string,
-    options?: { focusComposer?: boolean },
+    options?: {
+      focusComposer?: boolean;
+      modelOptions?: ReadonlyArray<ProviderOptionSelection>;
+    },
   ) => void;
   onOpenProviderSetup: (instanceId: ProviderInstanceId) => void;
   getModelDisabledReason: (instanceId: ProviderInstanceId, model: string) => string | null;
@@ -2829,6 +2841,37 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     : composerControlsCollapsed
       ? 0
       : expandedControlsHiddenBlockCount;
+  const stepReasoningEffort = (direction: 1 | -1) => {
+    if (noProviderAvailable || pendingUserInputs.length > 0 || isEditingQueuedMessage) {
+      return;
+    }
+    const change = getComposerReasoningStep({
+      provider: selectedProvider,
+      instanceId: selectedInstanceId,
+      model: selectedModel,
+      models: selectedProviderModels,
+      modelOptions: composerModelOptions?.[selectedInstanceId],
+      reportedModelSelection,
+      prompt: promptRef.current,
+      cursor: readComposerSnapshotStable().expandedCursor,
+      direction,
+    });
+    if (!change) return;
+    useComposerDraftStore
+      .getState()
+      .setProviderModelOptions(composerDraftTarget, selectedProvider, change.modelOptions, {
+        instanceId: selectedInstanceId,
+        model: selectedModel,
+        persistSticky: true,
+      });
+    applyThreadModelPick(composerDraftTarget);
+    if (change.prompt !== promptRef.current) {
+      applyPromptReplacementStable(0, promptRef.current.length, change.prompt, {
+        expandedCursorAfterReplace: change.cursor,
+      });
+    }
+  };
+  const cycleReasoningEffortStable = useStableCallback(() => stepReasoningEffort(1));
   const iconOnlyBlockCount = showInlineRestingControls
     ? restingControlsIconOnlyBlockCount
     : composerControlsCollapsed
@@ -2883,6 +2926,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         onModelPickerOpenChange={setIsComposerModelPickerOpen}
         modelPickerIconClassName={composerProviderState.modelPickerIconClassName}
         getModelDisabledReason={getModelDisabledReason}
+        onCycleEffort={cycleReasoningEffortStable}
       />
     </RuntimeModeLimitsTargetContext>
   );
@@ -3637,34 +3681,75 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       },
       openModelPicker: openModelPickerStable,
       stepReasoningEffort: (direction) => {
+        stepReasoningEffort(direction);
+      },
+      toggleFastMode: () => {
         if (noProviderAvailable || pendingUserInputs.length > 0 || isEditingQueuedMessage) {
           return;
         }
-        const change = getComposerReasoningStep({
+        const nextOptions = getComposerFastToggle({
           provider: selectedProvider,
           instanceId: selectedInstanceId,
           model: selectedModel,
           models: selectedProviderModels,
           modelOptions: composerModelOptions?.[selectedInstanceId],
           reportedModelSelection,
-          prompt: promptRef.current,
-          cursor: readComposerSnapshotStable().expandedCursor,
-          direction,
         });
-        if (!change) return;
+        if (!nextOptions) return;
         useComposerDraftStore
           .getState()
-          .setProviderModelOptions(composerDraftTarget, selectedProvider, change.modelOptions, {
+          .setProviderModelOptions(composerDraftTarget, selectedProvider, nextOptions, {
             instanceId: selectedInstanceId,
             model: selectedModel,
             persistSticky: true,
           });
         applyThreadModelPick(composerDraftTarget);
-        if (change.prompt !== promptRef.current) {
-          applyPromptReplacementStable(0, promptRef.current.length, change.prompt, {
-            expandedCursorAfterReplace: change.cursor,
-          });
+      },
+      selectLoadoutSlot: (index) => {
+        if (
+          noProviderAvailable ||
+          pendingUserInputs.length > 0 ||
+          isEditingQueuedMessage ||
+          isSendBusy
+        ) {
+          return false;
         }
+        const resolved = resolveEffectiveModelLoadout({
+          modelLoadout: settings.modelLoadout,
+          defaultModelSelection: settings.defaultModelSelection,
+          favorites: settings.favorites,
+          providers: providerInstanceEntries.map((entry) => ({
+            instanceId: entry.instanceId,
+            enabled: entry.enabled,
+            isAvailable: entry.isAvailable,
+            isReady: isProviderInstancePickerReady(entry),
+            models: modelOptionsByInstance.get(entry.instanceId) ?? [],
+          })),
+        });
+        const entryByInstanceId = new Map(
+          providerInstanceEntries.map((entry) => [entry.instanceId, entry] as const),
+        );
+        const pickable = resolved.entries.filter((selection) => {
+          const entry = entryByInstanceId.get(selection.instanceId);
+          if (!entry || !entry.enabled || !isProviderInstancePickerReady(entry)) return false;
+          if (lockedProvider !== null && entry.driverKind !== lockedProvider) return false;
+          if (
+            lockedProvider !== null &&
+            lockedContinuationGroupKey &&
+            entry.continuationGroupKey !== lockedContinuationGroupKey
+          ) {
+            return false;
+          }
+          return !getModelDisabledReason(selection.instanceId, selection.model);
+        });
+        const target = pickable[index];
+        if (!target) return false;
+        onProviderModelSelect(
+          target.instanceId,
+          target.model,
+          target.options ? { modelOptions: target.options } : undefined,
+        );
+        return true;
       },
       toggleModelPicker: () => {
         if (isComposerModelPickerOpen) {

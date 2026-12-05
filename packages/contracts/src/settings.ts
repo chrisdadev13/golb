@@ -381,6 +381,11 @@ export const ModelFavorite = Schema.Struct({
   model: TrimmedNonEmptyString,
 });
 export const ModelFavorites = Schema.Array(ModelFavorite);
+export const MAX_MODEL_LOADOUT_ENTRIES = 5;
+export const ModelLoadout = Schema.Array(ModelSelection).check(
+  Schema.isMaxLength(MAX_MODEL_LOADOUT_ENTRIES),
+);
+export type ModelLoadout = typeof ModelLoadout.Type;
 export const ProviderModelPreferences = Schema.Record(
   ProviderInstanceId,
   Schema.Struct({
@@ -1436,6 +1441,8 @@ export const CloudSpeechCredentials = Schema.Struct({
 export const ServerSettings = Schema.Struct({
   // Null means unmigrated; empty is authoritative and must not resurrect cleared preferences.
   favorites: Schema.NullOr(ModelFavorites).pipe(Schema.withDecodingDefault(Effect.succeed(null))),
+  // Null means automatic loadout derived from defaults/favorites/ready providers; an array is explicit.
+  modelLoadout: Schema.NullOr(ModelLoadout).pipe(Schema.withDecodingDefault(Effect.succeed(null))),
   providerModelPreferences: Schema.NullOr(ProviderModelPreferences).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
   ),
@@ -1906,6 +1913,7 @@ export const ServerSettingsPatch = Schema.Struct({
     Schema.Struct({ provider: ProviderInstanceId, modelOrder: Schema.Array(TrimmedString) }),
   ),
   favorites: Schema.optionalKey(ModelFavorites),
+  modelLoadout: Schema.optionalKey(Schema.NullOr(ModelLoadout)),
   providerModelPreferences: Schema.optionalKey(ProviderModelPreferences),
   // Applied under the settings service's write lock, only while still unset.
   migrateModelPreferences: Schema.optionalKey(

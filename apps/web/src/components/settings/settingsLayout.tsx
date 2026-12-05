@@ -627,11 +627,13 @@ export function SettingsPageContainer({
   children,
   className,
   width = "readable",
+  hideScopeSentence = false,
   searchTargetFallbacks,
 }: {
   children: ReactNode;
   className?: string;
   width?: WorkspacePageWidth;
+  hideScopeSentence?: boolean;
   searchTargetFallbacks?: Readonly<Record<string, string | undefined>>;
 }) {
   const navigate = useNavigate();
@@ -661,7 +663,7 @@ export function SettingsPageContainer({
         data-settings-page-scroll
       >
         <WorkspacePageContainer width={width} className={cn("gap-8", className)}>
-          <SettingsScopeSentence />
+          {hideScopeSentence ? null : <SettingsScopeSentence />}
           {children}
         </WorkspacePageContainer>
       </div>
