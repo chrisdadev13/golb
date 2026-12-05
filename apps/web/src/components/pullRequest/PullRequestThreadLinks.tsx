@@ -40,7 +40,7 @@ interface PullRequestThreadLinksProps {
   reference: PullRequestRef;
   url: string;
   threadRef: ScopedThreadRef | null;
-  display: "count" | "menu-item" | "picker";
+  display: "count" | "menu-item" | "picker" | "row";
   onPickerOpenChange?: (open: boolean) => void;
 }
 
@@ -161,6 +161,44 @@ function EnabledPullRequestThreadLinks({
       : gt`Linked threads`;
   return (
     <>
+      {display === "row" && linkedThreads.length > 0 ? (
+        <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+          {linkedThreads.slice(0, 3).map((linked) => (
+            <Button
+              key={linked.id}
+              size="xs"
+              variant="ghost"
+              onClick={() =>
+                openCommandPalette({
+                  query: url,
+                  ...((relations.data ?? lastRelations) === null
+                    ? {}
+                    : { linkedThreads: { environmentId, threads: linkedThreads } }),
+                })
+              }
+            >
+              <MessageSquareIcon aria-hidden className="size-3.5" />
+              <span className="max-w-48 truncate">{linked.title || gt`Untitled thread`}</span>
+            </Button>
+          ))}
+          {linkedThreads.length > 3 ? (
+            <Button
+              size="xs"
+              variant="ghost-muted"
+              onClick={() =>
+                openCommandPalette({
+                  query: url,
+                  ...((relations.data ?? lastRelations) === null
+                    ? {}
+                    : { linkedThreads: { environmentId, threads: linkedThreads } }),
+                })
+              }
+            >
+              +{linkedThreads.length - 3}
+            </Button>
+          ) : null}
+        </span>
+      ) : null}
       {display === "count" && (linkedThreads.length > 0 || relations.error !== null) ? (
         <SharedTooltipTrigger
           render={

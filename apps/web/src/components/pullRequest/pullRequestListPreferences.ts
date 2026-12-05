@@ -19,9 +19,14 @@ export const PullRequestListSort = Schema.Literals([
 ]);
 export type PullRequestListSort = typeof PullRequestListSort.Type;
 
+export const PullRequestListGroupBy = Schema.Literals(["status", "involvement", "none"]);
+export type PullRequestListGroupBy = typeof PullRequestListGroupBy.Type;
+
 export interface PullRequestListPreferences {
   readonly involvement: PullRequestInvolvement;
   readonly state: PullRequestListState;
+  readonly ready?: boolean | undefined;
+  readonly groupBy?: PullRequestListGroupBy | undefined;
   readonly environmentId?: EnvironmentId | undefined;
   readonly projectId?: ProjectId | undefined;
   readonly host?: string | undefined;
@@ -61,6 +66,8 @@ export function boundPullRequestFilterText(value: string): string {
 export const PullRequestListPreferencesSchema = Schema.Struct({
   involvement: PullRequestInvolvement,
   state: PullRequestListState,
+  ready: Schema.optional(Schema.Boolean),
+  groupBy: Schema.optional(PullRequestListGroupBy),
   environmentId: Schema.optional(EnvironmentId),
   projectId: Schema.optional(ProjectId),
   host: Schema.optional(BoundedPreference),
@@ -91,6 +98,8 @@ export function pullRequestListPreferences(
   return {
     involvement: search.involvement,
     state: search.state,
+    ...(search.state === "open" && search.ready === true ? { ready: true } : {}),
+    ...(search.groupBy && search.groupBy !== "status" ? { groupBy: search.groupBy } : {}),
     ...(search.environmentId ? { environmentId: search.environmentId } : {}),
     ...(search.projectId ? { projectId: search.projectId } : {}),
     ...(search.host ? { host: boundPullRequestFilterText(search.host) } : {}),

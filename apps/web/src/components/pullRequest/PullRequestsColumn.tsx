@@ -17,7 +17,13 @@ import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { workspaceAreaProps } from "../../lib/workspaceFocus";
 import { PullRequestCompactFilterMenu } from "./PullRequestCompactFilterMenu";
 import type { PullRequestFilterOption } from "./PullRequestListFilters";
-import { INVOLVEMENT_TABS, resolveFilterOptions, STATE_TABS } from "./pullRequestListOptions";
+import {
+  INVOLVEMENT_TABS,
+  QUICK_VIEW_TABS,
+  resolveFilterOptions,
+  STATE_TABS,
+  type PullRequestQuickViewTab,
+} from "./pullRequestListOptions";
 
 function ExpandableSearch({
   searchInput,
@@ -83,13 +89,15 @@ export function PullRequestsColumn({
   searchValue,
   involvement,
   state,
+  quickView,
   host,
   hostMenuOptions,
   onInvolvement,
   onState,
+  onQuickView,
   onHost,
   searchInput,
-  sortMenu,
+  displayMenu,
   filtersMenu,
   savedViewsMenu,
   rightPanelControl,
@@ -104,13 +112,15 @@ export function PullRequestsColumn({
   searchValue: string;
   involvement: PullRequestInvolvement;
   state: PullRequestListState;
+  quickView: PullRequestQuickViewTab | null;
   host: string | undefined;
   hostMenuOptions: ReadonlyArray<PullRequestFilterOption<string>>;
   onInvolvement: (involvement: PullRequestInvolvement) => void;
   onState: (state: PullRequestListState) => void;
+  onQuickView: (view: PullRequestQuickViewTab) => void;
   onHost: (host: string | undefined) => void;
   searchInput: ReactNode;
-  sortMenu: ReactNode;
+  displayMenu: ReactNode;
   filtersMenu: ReactNode;
   savedViewsMenu: ReactNode;
   rightPanelControl: ReactNode;
@@ -230,8 +240,8 @@ export function PullRequestsColumn({
           </WorkspaceBreadcrumb>
         )}
         <div className="min-w-0 flex-1" />
-        {condensed ? (
-          <div ref={topbarSearchRef} className="flex shrink items-center gap-1.5">
+        <div ref={topbarSearchRef} className="flex shrink items-center gap-1">
+          {condensed ? (
             <ExpandableSearch
               searchInput={searchInput}
               searchValue={searchValue}
@@ -241,9 +251,9 @@ export function PullRequestsColumn({
                 topbarSearchFocusedRef.current = focused;
               }}
             />
-            <PullRequestRefreshControl compact refreshing={refreshing} onRefresh={onRefresh} />
-          </div>
-        ) : null}
+          ) : null}
+          <PullRequestRefreshControl compact refreshing={refreshing} onRefresh={onRefresh} />
+        </div>
         {rightPanelControl}
       </WorkspacePageHeader>
 
@@ -251,30 +261,51 @@ export function PullRequestsColumn({
         ref={scrollRef}
         className="topbar-scroll-fade scrollbar-gutter-both min-h-0 flex-1 overflow-y-auto"
       >
-        <WorkspacePageContainer width="expanded" className="min-h-full gap-4">
-          <div className="flex flex-col gap-3">
+        <WorkspacePageContainer width="expanded" className="min-h-full gap-3">
+          <div className="flex flex-col gap-2.5">
             <div ref={inFlowSearchRef} className="flex flex-wrap items-center gap-2">
-              <div className="min-w-0 basis-full @lg/pr-list:basis-0 @lg/pr-list:flex-1">
-                {searchInput}
+              <div
+                className="flex flex-wrap items-center gap-1.5"
+                role="group"
+                aria-label={gt`Pull request views`}
+              >
+                {QUICK_VIEW_TABS.map((tab) => {
+                  const active = quickView === tab.value;
+                  return (
+                    <Button
+                      key={tab.value}
+                      size="default"
+                      variant={active ? "secondary" : "outline"}
+                      aria-pressed={active}
+                      onClick={() => onQuickView(tab.value)}
+                    >
+                      {resolve(tab.label)}
+                    </Button>
+                  );
+                })}
               </div>
-              {sortMenu}
-              {filtersMenu}
-              {savedViewsMenu}
-              <PullRequestCompactFilterMenu
-                label={gt`Filter by provider`}
-                outlined
-                iconOnly={host !== undefined}
-                triggerIcon={<Plug2Icon aria-hidden className="size-4" />}
-                triggerLabel={gt({ context: "all providers" })`All`}
-                value={host ?? ""}
-                options={hostMenuOptions}
-                onChange={(next) => onHost(next === "" ? undefined : next)}
-              />
-              {!condensed ? (
-                <PullRequestRefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-              ) : null}
+              <div className="flex min-w-0 basis-full items-center gap-1.5 @3xl/pr-list:ml-auto @3xl/pr-list:basis-auto">
+                <div className="min-w-0 flex-1 @3xl/pr-list:w-64 @3xl/pr-list:flex-none">
+                  {searchInput}
+                </div>
+                {filtersMenu}
+                {displayMenu}
+                {savedViewsMenu}
+                {hostMenuOptions.length > 2 ? (
+                  <PullRequestCompactFilterMenu
+                    label={gt`Filter by provider`}
+                    outlined
+                    iconOnly={host !== undefined}
+                    triggerIcon={<Plug2Icon aria-hidden className="size-4" />}
+                    triggerLabel={gt({ context: "all providers" })`All`}
+                    value={host ?? ""}
+                    options={hostMenuOptions}
+                    onChange={(next) => onHost(next === "" ? undefined : next)}
+                  />
+                ) : null}
+              </div>
             </div>
-            <div ref={markerRef} aria-hidden className="-mt-3 h-px w-full" />
+            <div ref={markerRef} aria-hidden className="-mt-2.5 h-px w-full" />
           </div>
 
           {listBody}

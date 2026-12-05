@@ -18,6 +18,8 @@ import {
   samePullRequestListCursors,
   pullRequestEntryKey,
   groupPullRequestsByInvolvement,
+  groupPullRequestsByStatus,
+  isPullRequestReadyToMerge,
   pullRequestStatsBatches,
   pullRequestStatsKeysToRequest,
   mergePullRequestDiffStats,
@@ -537,6 +539,59 @@ describe("filter picker choices", () => {
     expect(choices.map((choice) => [choice.actor.login, choice.count])).toEqual([
       ["julius", 4],
       ["juliana", 0],
+    ]);
+  });
+});
+
+describe("groupPullRequestsByStatus", () => {
+  it("groups pull requests by merge readiness, attention, draft, merged, and closed", () => {
+    const ready = entry({
+      number: 1,
+      state: "open",
+      isDraft: false,
+      mergeability: "mergeable",
+      checksState: "passing",
+      reviewDecision: "approved",
+    });
+    const failing = entry({
+      number: 2,
+      state: "open",
+      isDraft: false,
+      mergeability: "mergeable",
+      checksState: "failing",
+      reviewDecision: "approved",
+    });
+    const reviewRequired = entry({
+      number: 3,
+      state: "open",
+      isDraft: false,
+      mergeability: "mergeable",
+      checksState: "passing",
+      reviewDecision: "review-required",
+    });
+    const draft = entry({ number: 4, state: "open", isDraft: true });
+    const merged = entry({ number: 5, state: "merged", isDraft: false });
+    const closed = entry({ number: 6, state: "closed", isDraft: false });
+
+    expect(isPullRequestReadyToMerge(ready)).toBe(true);
+    expect(isPullRequestReadyToMerge(failing)).toBe(false);
+    expect(isPullRequestReadyToMerge(reviewRequired)).toBe(false);
+    expect(isPullRequestReadyToMerge(draft)).toBe(false);
+
+    const groups = groupPullRequestsByStatus([
+      closed,
+      draft,
+      reviewRequired,
+      merged,
+      ready,
+      failing,
+    ]);
+    expect(groups.map((group) => [group.key, group.entries.map((row) => row.number)])).toEqual([
+      ["readyToMerge", [1]],
+      ["needsAttention", [3, 2]],
+      ["draft", [4]],
+      ["recentlyMerged", [5]],
+      ["recentlyClosed", [6]],
     ]);
   });
 });

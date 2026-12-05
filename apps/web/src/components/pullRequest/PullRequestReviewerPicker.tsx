@@ -16,7 +16,7 @@ import {
   selectionChanges,
   toggleSelection,
 } from "@t3tools/client-runtime/pull-request-selection";
-import { CheckIcon, UserPlusIcon } from "lucide-react";
+import { CheckIcon, PlusIcon, UserPlusIcon } from "lucide-react";
 import { msg, useGT, useMessages } from "gt-react";
 import { useState } from "react";
 
@@ -59,11 +59,13 @@ export function PullRequestReviewerPicker({
   reference,
   allowed,
   searchable,
+  triggerLabel,
 }: {
   environmentId: EnvironmentId;
   reference: PullRequestRef;
   allowed: boolean;
   searchable: boolean;
+  triggerLabel?: string | undefined;
 }) {
   const gt = useGT();
   const resolve = useMessages();
@@ -155,8 +157,11 @@ export function PullRequestReviewerPicker({
 
   return (
     <PullRequestCandidatePicker
-      icon={<UserPlusIcon className="size-3.5" />}
+      icon={
+        triggerLabel ? <PlusIcon className="size-3.5" /> : <UserPlusIcon className="size-3.5" />
+      }
       label={gt`Request a review`}
+      triggerLabel={triggerLabel}
       allowed={allowed}
       disabledReason={gt`Asking someone to review needs write access on this repository`}
       open={open}

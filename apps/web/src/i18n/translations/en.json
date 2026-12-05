@@ -12110,6 +12110,9 @@
   "204167c06dc9fb6e": "Status",
   "bc6cbf9d0a6b0fb3": "No files match your filter.",
   "ed8641f5acb095e1": "No changed files.",
+  "0baa2032708a5921": "added",
+  "78e5396df8d1c1d8": "deleted",
+  "82ca6d43a32dd529": "renamed",
   "7e23a7462deca63c": "Removed",
   "9aea542ec6a53fc9": "Added",
   "3f2254956e8df58c": "Show Mermaid source",
@@ -13507,6 +13510,8 @@
   "7cbc47dbf1db8280": "Reconnect to delete this branch",
   "1a573846e5637317": "Refresh",
   "15eb78d09462585e": "A walk through the diff and what to read closely.",
+  "3b10129ff1005787": "Check out in a separate worktree",
+  "ca7b5fd328b44f74": "Check out in this repository",
   "8b4eec0d51aba17c": "Allow edits from maintainers",
   "536e6b51857fe979": "Maintainers can push to this branch. If your fork has workflows, this can also give access to its secrets.",
   "23ffc2d4097c7026": "Disable auto-merge",
@@ -13795,6 +13800,8 @@
       }
     ]
   ],
+  "d5028d0a82898ae7": "Review",
+  "ba0cd5615e96a43c": "Comment",
   "af431acfc9a22dfc": [
     [
       "term",
@@ -13809,61 +13816,27 @@
   ],
   "6c2d0fc2a693a5d9": "Composer mode",
   "628f5a2b4d213790": ["Review (", ["count"], ")"],
-  "d5028d0a82898ae7": "Review",
   "23185f14edb9c8ae": "Discard pending line comments",
   "9864e63ca4ff358a": "Close composer",
   "29fb3b6df867952f": "Comment",
   "ea920c951eb5d3d8": "Resolve conflicts",
+  "1aa5cbd1d8ce8285": "Merge options",
+  "b10ec85b3e5f0ef8": ["Merge now (", ["method"], ")"],
+  "817b8840be530998": "Disable auto-merge",
+  "e0fed7acaa0b6589": "Merge",
+  "4e4c2216dece760d": "Enabling...",
+  "d3e7281c3d7f33f1": "Auto-merge",
   "d5c847f276c0b2f0": [
     ["label"],
     ": the host will merge this on its own once its requirements are met"
   ],
-  "4e4c2216dece760d": "Enabling...",
   "5bfd2fec5d870931": "Approving...",
   "b581e95321046024": "Confirm approve?",
   "4126e9ffcc03ecca": "Approve workflows to run",
-  "249c643b02ef3ea5": [
-    "Check out this",
-    " ",
-    {
-      "t": "Select",
-      "i": 1,
-      "d": {
-        "b": {
-          "mr": "merge request",
-          "cr": "change request",
-          "other": "pull request"
-        },
-        "t": "s"
-      }
-    }
-  ],
-  "443742ebc45e90e4": "In a separate worktree",
-  "6035b70e92f126e3": "Its own folder and thread. Nothing you have open moves.",
-  "0611af5c77d01f62": "In this repository",
-  "aae4e44328ff5289": "Switches the branch you are working in.",
+  "728079289297b70f": "Merge method",
   "9118979e7d982335": "Ready for review",
   "68be0490e24fc785": "Approve workflows to run",
   "981704551d2ae102": "Confirm approve?",
-  "cfed8e1691896c65": "Back to this thread's pull requests",
-  "a1eaadb274d99e6f": [
-    "Open ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " #",
-    ["number"],
-    " on host"
-  ],
-  "02f1d50d9fd962cd": ["Open ", ["repository"], " repository"],
-  "2b55951478b71805": "Back to pull requests",
-  "48338ee42b00c5bc": "receives changes from",
   "552cd1d8b82c5688": "Pull request tabs",
   "0b8c80d71e19239f": [
     "Could not merge this ",
@@ -13947,11 +13920,10 @@
   "7b189b6efd157f6b": "Auto-merge (rebase and merge)",
   "24ea0f1c7bd46287": "Auto-merge (fast-forward merge)",
   "741d4bddef45ab29": "The host refused it. A rebase stops at the first commit that does not apply cleanly; updating with a merge commit may still work.",
-  "3cd3193f5c545013": "Summary",
+  "a9cde1fa8e1dc1f8": "Overview",
   "024ec064a9f0b185": "Guide",
   "74e3163daa24f352": "Timeline",
-  "260d3f90ee2189e8": "Code",
-  "2b93a48530141456": "Could not copy checkout command",
+  "6df818d5597717df": "Diff",
   "3024842038c65a19": [
     "Clipboard API is unavailable while copying ",
     [
@@ -14073,35 +14045,9 @@
     ["repository"],
     ". Local branches and worktrees are not changed."
   ],
-  "3ae42022232d13ad": [
-    "Clipboard API is unavailable while copying ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " checkout command."
-  ],
-  "ba39a0152a285150": [
-    "Failed to copy ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " checkout command to the clipboard."
-  ],
   "becf3e34a74397c7": "Couldn't check stack membership",
   "6b9d2b7e175ebfa0": "Checking stack membership…",
-  "d3e7281c3d7f33f1": "Auto-merge",
+  "cfed8e1691896c65": "Back to this thread's pull requests",
   "d37a348d26551bcc": [
     "Collapse ",
     [
@@ -14115,39 +14061,6 @@
     ],
     " panel"
   ],
-  "659c9447469750cf": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["formatted"], " changed file"],
-        "other": [["formatted"], " changed files"]
-      }
-    ]
-  ],
-  "b480c8093f9b7b71": "Copy checkout command",
-  "3acbd8f94b6b0560": "Checkout command copied",
-  "3f045546196dfa10": [
-    "Copy ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " branch"
-  ],
-  "f02a7d2cb457ef60": "Branch name copied",
-  "a6881a37378baf12": [
-    "New commits were pushed. A merge or review still applies to ",
-    ["sha"],
-    "."
-  ],
-  "1643933e3ad3ea2c": "Load new commits",
-  "c4fbcbd61e1e6c38": "Checks",
   "667f273235506833": "Comments unavailable",
   "3300abccca3cab30": [
     [
@@ -14184,6 +14097,12 @@
   "97c62fbe95afd1cf": "Show newest activity first",
   "d17f0d32825215a6": "Newest first",
   "fec209115d4b4c5c": "Oldest first",
+  "a6881a37378baf12": [
+    "New commits were pushed. A merge or review still applies to ",
+    ["sha"],
+    "."
+  ],
+  "1643933e3ad3ea2c": "Load new commits",
   "23858658171de9af": [
     [
       "term",
@@ -14211,15 +14130,8 @@
     ],
     ", or this account can't see it."
   ],
+  "2b55951478b71805": "Back to pull requests",
   "6d2ebc126fb570a9": "Retry stack lookup",
-  "9c81bb6cea0a08fa": [
-    "updated",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "ed94b223bff0eb75": "Technical details",
   "9e3dc1ceb802ad3d": "Loading pull requests",
   "48cc5f346d634d9b": [
@@ -14246,8 +14158,6 @@
     ],
     " actions loading"
   ],
-  "c4974782e5c2b1d0": "Reviewers loading",
-  "34ea35ca806412e8": "Labels loading",
   "f812675493d85e09": "Loading people",
   "98f7a2942157b827": "Loading timeline",
   "e1798c659ab01581": [
@@ -14263,8 +14173,12 @@
     ],
     " conversation"
   ],
+  "3ca17414681bff3b": "Status",
+  "fae637e293e9c273": "Checks",
+  "2e2f0994decd7410": "Branch",
   "17d60a07476eb42f": "Reviewers",
-  "ab8222ce9132da09": "Description",
+  "787b24088356523a": "Thread",
+  "b753e30408763c5b": "Issue",
   "6c14b6f2efbf820c": "Check the review guide model in Settings → Source control & issues.",
   "0ca61af04ea4ec60": "Reading the change...",
   "8ef41b4800721c82": "Writing a review guide",
@@ -14350,6 +14264,8 @@
       }
     ]
   ],
+  "537440126236efa1": ["Filters (", ["count"], ")"],
+  "7bfe6d72241ff293": "Filters",
   "fe4d961437e66da1": "State",
   "336454176dc64618": "Draft",
   "724d858915fac684": "Review",
@@ -14357,6 +14273,9 @@
   "7ae07df831e1bf38": "Host",
   "600af0916cb5b73a": "Server",
   "3f3beaaa9958fb00": "Project",
+  "066a81954db3471e": "Display options",
+  "7bc860e0e3025f5d": "Group by",
+  "3da5b37c0ca3a403": "Sort by",
   "be82c3e203203181": "Anyone",
   "fcc675dbe55a5611": "Author",
   "a11d1a8b55c4f3d4": "Pull request video",
@@ -14466,7 +14385,6 @@
   "4a136718f03dfa56": "Close",
   "38164fb184cc3c21": ["Close #", ["number"]],
   "63b6d31612729cbf": "Close immediately",
-  "e0fed7acaa0b6589": "Merge",
   "8d8ea0e6429a03f8": ["Merge #", ["number"]],
   "83676e3ac809d081": "Merge immediately",
   "ee3a20f49c8b9af2": ["Ready for review #", ["number"]],
@@ -14777,7 +14695,31 @@
       }
     ]
   ],
+  "c269e209043238c5": "Show more",
   "801cd3f59a6edbbd": "Fix",
+  "ce5e870a347ccada": "No checks",
+  "12a90d7e22d49e1a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " passed"],
+        "other": [["count"], " passed"]
+      }
+    ]
+  ],
+  "36077fe718aa5cf5": [
+    "Reopen ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ]
+  ],
   "0887eae742bd79c9": [
     [
       "count",
@@ -14789,7 +14731,46 @@
     ]
   ],
   "b834492b2dc4da77": "Review dismissed",
+  "a1eaadb274d99e6f": [
+    "Open ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ],
+    " #",
+    ["number"],
+    " on host"
+  ],
+  "2efe0e04c2aa208a": "Pull request properties",
+  "63c1cf4dc81b5546": "Status",
+  "c4fbcbd61e1e6c38": "Checks",
+  "e0a509b0238bae7e": "Branch",
+  "3f045546196dfa10": [
+    "Copy ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ],
+    " branch"
+  ],
+  "f02a7d2cb457ef60": "Branch name copied",
   "71bd2e95345758b0": "Reviewers",
+  "615997c970aaf55c": "Add reviewers",
+  "c250e7baa84197cf": "Add labels",
+  "a4bf65132867ca43": "Thread",
+  "1684df36b91fda09": "New thread with PR",
+  "e2d55286b704a4ee": "Issue",
+  "8e6a283c3d7f715c": ["Stack ", ["position"], "/", ["total"]],
   "cc01216ec16e1229": [
     [
       "term",
@@ -14814,6 +14795,8 @@
       }
     ]
   ],
+  "ae0075274e8eb1dd": "Stack",
+  "2d73953823ca7484": [["position"], " of ", ["total"]],
   "f7551c16659295e4": ["Comments (", ["count"], ")"],
   "d2c79b84220983ed": "Filter comments",
   "3ce1cc488235b668": [
@@ -14858,7 +14841,13 @@
       }
     ]
   ],
-  "eba79691ca074ef8": "None",
+  "d4a1dc19818ee3a6": "No reviewers",
+  "746590dd269a274e": "No labels",
+  "add90d534b880b55": "Link thread",
+  "12cde8518d6347f0": "No issues",
+  "b546d266e773faa9": "base:",
+  "933b4d2c58715bf8": "next:",
+  "5b54bfc50ee57e3a": "Stack",
   "774b2047d6fe4a53": "Check details are out of date.",
   "fa7305d81d40046f": "Refresh",
   "406bfbc6b51dda02": "No checks reported.",
@@ -15016,6 +15005,7 @@
   "f2fd6e03515d9abc": "Filter by involvement",
   "e6ba20b59a594ac7": "Filter by host",
   "47d7e9df6c3317f4": "Pull requests breadcrumb",
+  "012f85e4266baef7": "Pull request views",
   "d30468c73618914d": "Filter by provider",
   "ab01f9bb26df7457": "All",
   "b665a3402d3b6132": "Refresh pull requests",
@@ -15046,7 +15036,7 @@
     ],
     " link to the clipboard."
   ],
-  "a29603c0eaad2794": "Search pull requests, or label:bug",
+  "b083dbe73563e218": "Search pull requests…",
   "15ee8bc75c1646fe": "Select a pull request first",
   "73b5306b70c02abc": "Loading pull requests…",
   "7b70b87449bbc2ac": "Update your T3 Code servers to browse pull requests.",
@@ -15056,8 +15046,6 @@
   "657a770e2786ada1": "All",
   "3dc32bdc83646cfd": "This host could not be read.",
   "fa32ec58bd3d6125": "All servers",
-  "adb95d3bb4905033": "Sort pull requests",
-  "096c369a6b22480b": "Sort",
   "78ed532fd774df56": "Load more pull requests",
   "406cdde8249ecb16": "Narrow your search to find more pull requests.",
   "8101d1c902969bf7": "Could not load pull requests",
@@ -15202,6 +15190,11 @@
   "aa33f1bf18961089": "Review requested",
   "01ae2533bad86ff9": "Authored",
   "37305383d6d62f7a": "Others",
+  "cd5ecc149906cb2e": "Ready to merge",
+  "969c6dfdfacd5f51": "Needs attention",
+  "0f5b427987aa98b9": "Draft",
+  "21edf13655ab7207": "Recently merged",
+  "c00527b44ec97466": "Recently closed",
   "7b11edc242a29002": "Reviewing",
   "5fdab46eb9ca236f": "Authored",
   "bfe64d19a9ab2aa8": "Merge readiness",
@@ -15210,6 +15203,9 @@
   "982b7558f3bba684": "Oldest shown",
   "570cc7f3230efa0a": "Largest shown",
   "6e494a3d9c29d14a": "Smallest shown",
+  "82151105ff55e4de": "Status",
+  "a0e1051d07220d92": "Involvement",
+  "83b7583c12ac0b23": "None",
   "331f996f662b518c": "Awaiting review",
   "4fc09b0b8e318d50": ["Conflicts with ", ["baseBranch"]],
   "d967b0104ee266d8": "Has conflicts",
@@ -15545,7 +15541,6 @@
   "6b2748dff14da0f2": "Provider instance added",
   "2d287723ff1c491a": [["provider"], " instance '", ["instanceId"], "' was added."],
   "df0b1926f0b24578": "Add provider",
-  "c269e209043238c5": "Show more",
   "f26ff5861e819ae9": "More providers",
   "b52d5696e3dd83ca": "Enter manually",
   "c3f9fa259cdecbbd": ["Run an installed ACP executable on ", ["environment"], "."],
@@ -20987,7 +20982,6 @@
   "f07b905ec4f8c3cb": "CLI not detected on PATH.",
   "08edaeb8f59af541": ["Not authenticated · ", ["method"]],
   "95ed222ecd6d69b3": "Installed · Sign-in not checked",
-  "969c6dfdfacd5f51": "Needs attention",
   "847d799e8022d258": "The provider is installed, but the server could not fully verify it.",
   "93195db6f63012c0": "Unavailable",
   "0beaafddbbdc15ea": "The provider failed its startup checks.",

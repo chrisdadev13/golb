@@ -26,7 +26,7 @@ import type {
 } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { ArrowDownUpIcon, LayersIcon, Plug2Icon } from "lucide-react";
+import { LayersIcon, Plug2Icon } from "lucide-react";
 import { msg, T, useGT, useMessages, select } from "gt-react";
 
 import { m } from "~/i18n/messages";
@@ -68,18 +68,20 @@ import { PULL_REQUEST_SAVED_VIEWS, pullRequestSavedViewPatch } from "./pullReque
 import { environmentMachineIcon } from "../EnvironmentMachineIcon";
 import { PullRequestDetailPanel } from "./PullRequestDetailPanel";
 import {
+  PullRequestDisplayMenu,
   PullRequestFiltersMenu,
   PullRequestSearchInput,
   pullRequestHostLabel,
   pullRequestProjectKey,
   type PullRequestFilterOption,
 } from "./PullRequestListFilters";
-import { PullRequestCompactFilterMenu } from "./PullRequestCompactFilterMenu";
 import {
+  GROUP_BY_OPTIONS,
   INVOLVEMENT_TABS,
   resolveFilterOptions,
   SORT_OPTIONS,
   STATE_TABS,
+  type PullRequestQuickViewTab,
 } from "./pullRequestListOptions";
 import { PullRequestsColumn } from "./PullRequestsColumn";
 import { PullRequestListGroups } from "./PullRequestListGroups";
@@ -204,6 +206,18 @@ export function PullRequestsPage() {
   const resolve = useMessages();
   const search = useSearch({ from: "/_chat/pull-requests" });
   const sort = search.sort ?? "ready";
+  const groupBy = search.groupBy ?? "status";
+  const readyOnly = search.state === "open" && search.ready === true;
+  const quickView: PullRequestQuickViewTab | null =
+    search.state === "open"
+      ? readyOnly
+        ? "ready"
+        : "open"
+      : search.state === "merged"
+        ? "merged"
+        : search.state === "all"
+          ? "all"
+          : null;
   const statsPolicy: PullRequestStatsPolicy =
     sort === "ready" || sort === "largest" || sort === "smallest" ? "eager" : "visible";
   const navigate = useNavigate({ from: "/pull-requests" });
@@ -277,9 +291,12 @@ export function PullRequestsPage() {
     void navigate({
       search: (previous: PullRequestsSearch): PullRequestsSearch => {
         const next = { ...previous, ...patch };
+        const nextState = next.state ?? previous.state;
         return {
           involvement: next.involvement ?? previous.involvement,
-          state: next.state ?? previous.state,
+          state: nextState,
+          ...(nextState === "open" && next.ready === true ? { ready: true } : {}),
+          ...(next.groupBy && next.groupBy !== "status" ? { groupBy: next.groupBy } : {}),
           ...(next.sort && next.sort !== "ready" ? { sort: next.sort } : {}),
           ...(next.repository ? { repository: next.repository } : {}),
           ...(next.number ? { number: next.number } : {}),
@@ -462,7 +479,8 @@ export function PullRequestsPage() {
       ...(search.host ? { host: search.host } : {}),
     },
   }));
-  const partitionsWanted = search.involvement === "all" && typedQuery.length === 0;
+  const partitionsWanted =
+    groupBy === "involvement" && search.involvement === "all" && typedQuery.length === 0;
   const partitionTargets = (() => {
     // The main list goes first. Besides putting the visible rows on screen sooner, it proves
     // which repositories the host search indexes, so an empty partition does not trigger the
@@ -817,6 +835,7 @@ export function PullRequestsPage() {
     providers: baselineQuery.data?.providers ?? listData?.providers ?? [],
     viewers,
     involvement: search.involvement,
+    groupBy,
     localFilters,
     hasLocalFilters,
     text: typedParsed.text,
@@ -1048,6 +1067,8 @@ export function PullRequestsPage() {
     statsByRow,
     overrides,
     state: search.state,
+    readyOnly,
+    groupBy,
     localFilters,
     hasLocalFilters,
     viewers,
@@ -1253,7 +1274,7 @@ export function PullRequestsPage() {
     <PullRequestSearchInput
       value={search.q ?? ""}
       label={gt`Search pull requests`}
-      placeholder={gt`Search pull requests, or label:bug`}
+      placeholder={gt`Search pull requests…`}
       busy={typedQuery.length > 0 && (!querySettled || showingCarried)}
       onChange={(query) => updateListScope({ q: query || undefined })}
       onSubmit={submitQuery}
@@ -1330,6 +1351,7 @@ export function PullRequestsPage() {
           query={typedQuery}
           filtered={
             menuFiltered ||
+            readyOnly ||
             search.state !== "open" ||
             search.involvement !== "all" ||
             scopedProjectId !== undefined ||
@@ -1344,6 +1366,7 @@ export function PullRequestsPage() {
       ) : (
         <PullRequestListGroups
           groups={displayGroups}
+          state={search.state}
           environmentLabels={capableEnvironments.length > 1 ? environmentLabels : null}
           query={typedParsed.text}
           selected={selected}
@@ -1414,15 +1437,14 @@ export function PullRequestsPage() {
       Icon: environmentMachineIcon(resolveEnvironmentMachineKind(environment.serverConfig)),
     })),
   ];
-  const sortMenu = (
-    <PullRequestCompactFilterMenu
-      label={gt`Sort pull requests`}
-      triggerIcon={<ArrowDownUpIcon aria-hidden className="size-4" />}
-      triggerLabel={gt({ context: "verb, sort a list" })`Sort`}
-      outlined
-      value={sort}
-      options={resolveFilterOptions(SORT_OPTIONS, resolve)}
-      onChange={(next) => updateListScope({ sort: next })}
+  const displayMenu = (
+    <PullRequestDisplayMenu
+      groupBy={groupBy}
+      groupByOptions={resolveFilterOptions(GROUP_BY_OPTIONS, resolve)}
+      onGroupBy={(next) => updateListScope({ groupBy: next })}
+      sort={sort}
+      sortOptions={resolveFilterOptions(SORT_OPTIONS, resolve)}
+      onSort={(next) => updateListScope({ sort: next })}
     />
   );
   const filtersMenu = (
@@ -1430,7 +1452,7 @@ export function PullRequestsPage() {
       onOpenChange={setFiltersOpen}
       state={search.state}
       stateOptions={resolveFilterOptions(STATE_TABS, resolve)}
-      onState={(state) => updateListScope({ state })}
+      onState={(state) => updateListScope({ state, ready: undefined })}
       involvement={search.involvement}
       involvementOptions={resolveFilterOptions(INVOLVEMENT_TABS, resolve)}
       onInvolvement={(involvement) => updateListScope({ involvement })}
@@ -1474,13 +1496,18 @@ export function PullRequestsPage() {
     searchValue: search.q ?? "",
     involvement: search.involvement,
     state: search.state,
+    quickView,
     host: search.host,
     hostMenuOptions,
     onInvolvement: (involvement: PullRequestInvolvement) => updateListScope({ involvement }),
-    onState: (state: PullRequestListState) => updateListScope({ state }),
+    onState: (state: PullRequestListState) => updateListScope({ state, ready: undefined }),
+    onQuickView: (view: PullRequestQuickViewTab) => {
+      if (view === "ready") updateListScope({ state: "open", ready: true });
+      else updateListScope({ state: view, ready: undefined });
+    },
     onHost: (host: string | undefined) => updateListScope({ host }),
     searchInput,
-    sortMenu,
+    displayMenu,
     filtersMenu,
     savedViewsMenu: (
       <SavedViewsMenu

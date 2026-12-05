@@ -12430,6 +12430,9 @@
   "204167c06dc9fb6e": "Status",
   "bc6cbf9d0a6b0fb3": "Keine Dateien entsprechen dem Filter.",
   "ed8641f5acb095e1": "Keine geänderten Dateien.",
+  "0baa2032708a5921": "added",
+  "78e5396df8d1c1d8": "deleted",
+  "82ca6d43a32dd529": "renamed",
   "7e23a7462deca63c": "Entfernt",
   "9aea542ec6a53fc9": "Hinzugefügt",
   "3f2254956e8df58c": "Mermaid-Quelltext anzeigen",
@@ -13840,6 +13843,8 @@
   "7cbc47dbf1db8280": "Verbinde dich neu, um diesen Branch zu löschen",
   "1a573846e5637317": "Aktualisieren",
   "15eb78d09462585e": "Ein Rundgang durch den Diff und was du genau lesen solltest.",
+  "3b10129ff1005787": "Check out in a separate worktree",
+  "ca7b5fd328b44f74": "Check out in this repository",
   "8b4eec0d51aba17c": "Änderungen durch Maintainer erlauben",
   "536e6b51857fe979": "Maintainer können auf diesen Branch pushen. Wenn dein Fork Workflows hat, kann das auch Zugriff auf seine Geheimnisse geben.",
   "23ffc2d4097c7026": "Auto-Merge deaktivieren",
@@ -14103,6 +14108,8 @@
       }
     ]
   ],
+  "d5028d0a82898ae7": "Review",
+  "ba0cd5615e96a43c": "Comment",
   "af431acfc9a22dfc": [
     [
       "term",
@@ -14116,57 +14123,27 @@
   ],
   "6c2d0fc2a693a5d9": "Modus des Eingabefelds",
   "628f5a2b4d213790": ["Review (", ["count"], ")"],
-  "d5028d0a82898ae7": "Review",
   "23185f14edb9c8ae": "Ausstehende Zeilenkommentare verwerfen",
   "9864e63ca4ff358a": "Eingabefeld schließen",
   "29fb3b6df867952f": "Kommentar",
   "ea920c951eb5d3d8": "Konflikte auflösen",
+  "1aa5cbd1d8ce8285": "Merge options",
+  "b10ec85b3e5f0ef8": ["Merge now (", ["method"], ")"],
+  "817b8840be530998": "Disable auto-merge",
+  "e0fed7acaa0b6589": "Mergen",
+  "4e4c2216dece760d": "Wird aktiviert...",
+  "d3e7281c3d7f33f1": "Auto-Merge",
   "d5c847f276c0b2f0": [
     ["label"],
     ": Der Host mergt dies selbst, sobald die Voraussetzungen erfüllt sind"
   ],
-  "4e4c2216dece760d": "Wird aktiviert...",
   "5bfd2fec5d870931": "Wird genehmigt...",
   "b581e95321046024": "Genehmigung bestätigen?",
   "4126e9ffcc03ecca": "Ausführung der Workflows genehmigen",
-  "249c643b02ef3ea5": [
-    {
-      "t": "Select",
-      "i": 1,
-      "d": {
-        "b": {
-          "mr": "Diesen Merge Request",
-          "cr": "Diese Änderungsanfrage",
-          "other": "Diesen Pull Request"
-        },
-        "t": "s"
-      }
-    },
-    " ",
-    "auschecken"
-  ],
-  "443742ebc45e90e4": "In einem separaten Worktree",
-  "6035b70e92f126e3": "Eigener Ordner und Thread. Nichts, was du geöffnet hast, wird verschoben.",
-  "0611af5c77d01f62": "In diesem Repository",
-  "aae4e44328ff5289": "Wechselt den Branch, in dem du arbeitest.",
+  "728079289297b70f": "Merge method",
   "9118979e7d982335": "Bereit für Review",
   "68be0490e24fc785": "Ausführung der Workflows genehmigen",
   "981704551d2ae102": "Genehmigung bestätigen?",
-  "cfed8e1691896c65": "Zurück zu den Pull Requests dieses Threads",
-  "a1eaadb274d99e6f": [
-    [
-      "term",
-      "select",
-      {
-        "cr": ["Änderungsanfrage #", ["number"], " auf dem Host öffnen"],
-        "mr": ["Merge Request #", ["number"], " auf dem Host öffnen"],
-        "other": ["Pull Request #", ["number"], " auf dem Host öffnen"]
-      }
-    ]
-  ],
-  "02f1d50d9fd962cd": ["Repository ", ["repository"], " öffnen"],
-  "2b55951478b71805": "Zurück zu den Pull Requests",
-  "48338ee42b00c5bc": "erhält Änderungen von",
   "552cd1d8b82c5688": "Pull-Request-Tabs",
   "0b8c80d71e19239f": [
     [
@@ -14244,11 +14221,10 @@
   "7b189b6efd157f6b": "Auto-Merge (Rebase und Merge)",
   "24ea0f1c7bd46287": "Auto-Merge (Fast-Forward-Merge)",
   "741d4bddef45ab29": "Der Host hat es abgelehnt. Ein Rebase hält beim ersten Commit an, der sich nicht sauber anwenden lässt; ein Update mit Merge-Commit kann trotzdem funktionieren.",
-  "3cd3193f5c545013": "Übersicht",
+  "a9cde1fa8e1dc1f8": "Overview",
   "024ec064a9f0b185": "Leitfaden",
   "74e3163daa24f352": "Zeitleiste",
-  "260d3f90ee2189e8": "Code",
-  "2b93a48530141456": "Checkout-Befehl konnte nicht kopiert werden",
+  "6df818d5597717df": "Diff",
   "3024842038c65a19": [
     [
       "term",
@@ -14354,31 +14330,9 @@
     ["repository"],
     " gelöscht. Lokale Branches und Worktrees bleiben unverändert."
   ],
-  "3ae42022232d13ad": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Die Zwischenablage-API ist beim Kopieren des Änderungsanfrage-Checkout-Befehls nicht verfügbar.",
-        "mr": "Die Zwischenablage-API ist beim Kopieren des Merge-Request-Checkout-Befehls nicht verfügbar.",
-        "other": "Die Zwischenablage-API ist beim Kopieren des Pull-Request-Checkout-Befehls nicht verfügbar."
-      }
-    ]
-  ],
-  "ba39a0152a285150": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Der Änderungsanfrage-Checkout-Befehl konnte nicht in die Zwischenablage kopiert werden.",
-        "mr": "Der Merge-Request-Checkout-Befehl konnte nicht in die Zwischenablage kopiert werden.",
-        "other": "Der Pull-Request-Checkout-Befehl konnte nicht in die Zwischenablage kopiert werden."
-      }
-    ]
-  ],
   "becf3e34a74397c7": "Zugehörigkeit zum Stack konnte nicht geprüft werden",
   "6b9d2b7e175ebfa0": "Zugehörigkeit zum Stack wird geprüft…",
-  "d3e7281c3d7f33f1": "Auto-Merge",
+  "cfed8e1691896c65": "Zurück zu den Pull Requests dieses Threads",
   "d37a348d26551bcc": [
     [
       "term",
@@ -14390,37 +14344,6 @@
       }
     ]
   ],
-  "659c9447469750cf": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["formatted"], " geänderte Datei"],
-        "other": [["formatted"], " geänderte Dateien"]
-      }
-    ]
-  ],
-  "b480c8093f9b7b71": "Checkout-Befehl kopieren",
-  "3acbd8f94b6b0560": "Checkout-Befehl kopiert",
-  "3f045546196dfa10": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Branch der Änderungsanfrage kopieren",
-        "mr": "Branch des Merge Requests kopieren",
-        "other": "Branch des Pull Requests kopieren"
-      }
-    ]
-  ],
-  "f02a7d2cb457ef60": "Branch-Name kopiert",
-  "a6881a37378baf12": [
-    "Neue Commits wurden gepusht. Ein Merge oder Review gilt weiterhin für ",
-    ["sha"],
-    "."
-  ],
-  "1643933e3ad3ea2c": "Neue Commits laden",
-  "c4fbcbd61e1e6c38": "Checks",
   "667f273235506833": "Kommentare nicht verfügbar",
   "3300abccca3cab30": [
     [
@@ -14457,6 +14380,12 @@
   "97c62fbe95afd1cf": "Neueste Aktivität zuerst anzeigen",
   "d17f0d32825215a6": "Neueste zuerst",
   "fec209115d4b4c5c": "Älteste zuerst",
+  "a6881a37378baf12": [
+    "Neue Commits wurden gepusht. Ein Merge oder Review gilt weiterhin für ",
+    ["sha"],
+    "."
+  ],
+  "1643933e3ad3ea2c": "Neue Commits laden",
   "23858658171de9af": [
     [
       "term",
@@ -14479,15 +14408,8 @@
       }
     ]
   ],
+  "2b55951478b71805": "Zurück zu den Pull Requests",
   "6d2ebc126fb570a9": "Stack-Abfrage wiederholen",
-  "9c81bb6cea0a08fa": [
-    "aktualisiert",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "ed94b223bff0eb75": "Technische Details",
   "9e3dc1ceb802ad3d": "Pull Requests werden geladen",
   "48cc5f346d634d9b": [
@@ -14512,8 +14434,6 @@
       }
     ]
   ],
-  "c4974782e5c2b1d0": "Reviewer werden geladen",
-  "34ea35ca806412e8": "Labels werden geladen",
   "f812675493d85e09": "Personen werden geladen",
   "98f7a2942157b827": "Zeitleiste wird geladen",
   "e1798c659ab01581": [
@@ -14527,8 +14447,12 @@
       }
     ]
   ],
+  "3ca17414681bff3b": "Status",
+  "fae637e293e9c273": "Checks",
+  "2e2f0994decd7410": "Branch",
   "17d60a07476eb42f": "Reviewer",
-  "ab8222ce9132da09": "Beschreibung",
+  "787b24088356523a": "Thread",
+  "b753e30408763c5b": "Issue",
   "6c14b6f2efbf820c": "Prüfe das Modell für den Review-Leitfaden unter Einstellungen → Versionskontrolle & Issues.",
   "0ca61af04ea4ec60": "Die Änderung wird gelesen...",
   "8ef41b4800721c82": "Review-Leitfaden wird geschrieben",
@@ -14614,6 +14538,8 @@
       }
     ]
   ],
+  "537440126236efa1": ["Filters (", ["count"], ")"],
+  "7bfe6d72241ff293": "Filters",
   "fe4d961437e66da1": "Status",
   "336454176dc64618": "Entwurf",
   "724d858915fac684": "Review",
@@ -14621,6 +14547,9 @@
   "7ae07df831e1bf38": "Host",
   "600af0916cb5b73a": "Server",
   "3f3beaaa9958fb00": "Projekt",
+  "066a81954db3471e": "Display options",
+  "7bc860e0e3025f5d": "Group by",
+  "3da5b37c0ca3a403": "Sort by",
   "be82c3e203203181": "Beliebig",
   "fcc675dbe55a5611": "Autor",
   "a11d1a8b55c4f3d4": "Pull-Request-Video",
@@ -14730,7 +14659,6 @@
   "4a136718f03dfa56": "Schließen",
   "38164fb184cc3c21": ["#", ["number"], " schließen"],
   "63b6d31612729cbf": "Sofort schließen",
-  "e0fed7acaa0b6589": "Mergen",
   "8d8ea0e6429a03f8": ["#", ["number"], " mergen"],
   "83676e3ac809d081": "Sofort mergen",
   "ee3a20f49c8b9af2": ["#", ["number"], " bereit für Review"],
@@ -15035,7 +14963,31 @@
       }
     ]
   ],
+  "c269e209043238c5": "Mehr anzeigen",
   "801cd3f59a6edbbd": "Beheben",
+  "ce5e870a347ccada": "No checks",
+  "12a90d7e22d49e1a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " passed"],
+        "other": [["count"], " passed"]
+      }
+    ]
+  ],
+  "36077fe718aa5cf5": [
+    "Reopen ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ]
+  ],
   "0887eae742bd79c9": [
     [
       "count",
@@ -15047,7 +14999,40 @@
     ]
   ],
   "b834492b2dc4da77": "Review verworfen",
+  "a1eaadb274d99e6f": [
+    [
+      "term",
+      "select",
+      {
+        "cr": ["Änderungsanfrage #", ["number"], " auf dem Host öffnen"],
+        "mr": ["Merge Request #", ["number"], " auf dem Host öffnen"],
+        "other": ["Pull Request #", ["number"], " auf dem Host öffnen"]
+      }
+    ]
+  ],
+  "2efe0e04c2aa208a": "Pull request properties",
+  "63c1cf4dc81b5546": "Status",
+  "c4fbcbd61e1e6c38": "Checks",
+  "e0a509b0238bae7e": "Branch",
+  "3f045546196dfa10": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "Branch der Änderungsanfrage kopieren",
+        "mr": "Branch des Merge Requests kopieren",
+        "other": "Branch des Pull Requests kopieren"
+      }
+    ]
+  ],
+  "f02a7d2cb457ef60": "Branch-Name kopiert",
   "71bd2e95345758b0": "Reviewer",
+  "615997c970aaf55c": "Add reviewers",
+  "c250e7baa84197cf": "Add labels",
+  "a4bf65132867ca43": "Thread",
+  "1684df36b91fda09": "New thread with PR",
+  "e2d55286b704a4ee": "Issue",
+  "8e6a283c3d7f715c": ["Stack ", ["position"], "/", ["total"]],
   "cc01216ec16e1229": [
     [
       "term",
@@ -15070,6 +15055,8 @@
       }
     ]
   ],
+  "ae0075274e8eb1dd": "Stack",
+  "2d73953823ca7484": [["position"], " of ", ["total"]],
   "f7551c16659295e4": ["Kommentare (", ["count"], ")"],
   "d2c79b84220983ed": "Kommentare filtern",
   "3ce1cc488235b668": [
@@ -15114,7 +15101,13 @@
       }
     ]
   ],
-  "eba79691ca074ef8": "Keine",
+  "d4a1dc19818ee3a6": "No reviewers",
+  "746590dd269a274e": "No labels",
+  "add90d534b880b55": "Link thread",
+  "12cde8518d6347f0": "No issues",
+  "b546d266e773faa9": "base:",
+  "933b4d2c58715bf8": "next:",
+  "5b54bfc50ee57e3a": "Stack",
   "774b2047d6fe4a53": "Die Check-Details sind veraltet.",
   "fa7305d81d40046f": "Aktualisieren",
   "406bfbc6b51dda02": "Keine Checks gemeldet.",
@@ -15264,6 +15257,7 @@
   "f2fd6e03515d9abc": "Nach Beteiligung filtern",
   "e6ba20b59a594ac7": "Nach Host filtern",
   "47d7e9df6c3317f4": "Pull-Request-Pfad",
+  "012f85e4266baef7": "Pull request views",
   "d30468c73618914d": "Nach Anbieter filtern",
   "ab01f9bb26df7457": "Alle",
   "b665a3402d3b6132": "Pull Requests aktualisieren",
@@ -15290,7 +15284,7 @@
       }
     ]
   ],
-  "a29603c0eaad2794": "Pull Requests durchsuchen oder label:bug",
+  "b083dbe73563e218": "Search pull requests…",
   "15ee8bc75c1646fe": "Wähle zuerst einen Pull Request",
   "73b5306b70c02abc": "Pull Requests werden geladen…",
   "7b70b87449bbc2ac": "Aktualisiere deine T3-Code-Server, um Pull Requests zu durchsuchen.",
@@ -15300,8 +15294,6 @@
   "657a770e2786ada1": "Alle",
   "3dc32bdc83646cfd": "Dieser Host konnte nicht gelesen werden.",
   "fa32ec58bd3d6125": "Alle Server",
-  "adb95d3bb4905033": "Pull Requests sortieren",
-  "096c369a6b22480b": "Sortieren",
   "78ed532fd774df56": "Weitere Pull Requests laden",
   "406cdde8249ecb16": "Grenze deine Suche ein, um weitere Pull Requests zu finden.",
   "8101d1c902969bf7": "Pull Requests konnten nicht geladen werden",
@@ -15448,6 +15440,11 @@
   "aa33f1bf18961089": "Review angefordert",
   "01ae2533bad86ff9": "Verfasst",
   "37305383d6d62f7a": "Andere",
+  "cd5ecc149906cb2e": "Ready to merge",
+  "969c6dfdfacd5f51": "Erfordert Aufmerksamkeit",
+  "0f5b427987aa98b9": "Draft",
+  "21edf13655ab7207": "Recently merged",
+  "c00527b44ec97466": "Recently closed",
   "7b11edc242a29002": "Im Review",
   "5fdab46eb9ca236f": "Verfasst",
   "bfe64d19a9ab2aa8": "Merge-Bereitschaft",
@@ -15456,6 +15453,9 @@
   "982b7558f3bba684": "Älteste angezeigt",
   "570cc7f3230efa0a": "Größte angezeigt",
   "6e494a3d9c29d14a": "Kleinste angezeigt",
+  "82151105ff55e4de": "Status",
+  "a0e1051d07220d92": "Involvement",
+  "83b7583c12ac0b23": "None",
   "331f996f662b518c": "Wartet auf Review",
   "4fc09b0b8e318d50": ["Konflikte mit ", ["baseBranch"]],
   "d967b0104ee266d8": "Hat Konflikte",
@@ -15791,7 +15791,6 @@
   "6b2748dff14da0f2": "Anbieterinstanz hinzugefügt",
   "2d287723ff1c491a": [["provider"], "-Instanz '", ["instanceId"], "' wurde hinzugefügt."],
   "df0b1926f0b24578": "Anbieter hinzufügen",
-  "c269e209043238c5": "Mehr anzeigen",
   "f26ff5861e819ae9": "Weitere Anbieter",
   "b52d5696e3dd83ca": "Manuell eingeben",
   "c3f9fa259cdecbbd": ["Eine installierte ACP-Programmdatei auf ", ["environment"], " ausführen."],
@@ -21315,7 +21314,6 @@
   "f07b905ec4f8c3cb": "CLI nicht im PATH gefunden.",
   "08edaeb8f59af541": ["Nicht authentifiziert · ", ["method"]],
   "95ed222ecd6d69b3": "Installiert · Anmeldung nicht geprüft",
-  "969c6dfdfacd5f51": "Erfordert Aufmerksamkeit",
   "847d799e8022d258": "Der Anbieter ist installiert, aber der Server konnte ihn nicht vollständig verifizieren.",
   "93195db6f63012c0": "Nicht verfügbar",
   "0beaafddbbdc15ea": "Der Anbieter hat seine Startprüfungen nicht bestanden.",

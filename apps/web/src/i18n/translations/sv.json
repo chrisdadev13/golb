@@ -12249,6 +12249,9 @@
   "204167c06dc9fb6e": "Status",
   "bc6cbf9d0a6b0fb3": "Inga filer matchar filtret.",
   "ed8641f5acb095e1": "Inga ändrade filer.",
+  "0baa2032708a5921": "added",
+  "78e5396df8d1c1d8": "deleted",
+  "82ca6d43a32dd529": "renamed",
   "7e23a7462deca63c": "Borttagen",
   "9aea542ec6a53fc9": "Tillagd",
   "3f2254956e8df58c": "Visa Mermaid-källa",
@@ -13651,6 +13654,8 @@
   "7cbc47dbf1db8280": "Återanslut för att ta bort den här grenen",
   "1a573846e5637317": "Uppdatera",
   "15eb78d09462585e": "En genomgång av diffen och vad som är värt att läsa noga.",
+  "3b10129ff1005787": "Check out in a separate worktree",
+  "ca7b5fd328b44f74": "Check out in this repository",
   "8b4eec0d51aba17c": "Tillåt ändringar från underhållare",
   "536e6b51857fe979": "Underhållare kan pusha till den här grenen. Om din fork har arbetsflöden kan det också ge åtkomst till dess hemligheter.",
   "23ffc2d4097c7026": "Inaktivera automatisk merge",
@@ -13927,6 +13932,8 @@
       }
     ]
   ],
+  "d5028d0a82898ae7": "Granskning",
+  "ba0cd5615e96a43c": "Comment",
   "af431acfc9a22dfc": [
     "Inmatningsfält för ",
     [
@@ -13941,58 +13948,24 @@
   ],
   "6c2d0fc2a693a5d9": "Läge för inmatningsfältet",
   "628f5a2b4d213790": ["Granskning (", ["count"], ")"],
-  "d5028d0a82898ae7": "Granskning",
   "23185f14edb9c8ae": "Kasta väntande radkommentarer",
   "9864e63ca4ff358a": "Stäng inmatningsfältet",
   "29fb3b6df867952f": "Kommentar",
   "ea920c951eb5d3d8": "Lös konflikter",
-  "d5c847f276c0b2f0": [["label"], ": värden mergar den här på egen hand när kraven är uppfyllda"],
+  "1aa5cbd1d8ce8285": "Merge options",
+  "b10ec85b3e5f0ef8": ["Merge now (", ["method"], ")"],
+  "817b8840be530998": "Disable auto-merge",
+  "e0fed7acaa0b6589": "Merga",
   "4e4c2216dece760d": "Aktiverar...",
+  "d3e7281c3d7f33f1": "Automatisk merge",
+  "d5c847f276c0b2f0": [["label"], ": värden mergar den här på egen hand när kraven är uppfyllda"],
   "5bfd2fec5d870931": "Godkänner...",
   "b581e95321046024": "Bekräfta godkännande?",
   "4126e9ffcc03ecca": "Godkänn att arbetsflöden körs",
-  "249c643b02ef3ea5": [
-    "Checka ut den här",
-    " ",
-    {
-      "t": "Select",
-      "i": 1,
-      "d": {
-        "b": {
-          "mr": "merge requesten",
-          "cr": "ändringsbegäran",
-          "other": "pull requesten"
-        },
-        "t": "s"
-      }
-    }
-  ],
-  "443742ebc45e90e4": "I en separat worktree",
-  "6035b70e92f126e3": "En egen mapp och tråd. Inget du har öppet flyttas.",
-  "0611af5c77d01f62": "I det här repot",
-  "aae4e44328ff5289": "Byter grenen du arbetar i.",
+  "728079289297b70f": "Merge method",
   "9118979e7d982335": "Redo för granskning",
   "68be0490e24fc785": "Godkänn att arbetsflöden körs",
   "981704551d2ae102": "Bekräfta godkännande?",
-  "cfed8e1691896c65": "Tillbaka till trådens pull requests",
-  "a1eaadb274d99e6f": [
-    "Öppna ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " #",
-    ["number"],
-    " på värden"
-  ],
-  "02f1d50d9fd962cd": ["Öppna repot ", ["repository"]],
-  "2b55951478b71805": "Tillbaka till pull requests",
-  "48338ee42b00c5bc": "tar emot ändringar från",
   "552cd1d8b82c5688": "Flikar för pull request",
   "0b8c80d71e19239f": [
     "Kunde inte merga den här ",
@@ -14077,11 +14050,10 @@
   "7b189b6efd157f6b": "Automatisk merge (rebase och merge)",
   "24ea0f1c7bd46287": "Automatisk merge (fast-forward)",
   "741d4bddef45ab29": "Värden nekade. En rebase stannar vid den första commit som inte kan tillämpas rent; att uppdatera med en merge-commit kan fortfarande fungera.",
-  "3cd3193f5c545013": "Sammanfattning",
+  "a9cde1fa8e1dc1f8": "Overview",
   "024ec064a9f0b185": "Guide",
   "74e3163daa24f352": "Tidslinje",
-  "260d3f90ee2189e8": "Kod",
-  "2b93a48530141456": "Kunde inte kopiera utcheckningskommandot",
+  "6df818d5597717df": "Diff",
   "3024842038c65a19": [
     "Urklipps-API:t är inte tillgängligt vid kopiering av referensen till ",
     [
@@ -14200,35 +14172,9 @@
     ["repository"],
     ". Lokala grenar och worktrees ändras inte."
   ],
-  "3ae42022232d13ad": [
-    "Urklipps-API:t är inte tillgängligt vid kopiering av checkout-kommandot för ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "merge requesten",
-        "other": "pull requesten"
-      }
-    ],
-    "."
-  ],
-  "ba39a0152a285150": [
-    "Kunde inte kopiera checkout-kommandot för ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "merge requesten",
-        "other": "pull requesten"
-      }
-    ],
-    " till urklipp."
-  ],
   "becf3e34a74397c7": "Kunde inte kontrollera medlemskap i stacken",
   "6b9d2b7e175ebfa0": "Kontrollerar medlemskap i stacken…",
-  "d3e7281c3d7f33f1": "Automatisk merge",
+  "cfed8e1691896c65": "Tillbaka till trådens pull requests",
   "d37a348d26551bcc": [
     "Fäll ihop panelen för ",
     [
@@ -14241,38 +14187,6 @@
       }
     ]
   ],
-  "659c9447469750cf": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["formatted"], " ändrad fil"],
-        "other": [["formatted"], " ändrade filer"]
-      }
-    ]
-  ],
-  "b480c8093f9b7b71": "Kopiera utcheckningskommando",
-  "3acbd8f94b6b0560": "Utcheckningskommandot kopierades",
-  "3f045546196dfa10": [
-    "Kopiera grenen för ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "merge requesten",
-        "other": "pull requesten"
-      }
-    ]
-  ],
-  "f02a7d2cb457ef60": "Grennamnet kopierades",
-  "a6881a37378baf12": [
-    "Nya commits har pushats. En merge eller granskning gäller fortfarande ",
-    ["sha"],
-    "."
-  ],
-  "1643933e3ad3ea2c": "Läs in nya commits",
-  "c4fbcbd61e1e6c38": "Kontroller",
   "667f273235506833": "Kommentarer är inte tillgängliga",
   "3300abccca3cab30": [
     [
@@ -14309,6 +14223,12 @@
   "97c62fbe95afd1cf": "Visa nyaste aktivitet först",
   "d17f0d32825215a6": "Nyaste först",
   "fec209115d4b4c5c": "Äldsta först",
+  "a6881a37378baf12": [
+    "Nya commits har pushats. En merge eller granskning gäller fortfarande ",
+    ["sha"],
+    "."
+  ],
+  "1643933e3ad3ea2c": "Läs in nya commits",
   "23858658171de9af": [
     [
       "term",
@@ -14336,15 +14256,8 @@
     ],
     ", eller så kan det här kontot inte se den."
   ],
+  "2b55951478b71805": "Tillbaka till pull requests",
   "6d2ebc126fb570a9": "Försök slå upp stacken igen",
-  "9c81bb6cea0a08fa": [
-    "uppdaterad",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "ed94b223bff0eb75": "Tekniska detaljer",
   "9e3dc1ceb802ad3d": "Läser in pull requests",
   "48cc5f346d634d9b": [
@@ -14372,8 +14285,6 @@
     ],
     " läses in"
   ],
-  "c4974782e5c2b1d0": "Granskare läses in",
-  "34ea35ca806412e8": "Etiketter läses in",
   "f812675493d85e09": "Läser in personer",
   "98f7a2942157b827": "Läser in tidslinje",
   "e1798c659ab01581": [
@@ -14388,8 +14299,12 @@
       }
     ]
   ],
+  "3ca17414681bff3b": "Status",
+  "fae637e293e9c273": "Checks",
+  "2e2f0994decd7410": "Branch",
   "17d60a07476eb42f": "Granskare",
-  "ab8222ce9132da09": "Beskrivning",
+  "787b24088356523a": "Thread",
+  "b753e30408763c5b": "Issue",
   "6c14b6f2efbf820c": "Kontrollera modellen för granskningsguider i Inställningar → Versionshantering och ärenden.",
   "0ca61af04ea4ec60": "Läser ändringen...",
   "8ef41b4800721c82": "Skriver en granskningsguide",
@@ -14475,6 +14390,8 @@
       }
     ]
   ],
+  "537440126236efa1": ["Filters (", ["count"], ")"],
+  "7bfe6d72241ff293": "Filters",
   "fe4d961437e66da1": "Status",
   "336454176dc64618": "Utkast",
   "724d858915fac684": "Granskning",
@@ -14482,6 +14399,9 @@
   "7ae07df831e1bf38": "Värd",
   "600af0916cb5b73a": "Server",
   "3f3beaaa9958fb00": "Projekt",
+  "066a81954db3471e": "Display options",
+  "7bc860e0e3025f5d": "Group by",
+  "3da5b37c0ca3a403": "Sort by",
   "be82c3e203203181": "Vem som helst",
   "fcc675dbe55a5611": "Författare",
   "a11d1a8b55c4f3d4": "Video i pull request",
@@ -14591,7 +14511,6 @@
   "4a136718f03dfa56": "Stäng",
   "38164fb184cc3c21": ["Stäng #", ["number"]],
   "63b6d31612729cbf": "Stäng direkt",
-  "e0fed7acaa0b6589": "Merga",
   "8d8ea0e6429a03f8": ["Merga #", ["number"]],
   "83676e3ac809d081": "Merga direkt",
   "ee3a20f49c8b9af2": ["Redo för granskning #", ["number"]],
@@ -14902,7 +14821,31 @@
       }
     ]
   ],
+  "c269e209043238c5": "Visa mer",
   "801cd3f59a6edbbd": "Åtgärda",
+  "ce5e870a347ccada": "No checks",
+  "12a90d7e22d49e1a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " passed"],
+        "other": [["count"], " passed"]
+      }
+    ]
+  ],
+  "36077fe718aa5cf5": [
+    "Reopen ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ]
+  ],
   "0887eae742bd79c9": [
     [
       "count",
@@ -14914,7 +14857,45 @@
     ]
   ],
   "b834492b2dc4da77": "Granskningen avfärdades",
+  "a1eaadb274d99e6f": [
+    "Öppna ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "ändringsbegäran",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ],
+    " #",
+    ["number"],
+    " på värden"
+  ],
+  "2efe0e04c2aa208a": "Pull request properties",
+  "63c1cf4dc81b5546": "Status",
+  "c4fbcbd61e1e6c38": "Kontroller",
+  "e0a509b0238bae7e": "Branch",
+  "3f045546196dfa10": [
+    "Kopiera grenen för ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "ändringsbegäran",
+        "mr": "merge requesten",
+        "other": "pull requesten"
+      }
+    ]
+  ],
+  "f02a7d2cb457ef60": "Grennamnet kopierades",
   "71bd2e95345758b0": "Granskare",
+  "615997c970aaf55c": "Add reviewers",
+  "c250e7baa84197cf": "Add labels",
+  "a4bf65132867ca43": "Thread",
+  "1684df36b91fda09": "New thread with PR",
+  "e2d55286b704a4ee": "Issue",
+  "8e6a283c3d7f715c": ["Stack ", ["position"], "/", ["total"]],
   "cc01216ec16e1229": [
     "Beskrivning av ",
     [
@@ -14939,6 +14920,8 @@
       }
     ]
   ],
+  "ae0075274e8eb1dd": "Stack",
+  "2d73953823ca7484": [["position"], " of ", ["total"]],
   "f7551c16659295e4": ["Kommentarer (", ["count"], ")"],
   "d2c79b84220983ed": "Filtrera kommentarer",
   "3ce1cc488235b668": [
@@ -14983,7 +14966,13 @@
       }
     ]
   ],
-  "eba79691ca074ef8": "Inga",
+  "d4a1dc19818ee3a6": "No reviewers",
+  "746590dd269a274e": "No labels",
+  "add90d534b880b55": "Link thread",
+  "12cde8518d6347f0": "No issues",
+  "b546d266e773faa9": "base:",
+  "933b4d2c58715bf8": "next:",
+  "5b54bfc50ee57e3a": "Stack",
   "774b2047d6fe4a53": "Kontrolldetaljerna är inaktuella.",
   "fa7305d81d40046f": "Uppdatera",
   "406bfbc6b51dda02": "Inga kontroller rapporterade.",
@@ -15141,6 +15130,7 @@
   "f2fd6e03515d9abc": "Filtrera efter inblandning",
   "e6ba20b59a594ac7": "Filtrera efter värd",
   "47d7e9df6c3317f4": "Sökväg för pull requests",
+  "012f85e4266baef7": "Pull request views",
   "d30468c73618914d": "Filtrera efter leverantör",
   "ab01f9bb26df7457": "Alla",
   "b665a3402d3b6132": "Uppdatera pull requests",
@@ -15171,7 +15161,7 @@
     ],
     " till urklipp."
   ],
-  "a29603c0eaad2794": "Sök pull requests eller label:bug",
+  "b083dbe73563e218": "Search pull requests…",
   "15ee8bc75c1646fe": "Välj en pull request först",
   "73b5306b70c02abc": "Läser in pull requests…",
   "7b70b87449bbc2ac": "Uppdatera dina T3 Code-servrar för att bläddra bland pull requests.",
@@ -15181,8 +15171,6 @@
   "657a770e2786ada1": "Alla",
   "3dc32bdc83646cfd": "Den här värden kunde inte läsas.",
   "fa32ec58bd3d6125": "Alla servrar",
-  "adb95d3bb4905033": "Sortera pull requests",
-  "096c369a6b22480b": "Sortera",
   "78ed532fd774df56": "Läs in fler pull requests",
   "406cdde8249ecb16": "Begränsa sökningen för att hitta fler pull requests.",
   "8101d1c902969bf7": "Kunde inte läsa in pull requests",
@@ -15327,6 +15315,11 @@
   "aa33f1bf18961089": "Granskning begärd",
   "01ae2533bad86ff9": "Skapade av mig",
   "37305383d6d62f7a": "Andra",
+  "cd5ecc149906cb2e": "Ready to merge",
+  "969c6dfdfacd5f51": "Behöver åtgärdas",
+  "0f5b427987aa98b9": "Draft",
+  "21edf13655ab7207": "Recently merged",
+  "c00527b44ec97466": "Recently closed",
   "7b11edc242a29002": "Granskar",
   "5fdab46eb9ca236f": "Skapade av mig",
   "bfe64d19a9ab2aa8": "Redo för merge",
@@ -15335,6 +15328,9 @@
   "982b7558f3bba684": "Äldsta visas",
   "570cc7f3230efa0a": "Största visas",
   "6e494a3d9c29d14a": "Minsta visas",
+  "82151105ff55e4de": "Status",
+  "a0e1051d07220d92": "Involvement",
+  "83b7583c12ac0b23": "None",
   "331f996f662b518c": "Väntar på granskning",
   "4fc09b0b8e318d50": ["Konflikter med ", ["baseBranch"]],
   "d967b0104ee266d8": "Har konflikter",
@@ -15661,7 +15657,6 @@
   "6b2748dff14da0f2": "Leverantörsinstansen lades till",
   "2d287723ff1c491a": [["provider"], "-instansen '", ["instanceId"], "' lades till."],
   "df0b1926f0b24578": "Lägg till leverantör",
-  "c269e209043238c5": "Visa mer",
   "f26ff5861e819ae9": "Fler leverantörer",
   "b52d5696e3dd83ca": "Ange manuellt",
   "c3f9fa259cdecbbd": ["Kör en installerad ACP-fil på ", ["environment"], "."],
@@ -21142,7 +21137,6 @@
   "f07b905ec4f8c3cb": "CLI:t hittades inte i PATH.",
   "08edaeb8f59af541": ["Inte autentiserad · ", ["method"]],
   "95ed222ecd6d69b3": "Installerad · Inloggning inte kontrollerad",
-  "969c6dfdfacd5f51": "Behöver åtgärdas",
   "847d799e8022d258": "Leverantören är installerad, men servern kunde inte verifiera den helt.",
   "93195db6f63012c0": "Inte tillgänglig",
   "0beaafddbbdc15ea": "Leverantören klarade inte sina startkontroller.",
