@@ -4630,7 +4630,7 @@ export default function ChatView(props: ChatViewProps) {
             ref={threadPanelPopoverAnchorRef}
             data-chat-header
             className={cn(
-              "flex h-[var(--workspace-topbar-height)] shrink-0 items-center border-b border-border bg-background pl-(--workspace-gutter-start) pr-(--workspace-gutter-end)",
+              "flex h-[var(--workspace-topbar-height)] shrink-0 items-center border-b border-border bg-background pl-[calc(env(safe-area-inset-left)+0.375rem)] pr-(--workspace-gutter-end)",
               isElectron && "drag-region",
               isElectron &&
                 reserveTitleBarControlInset &&
