@@ -81,6 +81,7 @@ import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { getDisplayModelName } from "../chat/providerIconUtils";
 import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
+import { ScrollArea } from "../ui/scroll-area";
 import { Switch } from "../ui/switch";
 import { toastManager } from "../ui/toast";
 import { SettingsPageContainer } from "./settingsLayout";
@@ -351,7 +352,7 @@ function LoadoutSlotCardBody(props: {
 }) {
   return (
     <>
-      <div className="flex w-full items-start justify-between gap-2">
+      <div className="flex h-24 w-full items-start justify-between gap-2 p-3.5">
         {props.entry ? (
           <ProviderInstanceIcon
             driverKind={props.entry.driverKind}
@@ -360,33 +361,33 @@ function LoadoutSlotCardBody(props: {
             acpRegistryAgentId={props.entry.acpRegistryAgentId}
             acpRegistryIconUrl={props.entry.acpRegistryIconUrl}
             showBadge={props.showInstanceBadge}
-            className="size-5 shrink-0"
-            iconClassName="size-5"
+            className="size-7 shrink-0"
+            iconClassName="size-7"
             indicatorBackground="var(--card)"
           />
         ) : (
-          <span className="flex size-5 items-center justify-center rounded bg-muted text-2xs text-muted-foreground">
+          <span className="flex size-7 items-center justify-center rounded-sm border border-border bg-muted font-mono text-xs text-muted-foreground">
             ?
           </span>
         )}
         <div className="flex items-center gap-1">
           {props.showReplaceBadge ? (
-            <span className="rounded bg-primary px-1.5 py-0.5 text-3xs font-semibold uppercase tracking-wider text-primary-foreground">
+            <span className="rounded-sm border border-primary/50 bg-primary px-1.5 py-0.5 font-mono text-3xs font-medium uppercase tracking-wider text-primary-foreground">
               <T context="drop badge replacing a loadout slot">Replace</T>
             </span>
           ) : props.isDefault ? (
-            <span className="rounded bg-muted px-1.5 py-0.5 text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <span className="rounded-sm border border-input bg-foreground/[0.08] px-1.5 py-0.5 font-mono text-3xs font-medium uppercase tracking-wider text-foreground/75">
               <T context="badge on the default model in loadout">Default</T>
             </span>
           ) : null}
         </div>
       </div>
 
-      <div className="min-w-0 space-y-0.5">
-        <div className="truncate text-sm font-medium leading-tight text-foreground">
+      <div className="flex min-h-15 w-full flex-col justify-center gap-0.5 border-t border-border px-3.5 py-2.5">
+        <div className="truncate font-mono text-sm font-medium leading-snug text-foreground">
           {props.displayName}
         </div>
-        <div className="flex items-center gap-1 text-xs leading-tight text-muted-foreground">
+        <div className="flex min-h-4 items-center gap-1 font-mono text-xs leading-tight text-muted-foreground">
           {props.subtitle ? <span className="truncate">{props.subtitle}</span> : null}
           {props.isFastWithEffort ? <FastBolt ultra={false} /> : null}
         </div>
@@ -442,10 +443,10 @@ function LoadoutSlotCard(props: {
       }}
       data-loadout-slot={props.index}
       className={cn(
-        "group relative flex min-h-24 flex-col justify-between rounded-xl border border-border/75 bg-card/75 p-3 transition-colors select-none",
-        props.canWrite && !isDragging && "hover:border-foreground/25 hover:bg-card",
-        showCatalogDrop && "border-primary bg-primary/[0.04] ring-2 ring-primary/25",
-        isDragging && "border-dashed border-border/80 bg-muted/20 opacity-40",
+        "group relative flex flex-col border-r border-b border-border bg-card transition-colors select-none",
+        props.canWrite && !isDragging && "hover:bg-accent",
+        showCatalogDrop && "bg-primary/[0.08] ring-1 ring-inset ring-primary",
+        isDragging && "bg-muted opacity-40",
       )}
     >
       <Popover
@@ -468,7 +469,7 @@ function LoadoutSlotCard(props: {
               }
               aria-label={gt`${{ model: displayName }}, slot ${{ slot: props.index + 1 }}. Configure options or drag to reorder.`}
               className={cn(
-                "flex h-full w-full flex-col justify-between gap-4 rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+                "flex h-full w-full flex-col text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
                 props.canWrite && !optionsOpen
                   ? "cursor-grab active:cursor-grabbing"
                   : "cursor-pointer",
@@ -509,7 +510,7 @@ function LoadoutSlotCard(props: {
             {...listeners}
             aria-label={gt`Reorder ${{ model: displayName }}`}
             onClick={(event) => event.stopPropagation()}
-            className="absolute right-7 bottom-1.5 flex size-5 cursor-grab touch-none items-center justify-center rounded-md text-muted-foreground/65 opacity-0 transition-opacity hover:bg-muted hover:text-foreground active:cursor-grabbing group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset [@media(hover:none)]:opacity-100"
+            className="absolute right-7 bottom-2 flex size-5 cursor-grab touch-none items-center justify-center rounded-sm bg-card/85 text-muted-foreground/65 opacity-0 transition-opacity hover:bg-muted hover:text-foreground active:cursor-grabbing group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset [@media(hover:none)]:opacity-100"
           >
             <GripVerticalIcon className="size-3" aria-hidden="true" />
           </button>
@@ -521,9 +522,7 @@ function LoadoutSlotCard(props: {
               event.stopPropagation();
               props.onRemove();
             }}
-            className={cn(
-              "absolute right-1.5 bottom-1.5 flex size-5 cursor-pointer items-center justify-center rounded-md text-muted-foreground/70 opacity-0 transition-opacity hover:bg-muted hover:text-foreground group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset [@media(hover:none)]:opacity-100",
-            )}
+            className="absolute right-2 bottom-2 flex size-5 cursor-pointer items-center justify-center rounded-sm bg-card/85 text-muted-foreground/70 opacity-0 transition-opacity hover:bg-muted hover:text-foreground group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset [@media(hover:none)]:opacity-100"
           >
             <XIcon className="size-3" aria-hidden="true" />
           </button>
@@ -533,7 +532,11 @@ function LoadoutSlotCard(props: {
   );
 }
 
-function EmptyLoadoutSlot(props: { readonly index: number; readonly acceptsDrop: boolean }) {
+function EmptyLoadoutSlot(props: {
+  readonly index: number;
+  readonly isNextEmpty: boolean;
+  readonly acceptsDrop: boolean;
+}) {
   const { setNodeRef, isOver } = useDroppable({
     id: emptySlotId(props.index),
     disabled: !props.acceptsDrop,
@@ -544,18 +547,38 @@ function EmptyLoadoutSlot(props: { readonly index: number; readonly acceptsDrop:
       ref={setNodeRef}
       data-loadout-empty-slot={props.index}
       className={cn(
-        "flex min-h-24 flex-col items-center justify-center rounded-xl border border-dashed border-border/60 bg-muted/15 p-3 text-center transition-colors",
-        highlighted && "border-primary bg-primary/[0.06] ring-2 ring-primary/20",
+        "flex flex-col border-r border-b border-border bg-card/70 transition-colors select-none",
+        highlighted && "bg-primary/[0.08] ring-1 ring-inset ring-primary",
       )}
     >
-      <span
-        className={cn(
-          "text-xs transition-colors",
-          highlighted ? "font-medium text-primary" : "text-muted-foreground/60",
-        )}
-      >
-        {props.index === 0 ? <T>Drop default model</T> : <T>Empty slot</T>}
-      </span>
+      <div className="flex h-24 w-full items-center justify-center px-3 text-center">
+        <span
+          className={cn(
+            "font-mono text-2xs uppercase tracking-wider transition-colors",
+            highlighted
+              ? "font-medium text-primary"
+              : props.isNextEmpty
+                ? "text-muted-foreground"
+                : "text-muted-foreground/65",
+          )}
+        >
+          {props.isNextEmpty || highlighted ? (
+            <T context="prompt inside the next open model loadout slot">Drop model here</T>
+          ) : (
+            <T context="label inside an empty model loadout slot">Empty</T>
+          )}
+        </span>
+      </div>
+      <div className="flex min-h-15 w-full items-center justify-end border-t border-border px-3.5 py-2.5">
+        <span
+          className={cn(
+            "font-mono text-xs tabular-nums transition-colors",
+            highlighted ? "text-primary/80" : "text-muted-foreground/55",
+          )}
+        >
+          {props.index + 1}
+        </span>
+      </div>
     </div>
   );
 }
@@ -565,7 +588,6 @@ function CatalogModelRow(props: {
   readonly slug: string;
   readonly displayName: string;
   readonly inLoadout: boolean;
-  readonly loadoutFull: boolean;
   readonly canWrite: boolean;
   readonly shouldSuppressClick: () => boolean;
   readonly onToggle: () => void;
@@ -578,14 +600,14 @@ function CatalogModelRow(props: {
     data: { kind: "catalog", selection } satisfies DragPayload,
   });
 
-  const mutedByFullLoadout = props.canWrite && !props.inLoadout && props.loadoutFull;
-
   return (
     <div
       ref={setNodeRef}
       className={cn(
-        "group flex items-center gap-1 border-b border-border/40 px-2.5 py-2 text-xs transition-colors select-none last:border-b-0 sm:text-sm",
-        props.inLoadout ? "bg-muted/25 text-foreground" : "text-foreground/85 hover:bg-muted/35",
+        "group flex items-center gap-2 border-b border-border/80 px-3.5 py-3 text-sm leading-snug transition-colors select-none",
+        props.inLoadout
+          ? "text-foreground hover:bg-accent"
+          : "text-foreground/90 hover:bg-accent hover:text-foreground",
         isDragging && "opacity-40",
       )}
     >
@@ -605,9 +627,8 @@ function CatalogModelRow(props: {
         }}
         aria-pressed={props.inLoadout}
         className={cn(
-          "flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-left outline-none focus-visible:underline",
+          "flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left outline-none focus-visible:underline",
           !props.canWrite && "cursor-not-allowed opacity-55",
-          mutedByFullLoadout && "text-muted-foreground",
         )}
       >
         <span className="min-w-0 truncate">{props.displayName}</span>
@@ -625,7 +646,7 @@ function CatalogModelRow(props: {
           {...attributes}
           {...listeners}
           aria-label={gt`Drag ${{ model: props.displayName }} into loadout`}
-          className="flex size-5 shrink-0 cursor-grab touch-none items-center justify-center rounded text-muted-foreground/45 transition-colors hover:text-muted-foreground active:cursor-grabbing focus-visible:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+          className="flex size-5 shrink-0 cursor-grab touch-none items-center justify-center text-muted-foreground/55 transition-colors hover:text-foreground active:cursor-grabbing focus-visible:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
         >
           <GripVerticalIcon className="size-3.5" aria-hidden="true" />
         </button>
@@ -644,7 +665,6 @@ function ProviderCatalogColumn(props: {
   }>;
   readonly showInstanceBadge: boolean;
   readonly loadoutEntries: ReadonlyArray<ModelSelection>;
-  readonly loadoutFull: boolean;
   readonly canWrite: boolean;
   readonly shouldSuppressClick: () => boolean;
   readonly onToggleModel: (instanceId: ProviderInstanceId, slug: string) => void;
@@ -665,8 +685,8 @@ function ProviderCatalogColumn(props: {
   const visibleModels = showLegacy ? [...currentModels, ...legacyModels] : currentModels;
 
   return (
-    <div className="flex min-w-44 flex-1 flex-col">
-      <div className="flex items-center gap-2 border-b border-border/60 bg-muted/25 px-3 py-2.5">
+    <div className="flex min-w-44 flex-1 flex-col lg:min-w-[20%]">
+      <div className="flex items-center gap-2.5 border-b border-border bg-accent px-3.5 py-3">
         <ProviderInstanceIcon
           driverKind={props.entry.driverKind}
           displayName={props.entry.displayName}
@@ -676,24 +696,22 @@ function ProviderCatalogColumn(props: {
           showBadge={props.showInstanceBadge}
           className="size-4 shrink-0"
           iconClassName="size-4"
-          indicatorBackground="var(--muted)"
+          indicatorBackground="var(--accent)"
         />
-        <span className="min-w-0 truncate text-xs font-medium text-foreground">
+        <span className="min-w-0 truncate text-sm font-normal text-muted-foreground">
           {props.entry.displayName}
         </span>
       </div>
 
       <div className="flex flex-1 flex-col">
         {!isReady || selectableModels.length === 0 ? (
-          <div className="p-3">
-            <button
-              type="button"
-              onClick={() => props.onConfigureProvider(props.entry.instanceId)}
-              className="cursor-pointer text-left text-xs text-muted-foreground transition-colors hover:text-foreground"
-            >
-              {gt`Configure ${{ provider: props.entry.displayName }}`}
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => props.onConfigureProvider(props.entry.instanceId)}
+            className="flex w-full cursor-pointer items-center justify-center border-b border-border/80 px-3.5 py-3 text-center text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+          >
+            {gt`Configure ${{ provider: props.entry.displayName }}`}
+          </button>
         ) : (
           <>
             {visibleModels.map((model) => (
@@ -707,7 +725,6 @@ function ProviderCatalogColumn(props: {
                   props.entry.instanceId,
                   model.slug,
                 )}
-                loadoutFull={props.loadoutFull}
                 canWrite={props.canWrite}
                 shouldSuppressClick={props.shouldSuppressClick}
                 onToggle={() => props.onToggleModel(props.entry.instanceId, model.slug)}
@@ -717,7 +734,7 @@ function ProviderCatalogColumn(props: {
               <button
                 type="button"
                 onClick={() => setShowLegacy((value) => !value)}
-                className="cursor-pointer px-2.5 py-2 text-left text-xs text-muted-foreground transition-colors hover:bg-muted/30 hover:text-foreground"
+                className="flex w-full cursor-pointer items-center border-b border-border/80 px-3.5 py-2.5 text-left text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
               >
                 {showLegacy
                   ? gt({ context: "collapses the list of older models" })`Show less`
@@ -922,25 +939,20 @@ export function ModelLoadoutSettingsPanel() {
   const slotIds = loadoutEntries.map(loadoutSlotId);
 
   return (
-    <SettingsPageContainer width="wide" hideScopeSentence>
-      <div className="space-y-6">
-        <div className="flex flex-wrap items-start justify-between gap-4 px-1">
-          <div className="min-w-0 flex-1 space-y-1">
-            <h1 className="text-xl font-semibold tracking-tight text-foreground">
-              <T>Default models</T>
-            </h1>
-            <div className="flex items-center gap-2 text-sm font-medium text-foreground/90">
-              <T>Loadout</T>
-              <span className="text-xs font-normal text-muted-foreground">
+    <SettingsPageContainer width="expanded" hideScopeSentence>
+      <div className="space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="min-w-0 flex-1 space-y-0.5">
+            <div className="flex items-baseline gap-2.5">
+              <h1 className="text-base font-semibold tracking-tight text-foreground">
+                <T>Default models</T>
+              </h1>
+              <span className="font-mono text-xs tabular-nums text-muted-foreground">
                 {loadoutEntries.length} / {MAX_MODEL_LOADOUT_ENTRIES}
               </span>
             </div>
-            <p className="max-w-2xl text-xs text-muted-foreground">
-              <T>
-                Choose which models appear in your model picker. Drag cards to reorder. The first
-                slot is the default for new threads. Click any card to configure its default effort
-                and speed.
-              </T>
+            <p className="text-xs text-muted-foreground">
+              <T>Drag to reorder, or click a slot to configure.</T>
             </p>
           </div>
 
@@ -976,68 +988,72 @@ export function ModelLoadoutSettingsPanel() {
           onDragCancel={handleDragCancel}
           onDragEnd={handleDragEnd}
         >
-          <div id="model-loadout" className="space-y-4">
+          <div id="model-loadout" className="space-y-7">
             <SortableContext items={slotIds} strategy={rectSortingStrategy}>
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
-                {loadoutEntries.map((selection, index) => {
-                  const entry = entryById.get(selection.instanceId);
-                  return (
-                    <LoadoutSlotCard
-                      key={loadoutSlotId(selection)}
-                      selection={selection}
-                      index={index}
-                      entry={entry}
-                      showInstanceBadge={
-                        entry !== undefined && shouldShowInstanceBadge(entry, entries)
-                      }
-                      canWrite={canWrite}
-                      catalogDragAction={catalogDragAction}
-                      shouldSuppressClick={shouldSuppressClick}
-                      onUpdateOptions={(options) =>
-                        commitLoadout(updateLoadoutEntryOptions(loadoutEntries, index, options))
-                      }
-                      onMakeDefault={() =>
-                        commitLoadout(reorderModelLoadout(loadoutEntries, index, 0))
-                      }
-                      onRemove={() => commitLoadout(removeLoadoutEntryAt(loadoutEntries, index))}
-                    />
-                  );
-                })}
-                {Array.from({ length: emptySlotCount }, (_, offset) => {
-                  const slotIndex = loadoutEntries.length + offset;
-                  return (
-                    <EmptyLoadoutSlot
-                      key={emptySlotId(slotIndex)}
-                      index={slotIndex}
-                      acceptsDrop={activeDrag?.kind === "catalog"}
-                    />
-                  );
-                })}
+              <div className="overflow-hidden rounded-lg border border-border bg-card">
+                <div className="-mr-px -mb-px grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
+                  {loadoutEntries.map((selection, index) => {
+                    const entry = entryById.get(selection.instanceId);
+                    return (
+                      <LoadoutSlotCard
+                        key={loadoutSlotId(selection)}
+                        selection={selection}
+                        index={index}
+                        entry={entry}
+                        showInstanceBadge={
+                          entry !== undefined && shouldShowInstanceBadge(entry, entries)
+                        }
+                        canWrite={canWrite}
+                        catalogDragAction={catalogDragAction}
+                        shouldSuppressClick={shouldSuppressClick}
+                        onUpdateOptions={(options) =>
+                          commitLoadout(updateLoadoutEntryOptions(loadoutEntries, index, options))
+                        }
+                        onMakeDefault={() =>
+                          commitLoadout(reorderModelLoadout(loadoutEntries, index, 0))
+                        }
+                        onRemove={() => commitLoadout(removeLoadoutEntryAt(loadoutEntries, index))}
+                      />
+                    );
+                  })}
+                  {Array.from({ length: emptySlotCount }, (_, offset) => {
+                    const slotIndex = loadoutEntries.length + offset;
+                    return (
+                      <EmptyLoadoutSlot
+                        key={emptySlotId(slotIndex)}
+                        index={slotIndex}
+                        isNextEmpty={offset === 0}
+                        acceptsDrop={activeDrag?.kind === "catalog"}
+                      />
+                    );
+                  })}
+                </div>
               </div>
             </SortableContext>
 
-            <div className="overflow-x-auto rounded-xl border border-border/75 bg-card/40">
+            <div className="overflow-hidden rounded-lg border border-border bg-card">
               {visibleProviderEntries.length === 0 ? (
                 <div className="p-6 text-center text-sm text-muted-foreground">
                   <T>No providers available on this environment yet.</T>
                 </div>
               ) : (
-                <div className="flex min-w-full divide-x divide-border/60">
-                  {visibleProviderEntries.map((entry) => (
-                    <ProviderCatalogColumn
-                      key={entry.instanceId}
-                      entry={entry}
-                      models={getAppModelOptionsForInstance(settings, entry)}
-                      showInstanceBadge={shouldShowInstanceBadge(entry, entries)}
-                      loadoutEntries={loadoutEntries}
-                      loadoutFull={loadoutFull}
-                      canWrite={canWrite}
-                      shouldSuppressClick={shouldSuppressClick}
-                      onToggleModel={handleToggleCatalogModel}
-                      onConfigureProvider={handleConfigureProvider}
-                    />
-                  ))}
-                </div>
+                <ScrollArea chainVerticalScroll focusRing={false}>
+                  <div className="-mb-px flex w-full divide-x divide-border">
+                    {visibleProviderEntries.map((entry) => (
+                      <ProviderCatalogColumn
+                        key={entry.instanceId}
+                        entry={entry}
+                        models={getAppModelOptionsForInstance(settings, entry)}
+                        showInstanceBadge={shouldShowInstanceBadge(entry, entries)}
+                        loadoutEntries={loadoutEntries}
+                        canWrite={canWrite}
+                        shouldSuppressClick={shouldSuppressClick}
+                        onToggleModel={handleToggleCatalogModel}
+                        onConfigureProvider={handleConfigureProvider}
+                      />
+                    ))}
+                  </div>
+                </ScrollArea>
               )}
             </div>
           </div>
@@ -1049,7 +1065,7 @@ export function ModelLoadoutSettingsPanel() {
               : {})}
           >
             {activeDrag?.kind === "slot" ? (
-              <div className="flex min-h-24 w-full cursor-grabbing flex-col justify-between gap-4 rounded-xl border border-border bg-card p-3 shadow-lg ring-1 ring-border/60 select-none">
+              <div className="flex w-full cursor-grabbing flex-col overflow-hidden rounded-lg border border-border bg-card shadow-lg select-none">
                 <LoadoutSlotCardBody
                   entry={activeDragEntry}
                   displayName={resolveDisplayName(activeDragEntry, activeDrag.selection.model)}
@@ -1065,7 +1081,7 @@ export function ModelLoadoutSettingsPanel() {
                 />
               </div>
             ) : activeDrag ? (
-              <div className="flex max-w-60 cursor-grabbing items-center gap-2 rounded-lg border border-border bg-popover px-3 py-2 text-sm font-medium text-foreground shadow-lg select-none">
+              <div className="flex max-w-60 cursor-grabbing items-center gap-2 rounded-md border border-border bg-popover px-3 py-2 text-sm font-medium text-foreground shadow-lg select-none">
                 {activeDragEntry ? (
                   <ProviderInstanceIcon
                     driverKind={activeDragEntry.driverKind}
@@ -1086,7 +1102,7 @@ export function ModelLoadoutSettingsPanel() {
         </DndContext>
 
         {!canWrite ? (
-          <p className="px-1 text-xs text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             <T>This connection lacks permission to change settings on the selected environment.</T>
           </p>
         ) : null}
