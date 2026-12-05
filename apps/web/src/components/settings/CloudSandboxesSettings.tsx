@@ -53,12 +53,12 @@ import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../
 import { Spinner } from "../ui/spinner";
 import { Textarea } from "../ui/textarea";
 import { toastManager } from "../ui/toast";
-import { useSettingsScope } from "./SettingsScopeContext";
-import { SettingsGroup } from "./SettingsGroup";
-import { SettingsPageContainer } from "./settingsLayout";
+import { FoldedSettingsSection } from "./FoldedSettingsSection";
 import { SandboxCredentialForwardingSection } from "./SandboxCredentialForwardingSection";
 import { SandboxProviderEditor, createDraftSandboxProvider } from "./SandboxProviderEditor";
 import { SandboxSpecFields } from "./SandboxSpecFields";
+import { useSettingsScope } from "./SettingsScopeContext";
+import { SettingsPageContainer, SettingsSection } from "./settingsLayout";
 
 const failureMessage = (cause: Cause.Cause<unknown>) => {
   const error = Cause.squash(cause);
@@ -129,7 +129,12 @@ export function CloudSandboxesSettings() {
   const gt = useGT();
   const m = useMessages();
   const { environment, connectedEnvironments } = useSettingsScope();
-  const targetEnvironment = environment ?? connectedEnvironments[0] ?? null;
+  const [selectedEnvironmentId, setSelectedEnvironmentId] = useState<EnvironmentId | null>(null);
+  const targetEnvironment =
+    connectedEnvironments.find((entry) => entry.environmentId === selectedEnvironmentId) ??
+    environment ??
+    connectedEnvironments[0] ??
+    null;
   const environmentId: EnvironmentId | null = targetEnvironment?.environmentId ?? null;
   const serverSettings = targetEnvironment?.serverConfig?.settings ?? null;
   const supportsCloudSandboxes =
@@ -183,10 +188,7 @@ export function CloudSandboxesSettings() {
   const [bakeProviderId, setBakeProviderId] = useState<SandboxProviderId | null>(null);
   const [installScript, setInstallScript] = useState("");
   const [reconciling, setReconciling] = useState(false);
-
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [defaultsOpen, setDefaultsOpen] = useState(false);
-  const [credentialsOpen, setCredentialsOpen] = useState(false);
 
   const existingIds = new Set(providers.map((provider) => provider.id));
   const effectiveBakeProviderId =
@@ -201,6 +203,10 @@ export function CloudSandboxesSettings() {
     environmentProjects[0] ??
     null;
 
+  const environmentItems = connectedEnvironments.map((entry) => ({
+    value: entry.environmentId,
+    label: entry.label,
+  }));
   const bakeProviderItems = providers.map((provider) => ({
     value: provider.id,
     label: provider.label,
@@ -460,575 +466,552 @@ export function CloudSandboxesSettings() {
 
   return (
     <SettingsPageContainer>
-      <div className="flex flex-col gap-7">
-        {/* Hero build & activity card */}
-        <section id="cloud-sandbox-machines" className="scroll-mt-8">
-          <SettingsGroup>
-            <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5">
-              <div className="flex min-w-0 flex-col gap-0.5">
-                {!supportsCloudSandboxes ? (
-                  <span className="text-sm text-muted-foreground">
-                    <T>Restart your T3 server to activate cloud machine orchestration.</T>
-                  </span>
-                ) : providers.length === 0 ? (
-                  <span className="text-sm text-muted-foreground">
-                    <T>Connect a cloud provider to spin up isolated agent machines.</T>
-                  </span>
-                ) : latestBaseSnapshot ? (
-                  <span className="text-sm text-muted-foreground">
-                    <T>
-                      Last snapshot <Var>{formatRelativeAge(latestBaseSnapshot.updatedAt, gt)}</Var>
-                    </T>
-                    {activeProvider ? ` · ${activeProvider.label}` : null}
-                    {activeMachinesCount > 0 ? (
-                      <>
-                        {" · "}
-                        <T>
-                          <Var>{activeMachinesCount}</Var> running
-                        </T>
-                      </>
-                    ) : null}
-                  </span>
-                ) : (
-                  <span className="text-sm text-muted-foreground">
-                    <T>No base snapshot built yet</T>
-                    {activeProvider ? ` · ${activeProvider.label}` : null}
-                    {activeMachinesCount > 0 ? (
-                      <>
-                        {" · "}
-                        <T>
-                          <Var>{activeMachinesCount}</Var> running
-                        </T>
-                      </>
-                    ) : null}
-                  </span>
-                )}
-              </div>
+      {connectedEnvironments.length > 1 && environmentId ? (
+        <div className="flex items-center justify-between gap-3 px-0.5 text-xs text-muted-foreground">
+          <span>
+            <T>Orchestrating environment</T>
+          </span>
+          <div className="w-52">
+            <Select
+              value={environmentId}
+              onValueChange={(value: string | null) => {
+                if (value) setSelectedEnvironmentId(value as EnvironmentId);
+              }}
+              items={environmentItems}
+            >
+              <SelectTrigger size="sm">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectPopup>
+                {environmentItems.map((item) => (
+                  <SelectItem key={item.value} value={item.value}>
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectPopup>
+            </Select>
+          </div>
+        </div>
+      ) : null}
 
-              {providers.length === 0 ? (
-                addProviderMenu
-              ) : (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={!canBuildSnapshot || bakingProjectId !== null}
-                  onClick={() => void handleBakeSelectedProject()}
-                >
-                  {bakingProjectId !== null ? (
-                    <Spinner className="size-3.5" />
-                  ) : (
-                    <CameraIcon className="size-3.5" />
-                  )}
-                  {bakingProjectId !== null ? <T>Building snapshot…</T> : <T>Build snapshot</T>}
-                </Button>
-              )}
-            </div>
-
-            <div className="flex items-center justify-between gap-2 px-4 py-2.5">
-              <button
-                type="button"
-                className="flex min-w-0 flex-1 items-center gap-1.5 text-left text-xs text-muted-foreground transition-colors hover:text-foreground"
-                onClick={() => setHistoryOpen((open) => !open)}
-              >
-                {historyOpen ? (
-                  <ChevronDownIcon className="size-3.5 shrink-0" />
-                ) : (
-                  <ChevronRightIcon className="size-3.5 shrink-0" />
-                )}
-                <span>
-                  <T>
-                    Machines &amp; snapshots (<Var>{totalHistoryCount}</Var>)
-                  </T>
-                </span>
-              </button>
-              {supportsCloudSandboxes && canOperate ? (
-                <Button
-                  size="xs"
-                  variant="ghost"
-                  disabled={reconciling}
-                  onClick={() => void handleReconcile()}
-                >
-                  {reconciling ? (
-                    <Spinner className="size-3" />
-                  ) : (
-                    <RefreshCwIcon className="size-3" />
-                  )}
-                  <T>Sync</T>
-                </Button>
-              ) : null}
-            </div>
-
-            {historyOpen ? (
-              <div className="flex flex-col divide-y divide-border/50 bg-muted/15">
-                {listError ? (
-                  <p className="px-4 py-3 text-xs text-destructive">{listError}</p>
-                ) : !loaded && supportsCloudSandboxes ? (
-                  <div className="flex items-center gap-2 px-4 py-3 text-xs text-muted-foreground">
-                    <Spinner className="size-3.5" />
-                    <T>Loading cloud machines…</T>
-                  </div>
-                ) : sandboxes.length === 0 && baseSnapshots.length === 0 ? (
-                  <p className="px-4 py-3 text-xs text-muted-foreground">
-                    <T>No active machines or saved snapshots yet.</T>
-                  </p>
-                ) : (
+      <SettingsSection id="cloud-sandbox-machines" title={gt`Cloud machines`} hideTitle>
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5">
+          <div className="flex min-w-0 flex-col gap-0.5">
+            {!supportsCloudSandboxes ? (
+              <span className="text-sm text-muted-foreground">
+                <T>Restart your T3 server to activate cloud machine orchestration.</T>
+              </span>
+            ) : providers.length === 0 ? (
+              <span className="text-sm text-muted-foreground">
+                <T>Connect a cloud provider to spin up isolated agent machines.</T>
+              </span>
+            ) : latestBaseSnapshot ? (
+              <span className="text-sm text-muted-foreground">
+                <T>
+                  Last snapshot <Var>{formatRelativeAge(latestBaseSnapshot.updatedAt, gt)}</Var>
+                </T>
+                {activeProvider ? ` · ${activeProvider.label}` : null}
+                {activeMachinesCount > 0 ? (
                   <>
-                    {sandboxes.map((sandbox) => {
-                      const resolved = resolveSandboxSpec(sandbox.spec);
-                      const isBusy = busySandboxId === sandbox.sandboxId;
-                      return (
-                        <div
-                          key={sandbox.sandboxId}
-                          className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5"
-                        >
-                          <div className="flex min-w-0 flex-col gap-0.5">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="truncate text-sm font-medium">
-                                {sandbox.projectTitle ?? sandbox.sandboxId}
-                              </span>
-                              <Badge variant={statusBadgeVariant(sandbox.status)} size="sm">
-                                {sandbox.status}
-                              </Badge>
-                              <span className="text-xs text-muted-foreground">
-                                {sandbox.providerLabel}
-                              </span>
-                            </div>
-                            <span className="text-xs text-muted-foreground">
-                              <T>
-                                <Var>{resolved.vcpus}</Var> vCPU ·{" "}
-                                <Var>{Math.round(resolved.memoryMb / 1024)}</Var> GB RAM
-                              </T>
-                              {sandbox.branch ? ` · ${sandbox.branch}` : null}
-                              {sandbox.snapshotId ? ` · ${sandbox.snapshotId}` : null}
-                            </span>
-                            {sandbox.errorMessage ? (
-                              <span className="text-xs text-destructive">
-                                {sandbox.errorMessage}
-                              </span>
-                            ) : null}
-                          </div>
+                    {" · "}
+                    <T>
+                      <Var>{activeMachinesCount}</Var> running
+                    </T>
+                  </>
+                ) : null}
+              </span>
+            ) : (
+              <span className="text-sm text-muted-foreground">
+                <T>No base snapshot built yet</T>
+                {activeProvider ? ` · ${activeProvider.label}` : null}
+                {activeMachinesCount > 0 ? (
+                  <>
+                    {" · "}
+                    <T>
+                      <Var>{activeMachinesCount}</Var> running
+                    </T>
+                  </>
+                ) : null}
+              </span>
+            )}
+          </div>
 
-                          {canOperate ? (
-                            <div className="flex items-center gap-1">
-                              {sandbox.status === "running" ? (
-                                <>
-                                  <Button
-                                    size="xs"
-                                    variant="ghost"
-                                    disabled={isBusy}
-                                    onClick={() => void handlePause(sandbox)}
-                                  >
-                                    <PauseIcon className="size-3.5" />
-                                    <T>Pause</T>
-                                  </Button>
-                                  <Button
-                                    size="xs"
-                                    variant="ghost"
-                                    disabled={isBusy}
-                                    onClick={() => void handleSnapshot(sandbox)}
-                                  >
-                                    <CameraIcon className="size-3.5" />
-                                    <T>Snapshot</T>
-                                  </Button>
-                                </>
-                              ) : sandbox.status === "sleeping" || sandbox.status === "stopped" ? (
-                                <Button
-                                  size="xs"
-                                  variant="ghost"
-                                  disabled={isBusy}
-                                  onClick={() => void handleResume(sandbox)}
-                                >
-                                  <PlayIcon className="size-3.5" />
-                                  <T>Wake</T>
-                                </Button>
-                              ) : null}
+          {providers.length === 0 ? (
+            addProviderMenu
+          ) : (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={!canBuildSnapshot || bakingProjectId !== null}
+              onClick={() => void handleBakeSelectedProject()}
+            >
+              {bakingProjectId !== null ? (
+                <Spinner className="size-3.5" />
+              ) : (
+                <CameraIcon className="size-3.5" />
+              )}
+              {bakingProjectId !== null ? <T>Building snapshot…</T> : <T>Build snapshot</T>}
+            </Button>
+          )}
+        </div>
+
+        <div className="flex items-center justify-between gap-2 px-4 py-2.5">
+          <button
+            type="button"
+            className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-left text-xs text-muted-foreground transition-colors hover:text-foreground"
+            onClick={() => setHistoryOpen((open) => !open)}
+          >
+            {historyOpen ? (
+              <ChevronDownIcon className="size-3.5 shrink-0" />
+            ) : (
+              <ChevronRightIcon className="size-3.5 shrink-0" />
+            )}
+            <span>
+              <T>
+                Machines &amp; snapshots (<Var>{totalHistoryCount}</Var>)
+              </T>
+            </span>
+          </button>
+          {supportsCloudSandboxes && canOperate ? (
+            <Button
+              size="xs"
+              variant="ghost"
+              disabled={reconciling}
+              onClick={() => void handleReconcile()}
+            >
+              {reconciling ? <Spinner className="size-3" /> : <RefreshCwIcon className="size-3" />}
+              <T>Sync</T>
+            </Button>
+          ) : null}
+        </div>
+
+        {historyOpen ? (
+          <div className="flex flex-col divide-y divide-border/55 bg-muted/15">
+            {listError ? (
+              <p className="px-4 py-3 text-xs text-destructive">{listError}</p>
+            ) : !loaded && supportsCloudSandboxes ? (
+              <div className="flex items-center gap-2 px-4 py-3 text-xs text-muted-foreground">
+                <Spinner className="size-3.5" />
+                <T>Loading cloud machines…</T>
+              </div>
+            ) : sandboxes.length === 0 && baseSnapshots.length === 0 ? (
+              <p className="px-4 py-3 text-xs text-muted-foreground">
+                <T>No active machines or saved snapshots yet.</T>
+              </p>
+            ) : (
+              <>
+                {sandboxes.map((sandbox) => {
+                  const resolved = resolveSandboxSpec(sandbox.spec);
+                  const isBusy = busySandboxId === sandbox.sandboxId;
+                  return (
+                    <div
+                      key={sandbox.sandboxId}
+                      className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5"
+                    >
+                      <div className="flex min-w-0 flex-col gap-0.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="truncate text-sm font-medium">
+                            {sandbox.projectTitle ?? sandbox.sandboxId}
+                          </span>
+                          <Badge variant={statusBadgeVariant(sandbox.status)} size="sm">
+                            {sandbox.status}
+                          </Badge>
+                          <span className="text-xs text-muted-foreground">
+                            {sandbox.providerLabel}
+                          </span>
+                        </div>
+                        <span className="text-xs text-muted-foreground">
+                          <T>
+                            <Var>{resolved.vcpus}</Var> vCPU ·{" "}
+                            <Var>{Math.round(resolved.memoryMb / 1024)}</Var> GB RAM
+                          </T>
+                          {sandbox.branch ? ` · ${sandbox.branch}` : null}
+                          {sandbox.snapshotId ? ` · ${sandbox.snapshotId}` : null}
+                        </span>
+                        {sandbox.errorMessage ? (
+                          <span className="text-xs text-destructive">{sandbox.errorMessage}</span>
+                        ) : null}
+                      </div>
+
+                      {canOperate ? (
+                        <div className="flex items-center gap-1">
+                          {sandbox.status === "running" ? (
+                            <>
                               <Button
                                 size="xs"
                                 variant="ghost"
                                 disabled={isBusy}
-                                onClick={() => void handleDestroy(sandbox)}
+                                onClick={() => void handlePause(sandbox)}
                               >
-                                {isBusy ? (
-                                  <Spinner className="size-3.5" />
-                                ) : (
-                                  <Trash2Icon className="size-3.5" />
-                                )}
+                                <PauseIcon className="size-3.5" />
+                                <T>Pause</T>
                               </Button>
-                            </div>
+                              <Button
+                                size="xs"
+                                variant="ghost"
+                                disabled={isBusy}
+                                onClick={() => void handleSnapshot(sandbox)}
+                              >
+                                <CameraIcon className="size-3.5" />
+                                <T>Snapshot</T>
+                              </Button>
+                            </>
+                          ) : sandbox.status === "sleeping" || sandbox.status === "stopped" ? (
+                            <Button
+                              size="xs"
+                              variant="ghost"
+                              disabled={isBusy}
+                              onClick={() => void handleResume(sandbox)}
+                            >
+                              <PlayIcon className="size-3.5" />
+                              <T>Wake</T>
+                            </Button>
                           ) : null}
+                          <Button
+                            size="xs"
+                            variant="ghost"
+                            disabled={isBusy}
+                            onClick={() => void handleDestroy(sandbox)}
+                          >
+                            {isBusy ? (
+                              <Spinner className="size-3.5" />
+                            ) : (
+                              <Trash2Icon className="size-3.5" />
+                            )}
+                          </Button>
                         </div>
-                      );
-                    })}
+                      ) : null}
+                    </div>
+                  );
+                })}
 
-                    {baseSnapshots.map((snap) => (
-                      <div
-                        key={`${snap.providerId}:${snap.scopeKey}`}
-                        className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs"
-                      >
-                        <div className="flex min-w-0 items-center gap-2">
-                          <CameraIcon className="size-3.5 shrink-0 text-muted-foreground" />
-                          <span className="truncate font-medium text-foreground">
-                            {snap.projectTitle ?? snap.scopeKey}
-                          </span>
-                          <span className="font-mono text-muted-foreground">{snap.snapshotId}</span>
-                        </div>
-                        <span className="text-muted-foreground">
-                          {formatRelativeAge(snap.updatedAt, gt)}
-                        </span>
-                      </div>
-                    ))}
-                  </>
-                )}
-              </div>
-            ) : null}
-          </SettingsGroup>
-        </section>
-
-        {/* Provider & default machine specs */}
-        <section id="cloud-sandbox-providers" className="flex flex-col gap-3 scroll-mt-8">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="text-sm font-semibold text-foreground">
-              <T>Provider</T>
-            </h2>
-            {providers.length > 0 ? addProviderMenu : null}
-          </div>
-
-          <SettingsGroup>
-            {providers.length === 0 ? (
-              <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5">
-                <div className="flex items-center gap-2.5 text-sm text-muted-foreground">
-                  <CloudIcon className="size-4 shrink-0" />
-                  <T>Choose a cloud provider to run agent sandboxes</T>
-                </div>
-                {canManageProviders ? (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button
-                      size="xs"
-                      variant="outline"
-                      disabled={saving}
-                      onClick={() => openAddProvider("boat")}
-                    >
-                      {/* oxlint-disable-next-line t3code/no-untranslated-copy -- product name */}
-                      Boat.dev
-                    </Button>
-                    <Button
-                      size="xs"
-                      variant="outline"
-                      disabled={saving}
-                      onClick={() => openAddProvider("vercel")}
-                    >
-                      {/* oxlint-disable-next-line t3code/no-untranslated-copy -- product name */}
-                      Vercel Sandbox
-                    </Button>
-                    <Button
-                      size="xs"
-                      variant="outline"
-                      disabled={saving}
-                      onClick={() => openAddProvider("command")}
-                    >
-                      <T>Custom</T>
-                    </Button>
-                  </div>
-                ) : null}
-              </div>
-            ) : (
-              providers.map((provider) => {
-                const resolved = resolveSandboxSpec(provider.defaultSpec, {
-                  idleSleepMinutes: provider.defaultIdleSleepMinutes,
-                  maxLifetimeMinutes: provider.maxLifetimeMinutes,
-                });
-                const isDefault = provider.id === defaultProviderId;
-                return (
+                {baseSnapshots.map((snap) => (
                   <div
-                    key={provider.id}
-                    className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+                    key={`${snap.providerId}:${snap.scopeKey}`}
+                    className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs"
                   >
-                    <div className="flex min-w-0 flex-col gap-0.5">
-                      <div className="flex items-center gap-2">
-                        <span className="truncate text-sm font-medium">{provider.label}</span>
-                        <span className="text-xs text-muted-foreground">
-                          {providerKindLabel(provider.kind, m)}
-                        </span>
-                        {isDefault ? (
-                          <Badge variant="secondary" size="sm">
-                            <T>Default</T>
-                          </Badge>
-                        ) : null}
-                        {provider.forwardCredentials ? (
-                          <ShieldCheckIcon className="size-3.5 text-muted-foreground" />
-                        ) : null}
-                      </div>
-                      <span className="text-xs text-muted-foreground">
-                        <T>
-                          <Var>{resolved.vcpus}</Var> vCPU ·{" "}
-                          <Var>{Math.round(resolved.memoryMb / 1024)}</Var> GB RAM · max{" "}
-                          <Var>{provider.maxConcurrentSandboxes}</Var> active
-                        </T>
+                    <div className="flex min-w-0 items-center gap-2">
+                      <CameraIcon className="size-3.5 shrink-0 text-muted-foreground" />
+                      <span className="truncate font-medium text-foreground">
+                        {snap.projectTitle ?? snap.scopeKey}
                       </span>
+                      <span className="font-mono text-muted-foreground">{snap.snapshotId}</span>
                     </div>
-                    <div className="flex items-center gap-1">
-                      {!isDefault && canManageProviders ? (
-                        <Button
-                          size="xs"
-                          variant="ghost"
-                          disabled={saving}
-                          onClick={() =>
-                            void patchSettings(
-                              { defaultSandboxProviderId: provider.id },
-                              gt`Updated default cloud provider`,
-                            )
-                          }
-                        >
-                          <T>Set default</T>
-                        </Button>
-                      ) : null}
-                      {canManageProviders ? (
-                        <Button
-                          size="xs"
-                          variant="ghost"
-                          disabled={saving}
-                          onClick={() => setEditing({ provider, isNew: false })}
-                        >
-                          <T>Edit</T>
-                        </Button>
-                      ) : null}
-                      {canManageProviders ? (
-                        <Button
-                          size="xs"
-                          variant="ghost"
-                          disabled={saving}
-                          onClick={() => void handleRemoveProvider(provider.id)}
-                        >
-                          <Trash2Icon className="size-3.5" />
-                        </Button>
-                      ) : null}
-                    </div>
+                    <span className="text-muted-foreground">
+                      {formatRelativeAge(snap.updatedAt, gt)}
+                    </span>
                   </div>
-                );
-              })
+                ))}
+              </>
             )}
-          </SettingsGroup>
-
-          <div id="cloud-sandbox-default-specs" className="scroll-mt-8">
-            <button
-              type="button"
-              className="flex items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
-              onClick={() => setDefaultsOpen((open) => !open)}
-            >
-              {defaultsOpen ? (
-                <ChevronDownIcon className="size-3.5" />
-              ) : (
-                <ChevronRightIcon className="size-3.5" />
-              )}
-              <span>
-                <T>
-                  Machine defaults (<Var>{resolvedDefaultSpec.vcpus}</Var> vCPU ·{" "}
-                  <Var>{Math.round(resolvedDefaultSpec.memoryMb / 1024)}</Var> GB ·{" "}
-                  <Var>{resolvedDefaultSpec.idleSleepMinutes}</Var>m sleep)
-                </T>
-              </span>
-            </button>
-            {defaultsOpen ? (
-              <div className="mt-2.5">
-                <SettingsGroup className="p-4">
-                  <SandboxSpecFields
-                    spec={defaultSpec}
-                    onChange={(nextSpec) => void patchSettings({ defaultSandboxSpec: nextSpec })}
-                  />
-                </SettingsGroup>
-              </div>
-            ) : null}
           </div>
-        </section>
+        ) : null}
+      </SettingsSection>
 
-        {/* Repositories & base snapshots */}
-        <section id="cloud-sandbox-base-snapshots" className="flex flex-col gap-3 scroll-mt-8">
-          <h2 className="text-sm font-semibold text-foreground">
-            <T>Repositories</T>
-          </h2>
-
-          <SettingsGroup>
-            {providers.length > 1 ? (
-              <div className="flex items-center justify-between gap-3 px-4 py-3">
-                <span className="text-xs text-muted-foreground">
-                  <T>Snapshot provider</T>
-                </span>
-                <div className="w-48">
-                  <Select
-                    value={effectiveBakeProviderId ?? undefined}
-                    onValueChange={(value: string | null) => {
-                      if (value) setBakeProviderId(value as SandboxProviderId);
-                    }}
-                    items={bakeProviderItems}
-                  >
-                    <SelectTrigger size="sm">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectPopup>
-                      {bakeProviderItems.map((item) => (
-                        <SelectItem key={item.value} value={item.value}>
-                          {item.label}
-                        </SelectItem>
-                      ))}
-                    </SelectPopup>
-                  </Select>
-                </div>
+      <div className="flex flex-col gap-3">
+        <SettingsSection
+          id="cloud-sandbox-providers"
+          title={gt`Provider`}
+          headerAction={providers.length > 0 ? addProviderMenu : null}
+        >
+          {providers.length === 0 ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5">
+              <div className="flex items-center gap-2.5 text-sm text-muted-foreground">
+                <CloudIcon className="size-4 shrink-0" />
+                <T>Choose a cloud provider to run agent sandboxes</T>
               </div>
-            ) : null}
-
-            <div className="flex flex-col gap-3 px-4 py-3.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-medium text-foreground">
-                  <T>Choose repository to pre-bake</T>
-                </span>
-                <Button
-                  size="xs"
-                  variant="ghost"
-                  onClick={() => refreshBaseSnapshots()}
-                  aria-label={gt`Refresh snapshots`}
-                >
-                  <RefreshCwIcon className="size-3.5" />
-                </Button>
-              </div>
-
-              {environmentProjects.length === 0 ? (
-                <p className="text-xs text-muted-foreground">
-                  <T>Add a project in this environment to bake a base snapshot for it.</T>
-                </p>
-              ) : (
-                <>
-                  <Select
-                    value={selectedProject?.id ?? undefined}
-                    onValueChange={(value: string | null) => {
-                      if (value) setSelectedProjectId(value as ProjectId);
-                    }}
-                    items={projectItems}
+              {canManageProviders ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    disabled={saving}
+                    onClick={() => openAddProvider("boat")}
                   >
-                    <SelectTrigger size="sm">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectPopup>
-                      {projectItems.map((item) => (
-                        <SelectItem key={item.value} value={item.value}>
-                          {item.label}
-                        </SelectItem>
-                      ))}
-                    </SelectPopup>
-                  </Select>
-
-                  <div className="flex flex-wrap gap-1.5">
-                    {environmentProjects.map((project) => {
-                      const repoUrl = project.repositoryIdentity?.locator.remoteUrl;
-                      const snap = matchBaseSnapshotForProject(baseSnapshots, {
-                        providerId: effectiveBakeProviderId,
-                        projectId: project.id,
-                        repoUrl,
-                      });
-                      const isSelected = selectedProject?.id === project.id;
-                      return (
-                        <button
-                          key={project.id}
-                          type="button"
-                          onClick={() => setSelectedProjectId(project.id)}
-                          className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs transition-colors ${
-                            isSelected
-                              ? "border-border bg-accent text-foreground"
-                              : "border-border/60 bg-background/60 text-muted-foreground hover:text-foreground"
-                          }`}
-                        >
-                          <FolderGit2Icon className="size-3 shrink-0" />
-                          <span className="max-w-52 truncate">{project.title}</span>
-                          {snap ? <CheckIcon className="size-3 shrink-0 text-success" /> : null}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </>
-              )}
-            </div>
-          </SettingsGroup>
-
-          {canManageProviders && environmentId ? (
-            <div id="cloud-sandbox-credentials" className="scroll-mt-8">
-              <button
-                type="button"
-                className="flex items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
-                onClick={() => setCredentialsOpen((open) => !open)}
-              >
-                {credentialsOpen ? (
-                  <ChevronDownIcon className="size-3.5" />
-                ) : (
-                  <ChevronRightIcon className="size-3.5" />
-                )}
-                <span>
-                  {enabledCredentialsCount > 0 ? (
-                    <T>
-                      Credential forwarding (<Var>{enabledCredentialsCount}</Var> enabled)
-                    </T>
-                  ) : (
-                    <T>Credential forwarding</T>
-                  )}
-                </span>
-              </button>
-              {credentialsOpen ? (
-                <div className="mt-2.5">
-                  <SandboxCredentialForwardingSection
-                    key={`${environmentId}:${JSON.stringify(credentialProfile)}`}
-                    environmentId={environmentId}
-                    profile={credentialProfile}
-                    saving={saving}
-                    onSave={(nextProfile) =>
-                      void patchSettings(
-                        { sandboxCredentialForwarding: nextProfile },
-                        gt`Saved cloud credential forwarding profile`,
-                      )
-                    }
-                  />
+                    {/* oxlint-disable-next-line t3code/no-untranslated-copy -- product name */}
+                    Boat.dev
+                  </Button>
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    disabled={saving}
+                    onClick={() => openAddProvider("vercel")}
+                  >
+                    {/* oxlint-disable-next-line t3code/no-untranslated-copy -- product name */}
+                    Vercel Sandbox
+                  </Button>
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    disabled={saving}
+                    onClick={() => openAddProvider("command")}
+                  >
+                    <T>Custom</T>
+                  </Button>
                 </div>
               ) : null}
             </div>
-          ) : null}
-        </section>
+          ) : (
+            providers.map((provider) => {
+              const resolved = resolveSandboxSpec(provider.defaultSpec, {
+                idleSleepMinutes: provider.defaultIdleSleepMinutes,
+                maxLifetimeMinutes: provider.maxLifetimeMinutes,
+              });
+              const isDefault = provider.id === defaultProviderId;
+              return (
+                <div
+                  key={provider.id}
+                  className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5"
+                >
+                  <div className="flex min-w-0 flex-col gap-0.5">
+                    <div className="flex items-center gap-2">
+                      <span className="truncate text-sm font-medium">{provider.label}</span>
+                      <span className="text-xs text-muted-foreground">
+                        {providerKindLabel(provider.kind, m)}
+                      </span>
+                      {isDefault ? (
+                        <Badge variant="secondary" size="sm">
+                          <T>Default</T>
+                        </Badge>
+                      ) : null}
+                      {provider.forwardCredentials ? (
+                        <ShieldCheckIcon className="size-3.5 text-muted-foreground" />
+                      ) : null}
+                    </div>
+                    <span className="text-xs text-muted-foreground">
+                      <T>
+                        <Var>{resolved.vcpus}</Var> vCPU ·{" "}
+                        <Var>{Math.round(resolved.memoryMb / 1024)}</Var> GB RAM · max{" "}
+                        <Var>{provider.maxConcurrentSandboxes}</Var> active
+                      </T>
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    {!isDefault && canManageProviders ? (
+                      <Button
+                        size="xs"
+                        variant="ghost"
+                        disabled={saving}
+                        onClick={() =>
+                          void patchSettings(
+                            { defaultSandboxProviderId: provider.id },
+                            gt`Updated default cloud provider`,
+                          )
+                        }
+                      >
+                        <T>Set default</T>
+                      </Button>
+                    ) : null}
+                    {canManageProviders ? (
+                      <Button
+                        size="xs"
+                        variant="ghost"
+                        disabled={saving}
+                        onClick={() => setEditing({ provider, isNew: false })}
+                      >
+                        <T>Edit</T>
+                      </Button>
+                    ) : null}
+                    {canManageProviders ? (
+                      <Button
+                        size="xs"
+                        variant="ghost"
+                        disabled={saving}
+                        onClick={() => void handleRemoveProvider(provider.id)}
+                      >
+                        <Trash2Icon className="size-3.5" />
+                      </Button>
+                    ) : null}
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </SettingsSection>
 
-        {/* Install software script */}
-        <section className="flex flex-col gap-3">
-          <div className="flex flex-col gap-1">
-            <h2 className="text-sm font-semibold text-foreground">
-              <T>Install software</T>
-            </h2>
-            <p className="text-xs text-muted-foreground">
-              <T>
-                Base snapshots pre-install T3, Claude Code, Codex, and your repository dependencies.
-                Add extra setup commands below, or leave blank to auto-detect your package manager.
-              </T>
-            </p>
+        <FoldedSettingsSection
+          id="cloud-sandbox-default-specs"
+          headerPlacement="outside"
+          title={
+            <T>
+              Machine defaults (<Var>{resolvedDefaultSpec.vcpus}</Var> vCPU ·{" "}
+              <Var>{Math.round(resolvedDefaultSpec.memoryMb / 1024)}</Var> GB ·{" "}
+              <Var>{resolvedDefaultSpec.idleSleepMinutes}</Var>m sleep)
+            </T>
+          }
+        >
+          <div className="p-4">
+            <SandboxSpecFields
+              spec={defaultSpec}
+              onChange={(nextSpec) => void patchSettings({ defaultSandboxSpec: nextSpec })}
+            />
           </div>
-
-          <SettingsGroup className="overflow-hidden">
-            <div className="flex items-center justify-between gap-2 px-3.5 py-2 text-xs text-muted-foreground">
-              <span className="flex items-center gap-1.5">
-                <TerminalIcon className="size-3.5" />
-                <T>Install script</T>
-              </span>
-              <span>
-                <T>Runs when building a snapshot</T>
-              </span>
-            </div>
-            <div className="bg-background/40 px-3.5 py-2.5 font-mono text-xs leading-relaxed">
-              <Textarea
-                unstyled
-                rows={3}
-                spellCheck={false}
-                aria-label={gt`Install script`}
-                className="w-full"
-                value={installScript}
-                placeholder={gt`# Leave blank to auto-detect (vp i, pnpm, npm, yarn, bun)\nvp i`}
-                onChange={(event) => setInstallScript(event.target.value)}
-              />
-            </div>
-          </SettingsGroup>
-        </section>
+        </FoldedSettingsSection>
       </div>
+
+      <div className="flex flex-col gap-3">
+        <SettingsSection id="cloud-sandbox-base-snapshots" title={gt`Repositories`}>
+          {providers.length > 1 ? (
+            <div className="flex items-center justify-between gap-3 px-4 py-3">
+              <span className="text-xs text-muted-foreground">
+                <T>Snapshot provider</T>
+              </span>
+              <div className="w-48">
+                <Select
+                  value={effectiveBakeProviderId ?? undefined}
+                  onValueChange={(value: string | null) => {
+                    if (value) setBakeProviderId(value as SandboxProviderId);
+                  }}
+                  items={bakeProviderItems}
+                >
+                  <SelectTrigger size="sm">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectPopup>
+                    {bakeProviderItems.map((item) => (
+                      <SelectItem key={item.value} value={item.value}>
+                        {item.label}
+                      </SelectItem>
+                    ))}
+                  </SelectPopup>
+                </Select>
+              </div>
+            </div>
+          ) : null}
+
+          <div className="flex flex-col gap-3 px-4 py-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-foreground">
+                <T>Choose repository to pre-bake</T>
+              </span>
+              <Button
+                size="xs"
+                variant="ghost"
+                onClick={() => refreshBaseSnapshots()}
+                aria-label={gt`Refresh snapshots`}
+              >
+                <RefreshCwIcon className="size-3.5" />
+              </Button>
+            </div>
+
+            {environmentProjects.length === 0 ? (
+              <p className="text-xs text-muted-foreground">
+                <T>Add a project in this environment to bake a base snapshot for it.</T>
+              </p>
+            ) : (
+              <>
+                <Select
+                  value={selectedProject?.id ?? undefined}
+                  onValueChange={(value: string | null) => {
+                    if (value) setSelectedProjectId(value as ProjectId);
+                  }}
+                  items={projectItems}
+                >
+                  <SelectTrigger size="sm">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectPopup>
+                    {projectItems.map((item) => (
+                      <SelectItem key={item.value} value={item.value}>
+                        {item.label}
+                      </SelectItem>
+                    ))}
+                  </SelectPopup>
+                </Select>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {environmentProjects.map((project) => {
+                    const repoUrl = project.repositoryIdentity?.locator.remoteUrl;
+                    const snap = matchBaseSnapshotForProject(baseSnapshots, {
+                      providerId: effectiveBakeProviderId,
+                      projectId: project.id,
+                      repoUrl,
+                    });
+                    const isSelected = selectedProject?.id === project.id;
+                    return (
+                      <button
+                        key={project.id}
+                        type="button"
+                        onClick={() => setSelectedProjectId(project.id)}
+                        className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs transition-colors ${
+                          isSelected
+                            ? "border-border bg-accent text-foreground"
+                            : "border-border/60 bg-background/60 text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        <FolderGit2Icon className="size-3 shrink-0" />
+                        <span className="max-w-52 truncate">{project.title}</span>
+                        {snap ? <CheckIcon className="size-3 shrink-0 text-success" /> : null}
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+          </div>
+        </SettingsSection>
+
+        {canManageProviders && environmentId ? (
+          <FoldedSettingsSection
+            id="cloud-sandbox-credentials"
+            headerPlacement="outside"
+            title={
+              enabledCredentialsCount > 0 ? (
+                <T>
+                  Credential forwarding (<Var>{enabledCredentialsCount}</Var> enabled)
+                </T>
+              ) : (
+                <T>Credential forwarding</T>
+              )
+            }
+          >
+            <SandboxCredentialForwardingSection
+              key={`${environmentId}:${JSON.stringify(credentialProfile)}`}
+              environmentId={environmentId}
+              profile={credentialProfile}
+              saving={saving}
+              onSave={(nextProfile) =>
+                void patchSettings(
+                  { sandboxCredentialForwarding: nextProfile },
+                  gt`Saved cloud credential forwarding profile`,
+                )
+              }
+            />
+          </FoldedSettingsSection>
+        ) : null}
+      </div>
+
+      <SettingsSection
+        title={gt`Install software`}
+        description={
+          <T>
+            Base snapshots pre-install T3, Claude Code, Codex, and your repository dependencies. Add
+            extra setup commands below, or leave blank to auto-detect your package manager.
+          </T>
+        }
+      >
+        <div className="flex items-center justify-between gap-2 px-3.5 py-2 text-xs text-muted-foreground">
+          <span className="flex items-center gap-1.5">
+            <TerminalIcon className="size-3.5" />
+            <T>Install script</T>
+          </span>
+          <span>
+            <T>Runs when building a snapshot</T>
+          </span>
+        </div>
+        <div className="rounded-b-xl bg-background/40 px-3.5 py-2.5 font-mono text-xs leading-relaxed">
+          <Textarea
+            unstyled
+            rows={3}
+            spellCheck={false}
+            aria-label={gt`Install script`}
+            className="w-full"
+            value={installScript}
+            placeholder={gt`# Leave blank to auto-detect (vp i, pnpm, npm, yarn, bun)\nvp i`}
+            onChange={(event) => setInstallScript(event.target.value)}
+          />
+        </div>
+      </SettingsSection>
 
       {editing && environmentId ? (
         <SandboxProviderEditor
