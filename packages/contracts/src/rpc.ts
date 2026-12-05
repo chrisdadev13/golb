@@ -436,6 +436,28 @@ import {
   ProviderConsumeResetCreditInput,
   ProviderConsumeResetCreditResult,
 } from "./providerUsageLimits.ts";
+import {
+  SandboxBakeBaseSnapshotInput,
+  SandboxBakeBaseSnapshotResult,
+  SandboxCreateInput,
+  SandboxCreateResult,
+  SandboxDestroyInput,
+  SandboxDestroyResult,
+  SandboxError,
+  SandboxIdInput,
+  SandboxListBaseSnapshotsInput,
+  SandboxListBaseSnapshotsResult,
+  SandboxListInput,
+  SandboxListResult,
+  SandboxPauseResult,
+  SandboxReconcileInput,
+  SandboxReconcileResult,
+  SandboxResumeResult,
+  SandboxSnapshotInput,
+  SandboxSnapshotResult,
+  SandboxTestProviderInput,
+  SandboxTestProviderResult,
+} from "./sandbox.ts";
 import { UsagePricing, UsageReadError, UsageSummary, UsageSummaryInput } from "./usage.ts";
 import {
   StorageCleanupReport,
@@ -617,6 +639,17 @@ export const WS_METHODS = {
   deviceShutdown: "device.shutdown",
   deviceDetail: "device.detail",
   deviceAction: "device.action",
+
+  sandboxList: "sandbox.list",
+  sandboxCreate: "sandbox.create",
+  sandboxPause: "sandbox.pause",
+  sandboxResume: "sandbox.resume",
+  sandboxDestroy: "sandbox.destroy",
+  sandboxSnapshot: "sandbox.snapshot",
+  sandboxListBaseSnapshots: "sandbox.listBaseSnapshots",
+  sandboxBakeBaseSnapshot: "sandbox.bakeBaseSnapshot",
+  sandboxReconcile: "sandbox.reconcile",
+  sandboxTestProvider: "sandbox.testProvider",
 
   serverProbe: "server.probe",
   serverGetConfig: "server.getConfig",
@@ -2288,6 +2321,66 @@ const WsSubscribeDeviceStateRpc = Rpc.make(WS_METHODS.subscribeDeviceState, {
   stream: true,
 });
 
+const WsSandboxListRpc = Rpc.make(WS_METHODS.sandboxList, {
+  payload: SandboxListInput,
+  success: SandboxListResult,
+  error: Schema.Union([SandboxError, EnvironmentAuthorizationError]),
+});
+
+const WsSandboxCreateRpc = Rpc.make(WS_METHODS.sandboxCreate, {
+  payload: SandboxCreateInput,
+  success: SandboxCreateResult,
+  error: Schema.Union([SandboxError, EnvironmentAuthorizationError]),
+});
+
+const WsSandboxPauseRpc = Rpc.make(WS_METHODS.sandboxPause, {
+  payload: SandboxIdInput,
+  success: SandboxPauseResult,
+  error: Schema.Union([SandboxError, EnvironmentAuthorizationError]),
+});
+
+const WsSandboxResumeRpc = Rpc.make(WS_METHODS.sandboxResume, {
+  payload: SandboxIdInput,
+  success: SandboxResumeResult,
+  error: Schema.Union([SandboxError, EnvironmentAuthorizationError]),
+});
+
+const WsSandboxDestroyRpc = Rpc.make(WS_METHODS.sandboxDestroy, {
+  payload: SandboxDestroyInput,
+  success: SandboxDestroyResult,
+  error: Schema.Union([SandboxError, EnvironmentAuthorizationError]),
+});
+
+const WsSandboxSnapshotRpc = Rpc.make(WS_METHODS.sandboxSnapshot, {
+  payload: SandboxSnapshotInput,
+  success: SandboxSnapshotResult,
+  error: Schema.Union([SandboxError, EnvironmentAuthorizationError]),
+});
+
+const WsSandboxListBaseSnapshotsRpc = Rpc.make(WS_METHODS.sandboxListBaseSnapshots, {
+  payload: SandboxListBaseSnapshotsInput,
+  success: SandboxListBaseSnapshotsResult,
+  error: Schema.Union([SandboxError, EnvironmentAuthorizationError]),
+});
+
+const WsSandboxBakeBaseSnapshotRpc = Rpc.make(WS_METHODS.sandboxBakeBaseSnapshot, {
+  payload: SandboxBakeBaseSnapshotInput,
+  success: SandboxBakeBaseSnapshotResult,
+  error: Schema.Union([SandboxError, EnvironmentAuthorizationError]),
+});
+
+const WsSandboxReconcileRpc = Rpc.make(WS_METHODS.sandboxReconcile, {
+  payload: SandboxReconcileInput,
+  success: SandboxReconcileResult,
+  error: Schema.Union([SandboxError, EnvironmentAuthorizationError]),
+});
+
+const WsSandboxTestProviderRpc = Rpc.make(WS_METHODS.sandboxTestProvider, {
+  payload: SandboxTestProviderInput,
+  success: SandboxTestProviderResult,
+  error: Schema.Union([SandboxError, EnvironmentAuthorizationError]),
+});
+
 const WsOrchestrationV2DispatchCommandRpc = Rpc.make(ORCHESTRATION_V2_WS_METHODS.dispatchCommand, {
   payload: OrchestrationV2RpcSchemas.dispatchCommand.input,
   success: OrchestrationV2RpcSchemas.dispatchCommand.output,
@@ -2913,6 +3006,16 @@ export const WsRpcGroup = RpcGroup.make(
   WsDeviceDetailRpc,
   WsDeviceActionRpc,
   WsSubscribeDeviceStateRpc,
+  WsSandboxListRpc,
+  WsSandboxCreateRpc,
+  WsSandboxPauseRpc,
+  WsSandboxResumeRpc,
+  WsSandboxDestroyRpc,
+  WsSandboxSnapshotRpc,
+  WsSandboxListBaseSnapshotsRpc,
+  WsSandboxBakeBaseSnapshotRpc,
+  WsSandboxReconcileRpc,
+  WsSandboxTestProviderRpc,
   WsSubscribeServerConfigRpc,
   WsSubscribeServerLifecycleRpc,
   WsSubscribeAuthAccessRpc,

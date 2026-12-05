@@ -46,6 +46,7 @@ import {
 import { ProviderOptionSelection, ProviderOptionSelectionValue } from "./model.ts";
 import { ModelSelection } from "./modelSelection.ts";
 import { ProviderDriverKind, ProviderInstanceId } from "./providerInstance.ts";
+import { SandboxId, SandboxIngressMode, SandboxPresetId, SandboxProviderId } from "./sandbox.ts";
 
 const OrchestratorMcpPrompt = TrimmedNonEmptyString.check(Schema.isMaxLength(120_000));
 const OrchestratorMcpTitle = TrimmedNonEmptyString.check(Schema.isMaxLength(512));
@@ -127,6 +128,12 @@ export const OrchestratorMcpTarget = Schema.Struct({
         "With `environmentId`: its project to run in. Default: the one with this project's repository.",
     }),
   ),
+  sandboxId: Schema.optional(
+    SandboxId.annotate({
+      description:
+        "Cloud sandbox id from `t3_sandbox_list` or `t3_sandbox_create`. Resumes if sleeping.",
+    }),
+  ),
 });
 export type OrchestratorMcpTarget = typeof OrchestratorMcpTarget.Type;
 
@@ -170,6 +177,15 @@ export const OrchestratorMcpTerminalDelegatedTaskStatus = Schema.Literals([
 export type OrchestratorMcpTerminalDelegatedTaskStatus =
   typeof OrchestratorMcpTerminalDelegatedTaskStatus.Type;
 
+export const OrchestratorMcpSandboxOptions = Schema.Struct({
+  providerId: Schema.optional(SandboxProviderId),
+  preset: Schema.optional(SandboxPresetId),
+  snapshotId: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(256))),
+  ingressMode: Schema.optional(SandboxIngressMode),
+  destroyOnSettle: Schema.optional(Schema.Boolean),
+});
+export type OrchestratorMcpSandboxOptions = typeof OrchestratorMcpSandboxOptions.Type;
+
 export const OrchestratorMcpDelegateTaskInput = Schema.Struct({
   task: OrchestratorMcpPrompt,
   // Some providers send the whole target object as JSON text.
@@ -179,9 +195,14 @@ export const OrchestratorMcpDelegateTaskInput = Schema.Struct({
   title: Schema.optional(OrchestratorMcpTitle),
   role: Schema.optional(OrchestratorMcpTaskRole),
   isolation: Schema.optional(
-    Schema.Literals(["shared", "worktree"]).annotate({
+    Schema.Literals(["shared", "worktree", "sandbox"]).annotate({
       description:
-        "'shared' (default): parent checkout. 'worktree': new prepared checkout from the parent commit, for a separate checkout or PR per child. Uncommitted edits stay out.",
+        "'shared' (default): parent checkout. 'worktree': new checkout from parent commit. 'sandbox': provision an isolated cloud sandbox.",
+    }),
+  ),
+  sandbox: Schema.optional(
+    OrchestratorMcpSandboxOptions.annotate({
+      description: "With `isolation:'sandbox'`: optional cloud sandbox overrides.",
     }),
   ),
   mode: Schema.optional(
@@ -224,6 +245,8 @@ export const OrchestratorMcpDelegateTaskResult = Schema.Struct({
   remoteChild: Schema.optional(
     Schema.Struct({ environmentId: EnvironmentId, threadId: ThreadId, label: Schema.String }),
   ),
+  /** Cloud sandbox id when delegated to a managed cloud sandbox. */
+  sandboxId: Schema.optional(SandboxId),
   link: Schema.optional(Schema.String),
   childRunId: Schema.NullOr(RunId),
   childNodeId: NodeId,
@@ -817,6 +840,7 @@ export const OrchestratorMcpCapabilitiesResult = Schema.Struct({
     threadManagement: Schema.Boolean,
     incrementalThreadRead: Schema.Boolean,
     scheduledTasks: Schema.Boolean,
+    cloudSandboxes: Schema.optional(Schema.Boolean),
     maxBatchThreads: Schema.Number,
   }),
 });

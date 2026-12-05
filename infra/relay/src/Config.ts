@@ -66,6 +66,8 @@ export class RelayConfiguration extends Context.Service<
     /** Verifies Clerk `user.deleted` webhooks; unset leaves the webhook route disabled. */
     readonly clerkWebhookSigningSecret?: Redacted.Redacted<string>;
     readonly apnsDeliveryJobSigningSecret: Redacted.Redacted<string>;
+    /** 32-byte key used to AES-256-GCM encrypt BYOC cloud sandbox API keys at rest. */
+    readonly sandboxSecretsKey?: Redacted.Redacted<string>;
     readonly cloudMintPrivateKey: Redacted.Redacted<string>;
     readonly cloudMintPublicKey: string;
     readonly managedEndpointBaseDomain: string | undefined;

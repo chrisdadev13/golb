@@ -1,4 +1,5 @@
 import { ThreadDetailsControl } from "./chat/ThreadDetailsControl";
+import { useDismissThreadDetailsPanel } from "./chat/threadDetailsDismiss";
 import { contextMenuSourceOf } from "../contextMenuSource";
 import { ComposerContextLabel } from "./ComposerContextLabel";
 import { useRightPanelStore } from "../rightPanelStore";
@@ -17,7 +18,7 @@ import {
   type ThreadId,
 } from "@t3tools/contracts";
 import { msg, T, useGT, useMessages, Var, plural, part, select } from "gt-react";
-import { GitBranchIcon } from "lucide-react";
+import { ChevronDownIcon, GitBranchIcon } from "lucide-react";
 import {
   useEffect,
   useEffectEvent,
@@ -101,6 +102,8 @@ interface BranchToolbarBranchSelectorProps {
   onStartFromOriginChange: (startFromOrigin: boolean) => void;
   onCheckoutPullRequestRequest?: (reference: string) => void;
   onComposerFocusRequest?: () => void;
+  popupSide?: "top" | "bottom";
+  popupAlign?: "start" | "end";
 }
 
 const WORKTREE_CHANGE_BLOCKED_MESSAGE = msg("Stop the current turn to switch worktrees.");
@@ -130,9 +133,12 @@ export function BranchToolbarBranchSelector({
   onStartFromOriginChange,
   onCheckoutPullRequestRequest,
   onComposerFocusRequest,
+  popupSide,
+  popupAlign,
 }: BranchToolbarBranchSelectorProps) {
   const gt = useGT();
   const messages = useMessages();
+  const dismissThreadDetailsPanel = useDismissThreadDetailsPanel();
   const composerFloatingLayerProps = useComposerMenuProps();
   const canWriteSourceControl = useEnvironmentScope(environmentId, AuthSourceControlWriteScope);
   const canOperateThread = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
@@ -511,11 +517,13 @@ export function BranchToolbarBranchSelector({
       setThreadBranch(listedRef.name, null);
       handleOpenChange(false);
       onComposerFocusRequest?.();
+      dismissThreadDetailsPanel?.();
       return;
     }
 
     handleOpenChange(false);
     onComposerFocusRequest?.();
+    dismissThreadDetailsPanel?.();
 
     const refName = listedRef.worktreePath
       ? await readSelectedRef(listedRef.worktreePath, listedRef)
@@ -625,6 +633,7 @@ export function BranchToolbarBranchSelector({
 
     handleOpenChange(false);
     onComposerFocusRequest?.();
+    dismissThreadDetailsPanel?.();
 
     runBranchAction(async () => {
       const previousBranch = resolvedActiveBranch;
@@ -791,6 +800,7 @@ export function BranchToolbarBranchSelector({
       beginBranchPick();
       handleOpenChange(false);
       onCheckoutPullRequestRequest(prReference);
+      dismissThreadDetailsPanel?.();
     } else if (itemValue === createBranchItemValue) {
       createRef(trimmedBranchQuery);
     } else {
@@ -911,8 +921,8 @@ export function BranchToolbarBranchSelector({
           : undefined
       }
       popupProps={{
-        align: displayMode === "panel" ? "start" : "end",
-        side: displayMode === "panel" ? "bottom" : "top",
+        align: displayMode === "panel" ? "start" : (popupAlign ?? "end"),
+        side: displayMode === "panel" ? "bottom" : (popupSide ?? "top"),
         className: cn("flex flex-col", displayMode === "panel" ? "w-(--anchor-width)" : "w-80"),
         ...(displayMode === "toolbar" ? composerFloatingLayerProps : {}),
       }}
@@ -976,6 +986,13 @@ export function BranchToolbarBranchSelector({
                 aria-hidden
               />
             </ComposerContextLabel>
+            {displayMode !== "panel" ? (
+              <ChevronDownIcon
+                aria-hidden="true"
+                data-composer-control-chevron
+                className="size-3 shrink-0 text-muted-foreground/55 group-data-[compact]/composer-context:hidden group-data-bare/composer-context:hidden"
+              />
+            ) : null}
           </ComboboxTrigger>
         </span>
         {displayMode === "panel" ? (

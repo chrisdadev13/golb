@@ -13,8 +13,8 @@ import {
   FileIcon,
   FolderIcon,
   ImageIcon,
-  PaperclipIcon,
   PlayIcon,
+  PlusIcon,
   XIcon,
 } from "lucide-react";
 import { type ComponentProps, type Ref, useLayoutEffect, useRef } from "react";
@@ -46,6 +46,7 @@ import { AttachmentImage } from "../media/AttachmentImage";
 import { Button } from "../ui/button";
 import { Dialog, DialogPopup, DialogTitle } from "../ui/dialog";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
+import { ComposerControl } from "./ComposerControl";
 import { ComposerImageThumbnail } from "./ComposerImageThumbnail";
 import { composerFloatingLayerProps } from "./composerEventScope";
 import type { PreparingComposerImage } from "./preparingComposerImages";
@@ -771,28 +772,39 @@ export function ComposerAttachInput({
 }
 
 export function ComposerAttachButton({
+  bare = false,
   onOpenPicker,
   onPickFolder,
 }: {
+  readonly bare?: boolean;
   readonly onOpenPicker: () => void;
   /** Present when a folder can be attached; the button then opens a Files / Folder menu. */
   readonly onPickFolder?: (() => void) | undefined;
 }) {
   const gt = useGT();
-  // The clip's weight sits in its upper loop; 1px down reads as centered on the row.
-  const icon = <PaperclipIcon className="translate-y-px" />;
+  const icon = <PlusIcon strokeWidth={bare ? 1.75 : 2} />;
   if (onPickFolder === undefined) {
     return (
       <SharedTooltipTrigger
         render={
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            onPointerDown={(event) => event.preventDefault()}
-            onClick={onOpenPicker}
-            aria-label={gt`Attach files`}
-          />
+          bare ? (
+            <Button
+              type="button"
+              variant="ghost-muted"
+              size="icon-sm"
+              onPointerDown={(event) => event.preventDefault()}
+              onClick={onOpenPicker}
+              aria-label={gt`Attach files`}
+            />
+          ) : (
+            <ComposerControl
+              type="button"
+              size="icon-pill"
+              onPointerDown={(event) => event.preventDefault()}
+              onClick={onOpenPicker}
+              aria-label={gt`Attach files`}
+            />
+          )
         }
         label={
           <>
@@ -810,12 +822,20 @@ export function ComposerAttachButton({
         render={
           <MenuTrigger
             render={
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                aria-label={gt`Attach files or a folder`}
-              />
+              bare ? (
+                <Button
+                  type="button"
+                  variant="ghost-muted"
+                  size="icon-sm"
+                  aria-label={gt`Attach files or a folder`}
+                />
+              ) : (
+                <ComposerControl
+                  type="button"
+                  size="icon-pill"
+                  aria-label={gt`Attach files or a folder`}
+                />
+              )
             }
           />
         }

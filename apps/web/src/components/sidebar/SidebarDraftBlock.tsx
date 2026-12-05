@@ -370,6 +370,7 @@ export const SidebarDraftBlock = memo(function SidebarDraftBlock(props: {
   if (drafts.length === 0) {
     return null;
   }
+  const showProjectIcon = !props.layout.hidden.some((token) => token.id === "projectIcon");
   const cardHeight = `${draftCardHeightRem(props.layout)}rem`;
   return (
     <>
@@ -381,7 +382,7 @@ export const SidebarDraftBlock = memo(function SidebarDraftBlock(props: {
             draftId={draftId}
             composer={composer}
             terminalLabel={draftTerminalLabel(session, props.terminalLabels)}
-            project={props.projectByKey.get(projectKey) ?? null}
+            project={showProjectIcon ? (props.projectByKey.get(projectKey) ?? null) : null}
             projectIconFallbacks={
               props.projectIconFallbacksByKey?.get(projectKey) ?? EMPTY_PROJECTS
             }

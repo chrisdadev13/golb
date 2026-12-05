@@ -748,11 +748,13 @@ export function SettingsPageContainer({
   children,
   className,
   width = "readable",
+  hideScopeSentence = false,
   searchTargetFallbacks,
 }: {
   children: ReactNode;
   className?: string;
   width?: WorkspacePageWidth;
+  hideScopeSentence?: boolean;
   searchTargetFallbacks?: Readonly<Record<string, string | undefined>>;
 }) {
   const navigate = useNavigate();
@@ -789,7 +791,7 @@ export function SettingsPageContainer({
           )}
         >
           <SettingsPageHeader />
-          <SettingsScopeSentence />
+          {hideScopeSentence ? null : <SettingsScopeSentence />}
           {children}
         </div>
       </div>

@@ -27,6 +27,7 @@ export type SettingsPath =
   | "/settings/diffs"
   | "/settings/keybindings"
   | "/settings/snap-shot"
+  | "/settings/models"
   | "/settings/providers"
   | "/settings/tools"
   | "/settings/threads"
@@ -36,6 +37,7 @@ export type SettingsPath =
   | "/settings/source-control"
   | "/settings/worktrees"
   | "/settings/connections"
+  | "/settings/sandboxes"
   | "/settings/access"
   | "/settings/secrets"
   | "/settings/maintenance"
@@ -109,6 +111,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/diffs": msg("Diffs & pull requests"),
   "/settings/keybindings": msg("Keybindings"),
   "/settings/snap-shot": msg("SnapShots"),
+  "/settings/models": msg("Default models"),
   "/settings/providers": msg("Providers"),
   "/settings/threads": msg("Threads"),
   "/settings/browser": msg("Browser"),
@@ -118,6 +121,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/source-control": msg("Source control & issues"),
   "/settings/worktrees": msg("Worktrees"),
   "/settings/connections": msg("Environments"),
+  "/settings/sandboxes": msg("Cloud machines"),
   "/settings/access": msg("Sharing & access"),
   "/settings/secrets": msg("Secrets"),
   "/settings/maintenance": msg("Maintenance"),
@@ -130,6 +134,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
 /** Sidebar labels; an entry of its own lets a translator shorten one below its page title. */
 export const SETTINGS_NAV_LABELS: Readonly<Record<SettingsPath, string | Msg>> = {
   ...SETTINGS_SECTION_LABELS,
+  "/settings/models": msg({ context: "settings navigation item" })`Models`,
   "/settings/source-control": msg({ context: "settings navigation item" })`Source control`,
   "/settings/access": msg({ context: "settings navigation item" })`Sharing & access`,
   "/settings/browser": msg({ context: "settings navigation item" })`Integrations`,
@@ -167,6 +172,7 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<Omit<SettingsNavGroup, "paths">> = 
   {
     heading: msg("Workspace"),
     items: [
+      { to: "/settings/models", label: SETTINGS_NAV_LABELS["/settings/models"] },
       {
         to: "/settings/providers",
         label: SETTINGS_NAV_LABELS["/settings/providers"],
@@ -218,6 +224,7 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<Omit<SettingsNavGroup, "paths">> = 
         label: SETTINGS_NAV_LABELS["/settings/connections"],
         tabs: [
           { to: "/settings/connections", label: SETTINGS_SECTION_LABELS["/settings/connections"] },
+          { to: "/settings/sandboxes", label: SETTINGS_SECTION_LABELS["/settings/sandboxes"] },
           { to: "/settings/access", label: SETTINGS_SECTION_LABELS["/settings/access"] },
           { to: "/settings/secrets", label: SETTINGS_SECTION_LABELS["/settings/secrets"] },
         ],
@@ -875,6 +882,12 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("sidebar inactivity days no activity automatically")],
     requiresThreadAutoSettlement: true,
     scope: "project-defaults",
+  },
+  {
+    id: "model-loadout",
+    title: msg("Model loadout"),
+    to: "/settings/models",
+    searchTerms: [msg("default models loadout picker effort fast favorites")],
   },
   {
     id: "compact-idle-threads",
@@ -1672,6 +1685,36 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("add pair backend host code ssh config agent tunnel saved t3 connect")],
   },
   {
+    id: "cloud-sandbox-providers",
+    title: msg("Cloud machines"),
+    to: "/settings/sandboxes",
+    targetId: "cloud-sandbox-providers",
+    searchTerms: [
+      msg("cloud sandbox machine boat vercel microvm vm vcpu ram specs snapshot remote conductor"),
+    ],
+  },
+  {
+    id: "cloud-sandbox-default-specs",
+    title: msg("Default machine specs"),
+    to: "/settings/sandboxes",
+    targetId: "cloud-sandbox-default-specs",
+    searchTerms: [msg("cloud sandbox vcpu memory disk region snapshot idle sleep lifetime")],
+  },
+  {
+    id: "cloud-sandbox-base-snapshots",
+    title: msg("Project base snapshots"),
+    to: "/settings/sandboxes",
+    targetId: "cloud-sandbox-base-snapshots",
+    searchTerms: [msg("cloud sandbox bake base snapshot prewarm dependencies fast boot")],
+  },
+  {
+    id: "cloud-sandbox-credentials",
+    title: msg("Credential forwarding"),
+    to: "/settings/sandboxes",
+    targetId: "cloud-sandbox-credentials",
+    searchTerms: [msg("cloud sandbox credentials github token api key anthropic openai gemini")],
+  },
+  {
     id: "load-balancing",
     title: msg("Load balancing"),
     to: "/settings/connections",
@@ -1726,6 +1769,7 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/diffs": null,
   "/settings/snap-shot": null,
   "/settings/keybindings": null,
+  "/settings/models": null,
   "/settings/providers": null,
   "/settings/threads": null,
   "/settings/browser": null,
@@ -1733,6 +1777,7 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/source-control": "environment-defaults",
   "/settings/worktrees": "project-defaults",
   "/settings/connections": "connections",
+  "/settings/sandboxes": "environment",
   "/settings/access": "connections",
   "/settings/secrets": null,
   "/settings/scheduled-tasks": null,

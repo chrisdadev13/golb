@@ -18,7 +18,14 @@ import {
   resolveThreadDetailsCardDensity,
 } from "./threadDetailsCardLayout";
 import { observeResize } from "../../lib/observeResize";
-import { requestWorkspaceFocus } from "../../lib/workspaceFocus";
+import { requestWorkspaceContentFocus, requestWorkspaceFocus } from "../../lib/workspaceFocus";
+import type { ThreadPanelPresentation } from "../../rightPanelLayout";
+import { ThreadDetailsDismissContext } from "./threadDetailsDismiss";
+
+export interface ThreadDetailsCardRenderContext {
+  readonly mode: ThreadPanelPresentation;
+  readonly collapse: () => void;
+}
 
 export function ThreadDetailsCard({
   threadRef,
@@ -34,7 +41,10 @@ export function ThreadDetailsCard({
   /** Changes when the set of rendered items changes, so cached heights are measured again. */
   contentKey: string;
   onContextMenu?: MouseEventHandler<HTMLDivElement>;
-  children: (density: "full" | "compact" | "essential") => ReactNode;
+  children: (
+    density: "full" | "compact" | "essential",
+    context: ThreadDetailsCardRenderContext,
+  ) => ReactNode;
 }) {
   const gt = useGT();
   const detailsArea = workspaceAreaProps("details", 3, gt`Thread details`);
@@ -114,19 +124,33 @@ export function ThreadDetailsCard({
     environmentId,
     threadId,
   ]);
+  const dismissThreadDetailsPanel = () => {
+    useRightPanelStore.getState().dismissThreadPanel(threadRef);
+  };
+  const collapseThreadDetailsPanel = () => {
+    if (document.activeElement?.closest('[data-workspace-area="details"]')) {
+      requestWorkspaceContentFocus();
+    }
+    useRightPanelStore.getState().setThreadPanelOpen(threadRef, mode, false);
+  };
   const card = (
     <div
       className={cn(
-        "dropdown-glass isolate contain-paint grid max-h-full grid-rows-[minmax(0,1fr)] overflow-hidden rounded-2xl",
-        mode === "popover" &&
-          "max-h-[min(calc(100dvh-6.5rem),calc(var(--available-height,100dvh)-1rem))]",
+        "isolate contain-paint grid grid-rows-[minmax(0,1fr)] overflow-hidden",
+        mode === "inline"
+          ? "h-full bg-transparent"
+          : "dropdown-glass max-h-[min(calc(100dvh-6.5rem),calc(var(--available-height,100dvh)-1rem))] rounded-2xl",
       )}
-      style={placement ? { maxHeight: height } : undefined}
+      style={placement ? { height } : undefined}
       onContextMenu={onContextMenu}
       data-thread-details-card
     >
       <ScrollArea scrollFade className="min-h-0">
-        <div ref={setContentElement}>{children(density)}</div>
+        <div ref={setContentElement}>
+          <ThreadDetailsDismissContext value={dismissThreadDetailsPanel}>
+            {children(density, { mode, collapse: collapseThreadDetailsPanel })}
+          </ThreadDetailsDismissContext>
+        </div>
       </ScrollArea>
     </div>
   );
@@ -172,7 +196,7 @@ export function ThreadDetailsCard({
             right: placement.right,
             top: placement.y,
             width: placement.width,
-            maxHeight: height,
+            height,
           }}
           data-density={density}
           data-thread-details-panel="inline"

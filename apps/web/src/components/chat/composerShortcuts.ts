@@ -1,3 +1,7 @@
+import {
+  MAX_MODEL_LOADOUT_ENTRIES,
+  MODEL_PICKER_JUMP_KEYBINDING_COMMANDS,
+} from "@t3tools/contracts";
 import type { ComposerHandleRef } from "../../composerHandleContext";
 import type { BranchToolbarHandle } from "../BranchToolbar";
 import { closeOpenPopups } from "../ui/open-popups";
@@ -15,11 +19,30 @@ export function composerShortcutCommands(
   composerRef: ComposerHandleRef,
   branchToolbarRef: { readonly current: BranchToolbarHandle | null },
 ): ChatShortcutCommands {
+  const loadoutJumpCommands: ChatShortcutCommands = Object.fromEntries(
+    MODEL_PICKER_JUMP_KEYBINDING_COMMANDS.slice(0, MAX_MODEL_LOADOUT_ENTRIES).map(
+      (command, index) => [
+        command,
+        ({ event }: { readonly event: KeyboardEvent }) => {
+          if (event.repeat || !composerRef.current) return false;
+          if (composerRef.current.isModelPickerOpen()) return false;
+          return composerRef.current.selectLoadoutSlot(index);
+        },
+      ],
+    ),
+  );
   return {
+    ...loadoutJumpCommands,
     "modelPicker.toggle": ({ event }) => {
       if (event.repeat || !composerRef.current) return;
       if (!composerRef.current.isModelPickerOpen()) closeOpenPopups();
       composerRef.current.toggleModelPicker();
+    },
+    "composer.cycleEffort": ({ event }) => {
+      if (!event.repeat) composerRef.current?.stepReasoningEffort(1);
+    },
+    "composer.toggleFast": ({ event }) => {
+      if (!event.repeat) composerRef.current?.toggleFastMode();
     },
     "composer.increaseEffort": ({ event }) => {
       if (!event.repeat) composerRef.current?.stepReasoningEffort(1);
