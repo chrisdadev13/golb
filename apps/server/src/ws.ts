@@ -3760,6 +3760,10 @@ export const layerWsRpc = (
         [WS_METHODS.sandboxResume]: (input) => sandboxOrchestrator.resume(input),
         [WS_METHODS.sandboxDestroy]: (input) => sandboxOrchestrator.destroy(input),
         [WS_METHODS.sandboxSnapshot]: (input) => sandboxOrchestrator.snapshot(input),
+        [WS_METHODS.sandboxListBaseSnapshots]: (input) =>
+          sandboxOrchestrator.listBaseSnapshots(input),
+        [WS_METHODS.sandboxBakeBaseSnapshot]: (input) =>
+          sandboxOrchestrator.bakeBaseSnapshot(input),
         [WS_METHODS.sandboxReconcile]: (input) => sandboxOrchestrator.reconcile(input),
         [WS_METHODS.sandboxTestProvider]: (input) => sandboxOrchestrator.testProvider(input),
         [WS_METHODS.previewStopLocalServer]: (input) => portDiscovery.stopServer(input),

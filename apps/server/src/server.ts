@@ -588,6 +588,7 @@ const layerSandbox = SandboxOrchestratorService.layer.pipe(
   Layer.provide(SecretResolver.layer.pipe(Layer.provide(layerServerSettings))),
   Layer.provide(layerServerSettings),
   Layer.provide(ProcessRunner.layer),
+  Layer.provide(HandoffGit.layer.pipe(Layer.provide(VcsProcess.layer))),
 );
 
 const layerWorkspaceEntries = WorkspaceEntries.layer.pipe(Layer.provide(WorkspacePaths.layer));

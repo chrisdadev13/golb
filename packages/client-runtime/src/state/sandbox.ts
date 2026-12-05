@@ -61,6 +61,20 @@ export function createSandboxEnvironmentAtoms<R, E>(
       scheduler,
       concurrency: serialByEnvironment,
     }),
+    listBaseSnapshotsQuery: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:sandbox:list-base-snapshots",
+      tag: WS_METHODS.sandboxListBaseSnapshots,
+    }),
+    listBaseSnapshots: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:sandbox:list-base-snapshots-command",
+      tag: WS_METHODS.sandboxListBaseSnapshots,
+    }),
+    bakeBaseSnapshot: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:sandbox:bake-base-snapshot",
+      tag: WS_METHODS.sandboxBakeBaseSnapshot,
+      scheduler,
+      concurrency: serialByEnvironment,
+    }),
     reconcile: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:sandbox:reconcile",
       tag: WS_METHODS.sandboxReconcile,

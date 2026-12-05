@@ -4,6 +4,7 @@ import {
   IsoDateTime,
   type ManagedSandbox,
   ProjectId,
+  type SandboxBaseSnapshot,
   SandboxId,
   SandboxProviderId,
   SandboxProviderKind,
@@ -45,6 +46,36 @@ interface ManagedSandboxRow {
   readonly last_active_at: string | null;
 }
 
+interface SandboxBaseSnapshotRow {
+  readonly provider_id: string;
+  readonly scope_key: string;
+  readonly project_id: string | null;
+  readonly project_title: string | null;
+  readonly repo_url: string | null;
+  readonly branch: string | null;
+  readonly snapshot_id: string;
+  readonly install_command: string | null;
+  readonly created_at: string;
+  readonly updated_at: string;
+}
+
+function normalizeBaseSnapshotRepoKey(repoUrl: string): string {
+  return repoUrl
+    .trim()
+    .replace(/\.git$/i, "")
+    .replace(/\/+$/, "")
+    .toLowerCase();
+}
+
+export function baseSnapshotScopeKey(input: {
+  readonly projectId?: ProjectId | null | undefined;
+  readonly repoUrl?: string | null | undefined;
+}): string {
+  if (input.projectId) return `project:${input.projectId}`;
+  if (input.repoUrl) return `repo:${normalizeBaseSnapshotRepoKey(input.repoUrl)}`;
+  return "default";
+}
+
 function rowToManagedSandbox(row: ManagedSandboxRow): ManagedSandbox {
   const providerKind = Option.getOrElse(
     decodeProviderKind(row.provider_kind),
@@ -75,10 +106,34 @@ function rowToManagedSandbox(row: ManagedSandboxRow): ManagedSandbox {
   };
 }
 
+function rowToBaseSnapshot(row: SandboxBaseSnapshotRow): SandboxBaseSnapshot {
+  return {
+    providerId: row.provider_id as SandboxProviderId,
+    scopeKey: row.scope_key,
+    projectId: row.project_id as ProjectId | null,
+    projectTitle: row.project_title,
+    repoUrl: row.repo_url,
+    branch: row.branch,
+    snapshotId: row.snapshot_id,
+    installCommand: row.install_command,
+    createdAt: row.created_at as IsoDateTime,
+    updatedAt: row.updated_at as IsoDateTime,
+  };
+}
+
 export class ManagedSandboxStoreError extends Schema.TaggedError<ManagedSandboxStoreError>()(
   "ManagedSandboxStoreError",
   {
-    operation: Schema.Literals(["list", "get", "upsert", "remove"]),
+    operation: Schema.Literals([
+      "list",
+      "listByThreadId",
+      "get",
+      "upsert",
+      "remove",
+      "listBaseSnapshots",
+      "findBaseSnapshot",
+      "upsertBaseSnapshot",
+    ]),
     cause: Schema.Defect(),
   },
 ) {
@@ -94,11 +149,25 @@ export class ManagedSandboxStore extends Context.Service<
       readonly includeDestroyed?: boolean;
       readonly providerId?: SandboxProviderId;
     }) => Effect.Effect<ReadonlyArray<ManagedSandbox>, ManagedSandboxStoreError>;
+    readonly listByThreadId: (
+      threadId: ThreadId,
+    ) => Effect.Effect<ReadonlyArray<ManagedSandbox>, ManagedSandboxStoreError>;
     readonly get: (
       sandboxId: SandboxId,
     ) => Effect.Effect<Option.Option<ManagedSandbox>, ManagedSandboxStoreError>;
     readonly upsert: (sandbox: ManagedSandbox) => Effect.Effect<void, ManagedSandboxStoreError>;
     readonly remove: (sandboxId: SandboxId) => Effect.Effect<void, ManagedSandboxStoreError>;
+    readonly listBaseSnapshots: (options?: {
+      readonly providerId?: SandboxProviderId;
+    }) => Effect.Effect<ReadonlyArray<SandboxBaseSnapshot>, ManagedSandboxStoreError>;
+    readonly findBaseSnapshot: (input: {
+      readonly providerId: SandboxProviderId;
+      readonly projectId?: ProjectId | null | undefined;
+      readonly repoUrl?: string | null | undefined;
+    }) => Effect.Effect<Option.Option<SandboxBaseSnapshot>, ManagedSandboxStoreError>;
+    readonly upsertBaseSnapshot: (
+      snapshot: SandboxBaseSnapshot,
+    ) => Effect.Effect<void, ManagedSandboxStoreError>;
   }
 >()("t3/sandbox/ManagedSandboxStore") {}
 
@@ -135,6 +204,21 @@ const make = Effect.gen(function* () {
               ORDER BY updated_at DESC
             `
     ).pipe(Effect.mapError((cause) => new ManagedSandboxStoreError({ operation: "list", cause })));
+    return rows.map(rowToManagedSandbox);
+  });
+
+  const listByThreadId = Effect.fn("ManagedSandboxStore.listByThreadId")(function* (
+    threadId: ThreadId,
+  ) {
+    const rows = yield* sql<ManagedSandboxRow>`
+      SELECT * FROM managed_sandboxes
+      WHERE thread_id = ${threadId} AND status != 'destroyed'
+      ORDER BY updated_at DESC
+    `.pipe(
+      Effect.mapError(
+        (cause) => new ManagedSandboxStoreError({ operation: "listByThreadId", cause }),
+      ),
+    );
     return rows.map(rowToManagedSandbox);
   });
 
@@ -224,7 +308,122 @@ const make = Effect.gen(function* () {
     );
   });
 
-  return ManagedSandboxStore.of({ list, get, upsert, remove });
+  const listBaseSnapshots = Effect.fn("ManagedSandboxStore.listBaseSnapshots")(
+    function* (options?: { readonly providerId?: SandboxProviderId }) {
+      const providerId = options?.providerId;
+      const rows = yield* (
+        providerId !== undefined
+          ? sql<SandboxBaseSnapshotRow>`
+            SELECT * FROM sandbox_base_snapshots
+            WHERE provider_id = ${providerId}
+            ORDER BY updated_at DESC
+          `
+          : sql<SandboxBaseSnapshotRow>`
+            SELECT * FROM sandbox_base_snapshots
+            ORDER BY updated_at DESC
+          `
+      ).pipe(
+        Effect.mapError(
+          (cause) => new ManagedSandboxStoreError({ operation: "listBaseSnapshots", cause }),
+        ),
+      );
+      return rows.map(rowToBaseSnapshot);
+    },
+  );
+
+  const findBaseSnapshot = Effect.fn("ManagedSandboxStore.findBaseSnapshot")(
+    function* (input: {
+      readonly providerId: SandboxProviderId;
+      readonly projectId?: ProjectId | null | undefined;
+      readonly repoUrl?: string | null | undefined;
+    }) {
+      const candidateKeys: string[] = [];
+      if (input.projectId) candidateKeys.push(`project:${input.projectId}`);
+      if (input.repoUrl) candidateKeys.push(`repo:${normalizeBaseSnapshotRepoKey(input.repoUrl)}`);
+      for (const key of candidateKeys) {
+        const rows = yield* sql<SandboxBaseSnapshotRow>`
+          SELECT * FROM sandbox_base_snapshots
+          WHERE provider_id = ${input.providerId} AND scope_key = ${key}
+          LIMIT 1
+        `;
+        if (rows[0] !== undefined) {
+          return Option.some(rowToBaseSnapshot(rows[0]));
+        }
+      }
+      if (input.repoUrl) {
+        const normalized = normalizeBaseSnapshotRepoKey(input.repoUrl);
+        const rows = yield* sql<SandboxBaseSnapshotRow>`
+          SELECT * FROM sandbox_base_snapshots
+          WHERE provider_id = ${input.providerId} AND repo_url IS NOT NULL
+          ORDER BY updated_at DESC
+        `;
+        const matched = rows.find(
+          (row) =>
+            row.repo_url !== null && normalizeBaseSnapshotRepoKey(row.repo_url) === normalized,
+        );
+        if (matched !== undefined) {
+          return Option.some(rowToBaseSnapshot(matched));
+        }
+      }
+      return Option.none();
+    },
+    Effect.mapError(
+      (cause) => new ManagedSandboxStoreError({ operation: "findBaseSnapshot", cause }),
+    ),
+  );
+
+  const upsertBaseSnapshot = Effect.fn("ManagedSandboxStore.upsertBaseSnapshot")(function* (
+    snapshot: SandboxBaseSnapshot,
+  ) {
+    yield* sql`
+      INSERT INTO sandbox_base_snapshots (
+        provider_id,
+        scope_key,
+        project_id,
+        project_title,
+        repo_url,
+        branch,
+        snapshot_id,
+        install_command,
+        created_at,
+        updated_at
+      ) VALUES (
+        ${snapshot.providerId},
+        ${snapshot.scopeKey},
+        ${snapshot.projectId},
+        ${snapshot.projectTitle},
+        ${snapshot.repoUrl},
+        ${snapshot.branch},
+        ${snapshot.snapshotId},
+        ${snapshot.installCommand},
+        ${snapshot.createdAt},
+        ${snapshot.updatedAt}
+      )
+      ON CONFLICT(provider_id, scope_key) DO UPDATE SET
+        project_id = excluded.project_id,
+        project_title = excluded.project_title,
+        repo_url = excluded.repo_url,
+        branch = excluded.branch,
+        snapshot_id = excluded.snapshot_id,
+        install_command = excluded.install_command,
+        updated_at = excluded.updated_at
+    `.pipe(
+      Effect.mapError(
+        (cause) => new ManagedSandboxStoreError({ operation: "upsertBaseSnapshot", cause }),
+      ),
+    );
+  });
+
+  return ManagedSandboxStore.of({
+    list,
+    listByThreadId,
+    get,
+    upsert,
+    remove,
+    listBaseSnapshots,
+    findBaseSnapshot,
+    upsertBaseSnapshot,
+  });
 });
 
 export const layer = Layer.effect(ManagedSandboxStore, make);

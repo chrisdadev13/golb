@@ -1596,6 +1596,20 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("cloud sandbox vcpu memory disk region snapshot idle sleep lifetime")],
   },
   {
+    id: "cloud-sandbox-base-snapshots",
+    title: msg("Project base snapshots"),
+    to: "/settings/sandboxes",
+    targetId: "cloud-sandbox-base-snapshots",
+    searchTerms: [msg("cloud sandbox bake base snapshot prewarm dependencies fast boot")],
+  },
+  {
+    id: "cloud-sandbox-credentials",
+    title: msg("Credential forwarding"),
+    to: "/settings/sandboxes",
+    targetId: "cloud-sandbox-credentials",
+    searchTerms: [msg("cloud sandbox credentials github token api key anthropic openai gemini")],
+  },
+  {
     id: "load-balancing",
     title: msg("Load balancing"),
     to: "/settings/connections",

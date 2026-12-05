@@ -106,6 +106,16 @@ import {
   responseContextReference,
 } from "../../lib/composerContextRecords";
 import { environmentServerConfigsAtom, serverEnvironment } from "../../state/server";
+import {
+  ensureSandboxProjectReady,
+  findManagedSandboxForEnvironment,
+  isSleepingManagedSandboxStatus,
+  projectEnvironment,
+  registerSandboxConnectionCommand,
+  sandboxEnvironment,
+  useDraftCloudTargetStore,
+  waitForSandboxEnvironmentConnected,
+} from "../../state/sandbox";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { threadEnvironment } from "../../state/threads";
 import { vcsEnvironment } from "../../state/vcs";
@@ -414,6 +424,13 @@ export function useComposerSend(input: ComposerSendInput) {
   const refreshLocalStatus = useAtomCommand(vcsEnvironment.refreshLocalStatusForPicker, {
     reportFailure: false,
   });
+  const listSandboxes = useAtomCommand(sandboxEnvironment.list, { reportFailure: false });
+  const createSandbox = useAtomCommand(sandboxEnvironment.create, { reportFailure: false });
+  const resumeSandbox = useAtomCommand(sandboxEnvironment.resume, { reportFailure: false });
+  const registerSandboxConnection = useAtomCommand(registerSandboxConnectionCommand, {
+    reportFailure: false,
+  });
+  const createRemoteProject = useAtomCommand(projectEnvironment.create, { reportFailure: false });
   const setComposerDraftPrompt = useComposerDraftStore((store) => store.setPrompt);
   const clearComposerDraftContent = useComposerDraftStore((store) => store.clearComposerContent);
   const sendToMultipleModels = useMultipleModelSend({
@@ -556,18 +573,66 @@ export function useComposerSend(input: ComposerSendInput) {
       return;
     }
     if (activeEnvironmentUnavailable) {
-      const toastSlot = environmentUnavailableSendToastSlotRef.current;
-      environmentUnavailableSendToastSlotRef.current =
-        (toastSlot + 1) % ENVIRONMENT_UNAVAILABLE_SEND_TOAST_TRAIL_SIZE;
-      toastManager.add({
-        ...stackedThreadToast({
-          type: "warning",
-          title: m(msg("Not connected: message not sent")),
-          description: m(msg("Reconnecting to the environment. Try again once it is connected.")),
-        }),
-        id: `chat-send-environment-unavailable:${toastSlot}`,
-      });
-      return;
+      let wokeSleepingSandbox = false;
+      if (isServerThread) {
+        sendInFlightRef.current = true;
+        const managed = await findManagedSandboxForEnvironment({
+          targetEnvironmentId: environmentId,
+          listSandboxes,
+        });
+        if (
+          managed !== null &&
+          (isSleepingManagedSandboxStatus(managed.sandbox.status) ||
+            managed.sandbox.status === "running")
+        ) {
+          toastManager.add(
+            stackedThreadToast({
+              type: "info",
+              title: m(msg("Waking cloud machine…")),
+              description: m(msg("Reconnecting before sending your message.")),
+            }),
+          );
+          const resumed = await resumeSandbox({
+            environmentId: managed.hostEnvironmentId,
+            input: { sandboxId: managed.sandbox.sandboxId },
+          });
+          if (resumed._tag === "Success") {
+            if (resumed.value.connection) {
+              await registerSandboxConnection(resumed.value.connection);
+            }
+            wokeSleepingSandbox = await waitForSandboxEnvironmentConnected(environmentId, 30_000);
+          } else {
+            const error = squashAtomCommandFailure(resumed);
+            sendInFlightRef.current = false;
+            toastManager.add(
+              stackedThreadToast({
+                type: "error",
+                title: m(msg("Could not wake cloud machine")),
+                description:
+                  error instanceof Error
+                    ? (thrownErrorMessage(error, m) ?? error.message)
+                    : m(msg("Try waking it from Settings → Cloud Machines.")),
+              }),
+            );
+            return;
+          }
+        }
+        sendInFlightRef.current = false;
+      }
+      if (!wokeSleepingSandbox) {
+        const toastSlot = environmentUnavailableSendToastSlotRef.current;
+        environmentUnavailableSendToastSlotRef.current =
+          (toastSlot + 1) % ENVIRONMENT_UNAVAILABLE_SEND_TOAST_TRAIL_SIZE;
+        toastManager.add({
+          ...stackedThreadToast({
+            type: "warning",
+            title: m(msg("Not connected: message not sent")),
+            description: m(msg("Reconnecting to the environment. Try again once it is connected.")),
+          }),
+          id: `chat-send-environment-unavailable:${toastSlot}`,
+        });
+        return;
+      }
     }
     // Where side chats are unavailable, `/side` text can still be a literal answer.
     if (sideChatDisabledReason !== null && sideChatCommand && !answeringQuestion) {
@@ -1027,6 +1092,219 @@ export function useComposerSend(input: ComposerSendInput) {
       environmentContexts: composerEnvironmentContextsSnapshot,
       messageText: messageTextForSend,
     } = sendSnapshot;
+
+    const draftCloudTargetKey = composerTargetKey(composerDraftTarget);
+    const armedCloudTarget = isLocalDraftThread
+      ? useDraftCloudTargetStore.getState().getTarget(draftCloudTargetKey)
+      : null;
+    if (isLocalDraftThread && armedCloudTarget !== null) {
+      const cloudMessageId = newMessageId();
+      const cloudCreatedAt = new Date().toISOString();
+      const cloudTitle = deriveComposerSendTitle(sendSnapshot);
+      const cloudOutgoingText = formatOutgoingPrompt({
+        provider: ctxSelectedProvider,
+        model: ctxSelectedModel,
+        models: ctxSelectedProviderModels,
+        effort: ctxSelectedPromptEffort,
+        text: messageTextForSend || ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
+      });
+      const cloudModelSelection = createModelSelection(
+        ctxSelectedModelSelection.instanceId,
+        ctxSelectedModel || activeProjectDefaultModelSelection?.model || DEFAULT_MODEL,
+        ctxSelectedModelSelection.options,
+      );
+
+      sendInFlightRef.current = true;
+      if (isCurrentRouteThread()) {
+        beginLocalDispatch({
+          providerInstanceId: ctxSelectedModelSelection.instanceId,
+          preparingWorktree: true,
+          submissionIntent: "foreground",
+        });
+      }
+      clearComposerDraftContent(composerDraftTarget);
+      if (currentRouteThreadKeyRef.current === routeThreadKey) {
+        promptRef.current = "";
+        composerRef.current?.resetCursorState();
+      }
+      toastManager.add(
+        stackedThreadToast({
+          type: "info",
+          title:
+            armedCloudTarget.mode === "existing"
+              ? m(msg("Connecting to cloud machine…"))
+              : m(msg("Provisioning cloud machine…")),
+          description: m(msg("Your prompt will start automatically once the machine connects.")),
+        }),
+      );
+
+      let remoteEnvironmentId: EnvironmentId | null = null;
+      let cloudFailureMessage: string | null = null;
+
+      if (armedCloudTarget.mode === "existing" && armedCloudTarget.existingSandboxId) {
+        const existingEnvId = armedCloudTarget.existingEnvironmentId ?? null;
+        const alreadyConnected =
+          existingEnvId !== null &&
+          readEnvironmentPresentation(existingEnvId)?.connection.phase === "connected";
+        if (alreadyConnected) {
+          remoteEnvironmentId = existingEnvId;
+        } else {
+          const resumed = await resumeSandbox({
+            environmentId,
+            input: { sandboxId: armedCloudTarget.existingSandboxId },
+          });
+          if (resumed._tag === "Failure") {
+            const error = squashAtomCommandFailure(resumed);
+            cloudFailureMessage =
+              error instanceof Error
+                ? (thrownErrorMessage(error, m) ?? error.message)
+                : m(msg("Could not wake cloud machine."));
+          } else {
+            if (resumed.value.connection) {
+              await registerSandboxConnection(resumed.value.connection);
+              remoteEnvironmentId = resumed.value.connection.environmentId;
+            } else {
+              remoteEnvironmentId = resumed.value.sandbox.environmentId;
+            }
+          }
+        }
+      } else {
+        const repoUrl = activeProject.repositoryIdentity?.locator.remoteUrl;
+        const created = await createSandbox({
+          environmentId,
+          input: {
+            providerId: armedCloudTarget.providerId,
+            projectId: activeProject.id,
+            projectTitle: activeProject.title,
+            ...(repoUrl ? { repoUrl } : {}),
+            ...(activeThreadBranch ? { branch: activeThreadBranch } : {}),
+            threadId: threadIdForSend,
+            spec: armedCloudTarget.spec,
+            ...(armedCloudTarget.syncLocalWork && isGitRepo
+              ? {
+                  sourceCwd: activeThread.worktreePath ?? activeProject.workspaceRoot,
+                  syncLocalWork: true,
+                }
+              : { syncLocalWork: false }),
+          },
+        });
+        if (created._tag === "Failure") {
+          const error = squashAtomCommandFailure(created);
+          cloudFailureMessage =
+            error instanceof Error
+              ? (thrownErrorMessage(error, m) ?? error.message)
+              : m(msg("Could not launch cloud machine."));
+        } else if (created.value.connection) {
+          await registerSandboxConnection(created.value.connection);
+          remoteEnvironmentId = created.value.connection.environmentId;
+        } else {
+          cloudFailureMessage = m(
+            msg("Cloud machine started, but did not return live auto-pairing credentials."),
+          );
+        }
+      }
+
+      if (cloudFailureMessage === null && remoteEnvironmentId !== null) {
+        const connected = await waitForSandboxEnvironmentConnected(remoteEnvironmentId, 45_000);
+        if (!connected) {
+          cloudFailureMessage = m(msg("Timed out waiting for the cloud machine to connect."));
+        }
+      }
+
+      let remoteProjectId: typeof activeProject.id | null = null;
+      if (cloudFailureMessage === null && remoteEnvironmentId !== null) {
+        remoteProjectId = await ensureSandboxProjectReady({
+          environmentId: remoteEnvironmentId,
+          projectTitle: activeProject.title,
+          createProject: createRemoteProject,
+        });
+        if (remoteProjectId === null) {
+          cloudFailureMessage = m(msg("Could not initialize the project on the cloud machine."));
+        }
+      }
+
+      if (
+        cloudFailureMessage === null &&
+        remoteEnvironmentId !== null &&
+        remoteProjectId !== null
+      ) {
+        const remoteStart = await startThreadTurn({
+          environmentId: remoteEnvironmentId,
+          input: {
+            threadId: threadIdForSend,
+            message: {
+              messageId: cloudMessageId,
+              role: "user",
+              attachments: [],
+              text: cloudOutgoingText,
+            },
+            modelSelection: ctxSelectedModelSelection,
+            titleSeed: cloudTitle,
+            runtimeMode,
+            interactionMode: DEFAULT_INTERACTION_MODE,
+            dispatchMode: "auto",
+            bootstrap: {
+              createThread: {
+                projectId: remoteProjectId,
+                title: cloudTitle,
+                modelSelection: cloudModelSelection,
+                runtimeMode,
+                interactionMode: DEFAULT_INTERACTION_MODE,
+                branch: activeThreadBranch,
+                worktreePath: null,
+                createdAt: cloudCreatedAt,
+              },
+            },
+            createdAt: cloudCreatedAt,
+          },
+        });
+        if (remoteStart._tag === "Failure") {
+          const error = squashAtomCommandFailure(remoteStart);
+          cloudFailureMessage =
+            error instanceof Error
+              ? (thrownErrorMessage(error, m) ?? error.message)
+              : m(msg("Could not start thread on the cloud machine."));
+        } else {
+          useDraftCloudTargetStore.getState().clearTarget(draftCloudTargetKey);
+          finalizePromotedDraftThreadByRef(scopeThreadRef(environmentId, threadIdForSend));
+          sendInFlightRef.current = false;
+          if (isCurrentRouteThread()) resetLocalDispatch();
+          void navigate({
+            to: "/$environmentId/$threadId",
+            params: buildThreadRouteParams(scopeThreadRef(remoteEnvironmentId, threadIdForSend)),
+          });
+          void recordPromptSent(remoteEnvironmentId);
+          return;
+        }
+      }
+
+      // Restore the user's draft so nothing is lost when cloud launch fails.
+      const retryImages = restoreComposerDraft(composerDraftTarget, sendSnapshot);
+      if (currentRouteThreadKeyRef.current === routeThreadKey) {
+        promptRef.current = sendSnapshot.draftText;
+        composerImagesRef.current = retryImages;
+        composerFilesRef.current = composerFilesSnapshot;
+        composerTerminalContextsRef.current = composerTerminalContextsSnapshot;
+        composerRef.current?.resetCursorState({
+          cursor: collapseExpandedComposerCursor(
+            sendSnapshot.draftText,
+            sendSnapshot.draftText.length,
+          ),
+          prompt: sendSnapshot.draftText,
+          detectTrigger: true,
+        });
+        resetLocalDispatch();
+      }
+      sendInFlightRef.current = false;
+      toastManager.add(
+        stackedThreadToast({
+          type: "error",
+          title: m(msg("Cloud launch failed")),
+          description: cloudFailureMessage ?? m(msg("Could not start thread in cloud machine.")),
+        }),
+      );
+      return;
+    }
     // Until Git status loads the folder counts as a repository, which would refuse a plain
     // folder's worktree send for want of a base branch, so ask once before deciding.
     let projectIsGitRepo = knownIsGitRepo ?? true;

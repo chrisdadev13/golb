@@ -289,6 +289,8 @@ const RPC_AGGREGATES = {
   [WS_METHODS.sandboxResume]: "sandbox",
   [WS_METHODS.sandboxDestroy]: "sandbox",
   [WS_METHODS.sandboxSnapshot]: "sandbox",
+  [WS_METHODS.sandboxListBaseSnapshots]: "sandbox",
+  [WS_METHODS.sandboxBakeBaseSnapshot]: "sandbox",
   [WS_METHODS.sandboxReconcile]: "sandbox",
   [WS_METHODS.sandboxTestProvider]: "sandbox",
   [WS_METHODS.subscribeServerConfig]: "server",

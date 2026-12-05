@@ -7,6 +7,7 @@ import {
   EasDeviceHostConfig,
   type ProviderInstanceConfig,
   type ProviderInstanceId,
+  SandboxCredentialForwardingProfile,
   type SandboxProviderConfig,
   type ServerSettings,
   type SettingsSecretValue,
@@ -50,6 +51,9 @@ const easDeviceHostSecretFields = secretSettingsFields(EasDeviceHostConfig);
 const simlockDeviceHostSecretFields = secretSettingsFields(SimlockDeviceHostConfig);
 const vercelSandboxSecretFields = secretSettingsFields(VercelSandboxProviderConfig);
 const boatSandboxSecretFields = secretSettingsFields(BoatSandboxProviderConfig);
+const sandboxCredentialForwardingSecretFields = secretSettingsFields(
+  SandboxCredentialForwardingProfile,
+);
 const encode = (value: string) => Buffer.from(value, "utf8").toString("base64url");
 
 export interface SettingsSecret {
@@ -284,6 +288,11 @@ function mapSecretFieldGroups(
     easDeviceHosts,
     simlockDeviceHosts,
     sandboxProviders,
+    sandboxCredentialForwarding: mapFields(
+      settings.sandboxCredentialForwarding,
+      sandboxCredentialForwardingSecretFields,
+      (field) => `sandbox-credential-${encode(field)}`,
+    ) as ServerSettings["sandboxCredentialForwarding"],
   };
 }
 

@@ -7,6 +7,8 @@ import type {
 } from "@t3tools/contracts";
 import type * as Effect from "effect/Effect";
 
+import type { SandboxHandoffPayload } from "./sandboxBootstrap.ts";
+
 export interface SandboxDriverCreateInput {
   readonly sandboxId: SandboxId;
   readonly label: string;
@@ -16,6 +18,10 @@ export interface SandboxDriverCreateInput {
   readonly t3Port: number;
   readonly bootstrapScript: string;
   readonly bootstrapToken: string;
+  /** Skip detached `t3 serve` bootstrap & auto-pairing (e.g. when baking a base snapshot). */
+  readonly skipBootstrap?: boolean | undefined;
+  /** Optional bundled local git handoff payload for drivers that inspect it directly. */
+  readonly handoff?: SandboxHandoffPayload | undefined;
 }
 
 export interface SandboxDriverCreateResult {
@@ -32,6 +38,13 @@ export interface SandboxDriverStatusResult {
   readonly status: SandboxStatus;
   readonly endpointUrl: string | null;
   readonly snapshotId?: string | null | undefined;
+}
+
+export interface SandboxDriverResumeInput {
+  readonly t3Port: number;
+  readonly bootstrapScript: string;
+  readonly bootstrapToken: string;
+  readonly label?: string | undefined;
 }
 
 export interface SandboxDriverResumeResult {
@@ -69,7 +82,7 @@ export interface SandboxDriver {
   readonly pause: (externalId: string) => Effect.Effect<SandboxDriverStatusResult, SandboxError>;
   readonly resume: (
     externalId: string,
-    input?: { readonly t3Port: number; readonly bootstrapScript: string },
+    input?: SandboxDriverResumeInput,
   ) => Effect.Effect<SandboxDriverResumeResult, SandboxError>;
   readonly snapshot: (
     externalId: string,
@@ -78,4 +91,6 @@ export interface SandboxDriver {
   readonly destroy: (externalId: string) => Effect.Effect<void, SandboxError>;
   readonly list: () => Effect.Effect<ReadonlyArray<SandboxDriverListItem>, SandboxError>;
   readonly test: () => Effect.Effect<SandboxDriverTestResult, SandboxError>;
+  /** Synchronously executes a setup script inside the sandbox (used for base snapshot baking). */
+  readonly runCommand?: (externalId: string, script: string) => Effect.Effect<void, SandboxError>;
 }

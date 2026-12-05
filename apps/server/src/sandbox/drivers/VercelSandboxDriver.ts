@@ -6,16 +6,17 @@ import {
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 
 import { requireSettingsSecret } from "../../secrets/settingsSecretValue.ts";
+import { pairSandboxEndpoint } from "../sandboxBootstrap.ts";
 import type {
   SandboxDriver,
   SandboxDriverCreateInput,
   SandboxDriverListItem,
+  SandboxDriverResumeInput,
 } from "../SandboxDriver.ts";
 
 const DEFAULT_VERCEL_API_BASE_URL = "https://api.vercel.com";
@@ -119,7 +120,7 @@ export const makeVercelSandboxDriver = Effect.fn("VercelSandboxDriver.make")(fun
   // Helpers share the enclosing driver operation's span.
   const resolveToken = Effect.fnUntraced(function* (operation: SandboxError["operation"]) {
     const saved = yield* requireSettingsSecret(secrets, config.apiToken).pipe(
-      Effect.map((redacted) => Redacted.value(redacted).trim()),
+      Effect.map((value) => value.trim()),
       Effect.mapError(
         () =>
           new SandboxError({
@@ -246,6 +247,15 @@ export const makeVercelSandboxDriver = Effect.fn("VercelSandboxDriver.make")(fun
     const externalId = box.id ?? box.name ?? input.sandboxId;
     const endpointUrl = extractRouteUrl(box.routes, input.t3Port);
 
+    if (input.skipBootstrap) {
+      return {
+        externalId,
+        status: mapVercelStatus(box.status),
+        endpointUrl,
+        snapshotId: box.snapshotId ?? input.spec.snapshotId ?? null,
+      };
+    }
+
     // Launch bootstrap detached inside the microVM so `t3 serve` comes up on `t3Port`.
     yield* requestJson(
       "create",
@@ -261,11 +271,21 @@ export const makeVercelSandboxDriver = Effect.fn("VercelSandboxDriver.make")(fun
       },
     ).pipe(Effect.ignore);
 
+    const paired = endpointUrl
+      ? yield* pairSandboxEndpoint({
+          endpointUrl,
+          bootstrapToken: input.bootstrapToken,
+          label: input.label,
+        }).pipe(Effect.provideService(HttpClient.HttpClient, http))
+      : { environmentId: null, sessionToken: null };
+
     return {
       externalId,
       status: mapVercelStatus(box.status),
       endpointUrl,
       snapshotId: box.snapshotId ?? input.spec.snapshotId ?? null,
+      environmentId: paired.environmentId,
+      sessionToken: paired.sessionToken,
     };
   });
 
@@ -304,7 +324,7 @@ export const makeVercelSandboxDriver = Effect.fn("VercelSandboxDriver.make")(fun
 
   const resume = Effect.fn("VercelSandboxDriver.resume")(function* (
     externalId: string,
-    input?: { readonly t3Port: number; readonly bootstrapScript: string },
+    input?: SandboxDriverResumeInput,
   ) {
     const res = yield* requestJson(
       "resume",
@@ -315,6 +335,7 @@ export const makeVercelSandboxDriver = Effect.fn("VercelSandboxDriver.make")(fun
     );
     const box = res.sandbox ?? res;
     const resumedId = box.id ?? externalId;
+    const endpointUrl = extractRouteUrl(box.routes, input?.t3Port ?? 3773);
     if (input?.bootstrapScript) {
       yield* requestJson(
         "resume",
@@ -330,12 +351,41 @@ export const makeVercelSandboxDriver = Effect.fn("VercelSandboxDriver.make")(fun
         },
       ).pipe(Effect.ignore);
     }
+    const paired =
+      endpointUrl && input?.bootstrapToken
+        ? yield* pairSandboxEndpoint({
+            endpointUrl,
+            bootstrapToken: input.bootstrapToken,
+            label: input.label ?? config.label,
+          }).pipe(Effect.provideService(HttpClient.HttpClient, http))
+        : { environmentId: null, sessionToken: null };
     return {
       externalId: resumedId,
       status: mapVercelStatus(box.status),
-      endpointUrl: extractRouteUrl(box.routes, input?.t3Port ?? 3773),
+      endpointUrl,
       snapshotId: box.snapshotId ?? null,
+      environmentId: paired.environmentId,
+      sessionToken: paired.sessionToken,
     };
+  });
+
+  const runCommand = Effect.fn("VercelSandboxDriver.runCommand")(function* (
+    externalId: string,
+    script: string,
+  ) {
+    yield* requestJson(
+      "bakeBaseSnapshot",
+      "POST",
+      `/v2/sandboxes/sessions/${encodeURIComponent(externalId)}/cmd`,
+      Schema.Unknown,
+      {
+        body: {
+          cmd: "sh",
+          args: ["-lc", script],
+          detached: false,
+        },
+      },
+    );
   });
 
   const snapshot = Effect.fn("VercelSandboxDriver.snapshot")(function* (
@@ -412,5 +462,6 @@ export const makeVercelSandboxDriver = Effect.fn("VercelSandboxDriver.make")(fun
     destroy,
     list,
     test,
+    runCommand,
   } satisfies SandboxDriver;
 });

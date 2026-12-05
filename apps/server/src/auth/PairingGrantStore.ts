@@ -26,6 +26,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as PubSub from "effect/PubSub";
+import * as Redacted from "effect/Redacted";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
@@ -422,6 +423,20 @@ const make = Effect.gen(function* () {
       }),
       // Reloads and expired bearer sessions must be able to re-exchange the desktop seed.
       remainingUses: "unbounded",
+    });
+  }
+
+  if (config.mode !== "desktop" && config.sandboxBootstrapToken !== undefined) {
+    const now = yield* DateTime.now;
+    yield* seedGrant(Redacted.value(config.sandboxBootstrapToken), {
+      method: "one-time-token",
+      scopes: AuthStandardClientScopes,
+      subject: "sandbox-bootstrap",
+      label: "Cloud sandbox",
+      expiresAt: DateTime.add(now, {
+        milliseconds: Duration.toMillis(DEFAULT_ONE_TIME_TOKEN_TTL_MINUTES),
+      }),
+      remainingUses: 1,
     });
   }
 

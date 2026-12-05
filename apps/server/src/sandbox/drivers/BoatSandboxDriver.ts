@@ -7,16 +7,17 @@ import {
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 
 import { requireSettingsSecret } from "../../secrets/settingsSecretValue.ts";
+import { pairSandboxEndpoint } from "../sandboxBootstrap.ts";
 import type {
   SandboxDriver,
   SandboxDriverCreateInput,
   SandboxDriverListItem,
+  SandboxDriverResumeInput,
 } from "../SandboxDriver.ts";
 
 const DEFAULT_BOAT_API_BASE_URL = "https://boat.dev/api/v1";
@@ -115,7 +116,7 @@ export const makeBoatSandboxDriver = Effect.fn("BoatSandboxDriver.make")(functio
   // Helpers share the enclosing driver operation's span.
   const resolveApiKey = Effect.fnUntraced(function* (operation: SandboxError["operation"]) {
     const saved = yield* requireSettingsSecret(secrets, config.apiKey).pipe(
-      Effect.map((redacted) => Redacted.value(redacted).trim()),
+      Effect.map((value) => value.trim()),
       Effect.mapError(
         () =>
           new SandboxError({
@@ -229,6 +230,15 @@ export const makeBoatSandboxDriver = Effect.fn("BoatSandboxDriver.make")(functio
       onSome: (res) => normalizeHostUrl(res) ?? box.hostUrl ?? box.url ?? null,
     });
 
+    if (input.skipBootstrap) {
+      return {
+        externalId,
+        status: mapBoatStatus(box.state ?? box.status),
+        endpointUrl,
+        snapshotId: box.snapshotId ?? input.spec.snapshotId ?? null,
+      };
+    }
+
     yield* requestJson(
       "create",
       "POST",
@@ -240,11 +250,21 @@ export const makeBoatSandboxDriver = Effect.fn("BoatSandboxDriver.make")(functio
       },
     ).pipe(Effect.ignore);
 
+    const paired = endpointUrl
+      ? yield* pairSandboxEndpoint({
+          endpointUrl,
+          bootstrapToken: input.bootstrapToken,
+          label: input.label,
+        }).pipe(Effect.provideService(HttpClient.HttpClient, http))
+      : { environmentId: null, sessionToken: null };
+
     return {
       externalId,
       status: mapBoatStatus(box.state ?? box.status),
       endpointUrl,
       snapshotId: box.snapshotId ?? input.spec.snapshotId ?? null,
+      environmentId: paired.environmentId,
+      sessionToken: paired.sessionToken,
     };
   });
 
@@ -283,7 +303,7 @@ export const makeBoatSandboxDriver = Effect.fn("BoatSandboxDriver.make")(functio
 
   const resume = Effect.fn("BoatSandboxDriver.resume")(function* (
     externalId: string,
-    input?: { readonly t3Port: number; readonly bootstrapScript: string },
+    input?: SandboxDriverResumeInput,
   ) {
     const res = yield* requestJson(
       "resume",
@@ -294,6 +314,20 @@ export const makeBoatSandboxDriver = Effect.fn("BoatSandboxDriver.make")(functio
     );
     const box = res.sandbox ?? res;
     const resumedId = box.id ?? externalId;
+    let endpointUrl = box.hostUrl ?? box.url ?? null;
+    if (endpointUrl === null && input?.t3Port !== undefined) {
+      const hostRes = yield* requestJson(
+        "resume",
+        "POST",
+        `/sandboxes/${encodeURIComponent(resumedId)}/host`,
+        BoatHostResponse,
+        { port: input.t3Port },
+      ).pipe(Effect.option);
+      endpointUrl = Option.match(hostRes, {
+        onNone: () => null,
+        onSome: (host) => normalizeHostUrl(host),
+      });
+    }
     if (input?.bootstrapScript) {
       yield* requestJson(
         "resume",
@@ -306,12 +340,38 @@ export const makeBoatSandboxDriver = Effect.fn("BoatSandboxDriver.make")(functio
         },
       ).pipe(Effect.ignore);
     }
+    const paired =
+      endpointUrl && input?.bootstrapToken
+        ? yield* pairSandboxEndpoint({
+            endpointUrl,
+            bootstrapToken: input.bootstrapToken,
+            label: input.label ?? config.label,
+          }).pipe(Effect.provideService(HttpClient.HttpClient, http))
+        : { environmentId: null, sessionToken: null };
     return {
       externalId: resumedId,
       status: mapBoatStatus(box.state ?? box.status),
-      endpointUrl: box.hostUrl ?? box.url ?? null,
+      endpointUrl,
       snapshotId: box.snapshotId ?? null,
+      environmentId: paired.environmentId,
+      sessionToken: paired.sessionToken,
     };
+  });
+
+  const runCommand = Effect.fn("BoatSandboxDriver.runCommand")(function* (
+    externalId: string,
+    script: string,
+  ) {
+    yield* requestJson(
+      "bakeBaseSnapshot",
+      "POST",
+      `/sandboxes/${encodeURIComponent(externalId)}/commands`,
+      Schema.Unknown,
+      {
+        command: script,
+        detached: false,
+      },
+    );
   });
 
   const snapshot = Effect.fn("BoatSandboxDriver.snapshot")(function* (
@@ -377,5 +437,6 @@ export const makeBoatSandboxDriver = Effect.fn("BoatSandboxDriver.make")(functio
     destroy,
     list,
     test,
+    runCommand,
   } satisfies SandboxDriver;
 });

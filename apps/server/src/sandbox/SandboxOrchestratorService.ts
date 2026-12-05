@@ -1,14 +1,21 @@
 import {
+  type IsoDateTime,
   type ManagedSandbox,
   resolveSandboxSpec,
+  type SandboxBakeBaseSnapshotInput,
+  type SandboxBakeBaseSnapshotResult,
+  type SandboxBaseSnapshot,
   type SandboxConnectionBootstrap,
   type SandboxCreateInput,
   type SandboxCreateResult,
   type SandboxDestroyInput,
   type SandboxDestroyResult,
+  type SandboxEnvEntry,
   SandboxError,
   type SandboxId,
   type SandboxIdInput,
+  type SandboxListBaseSnapshotsInput,
+  type SandboxListBaseSnapshotsResult,
   type SandboxListInput,
   type SandboxListResult,
   type SandboxPauseResult,
@@ -21,20 +28,27 @@ import {
   type SandboxSnapshotResult,
   type SandboxTestProviderInput,
   type SandboxTestProviderResult,
-  type IsoDateTime,
+  type ServerSettings as ServerSettingsModel,
+  type SettingsSecretValue,
+  type ThreadId,
 } from "@t3tools/contracts";
+import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Base64 from "effect/encoding/Base64";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Path from "effect/Path";
 import * as Semaphore from "effect/Semaphore";
 import { HttpClient } from "effect/http";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 
+import * as HandoffGit from "../peer/handoff/HandoffGit.ts";
 import * as ProcessRunner from "../processRunner.ts";
+import { requireSettingsSecret } from "../secrets/settingsSecretValue.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { SECRET_REDACTED } from "../settingsSecrets.ts";
 import { makeBoatSandboxDriver } from "./drivers/BoatSandboxDriver.ts";
@@ -42,8 +56,11 @@ import { makeCommandSandboxDriver } from "./drivers/CommandSandboxDriver.ts";
 import { makeVercelSandboxDriver } from "./drivers/VercelSandboxDriver.ts";
 import * as ManagedSandboxStore from "./ManagedSandboxStore.ts";
 import {
+  buildSandboxBaseSnapshotBakeScript,
   buildSandboxBootstrapScript,
   httpToWsBaseUrl,
+  MAX_INLINE_HANDOFF_BUNDLE_BYTES,
+  type SandboxHandoffPayload,
   T3_SANDBOX_PORT,
 } from "./sandboxBootstrap.ts";
 import type { SandboxDriver } from "./SandboxDriver.ts";
@@ -70,6 +87,18 @@ function mergeRedactedSecret(
   return candidate;
 }
 
+function mergeSandboxEnvVars(
+  forwarded: ReadonlyArray<SandboxEnvEntry>,
+  explicit: ReadonlyArray<SandboxEnvEntry>,
+): ReadonlyArray<SandboxEnvEntry> {
+  if (forwarded.length === 0) return explicit;
+  if (explicit.length === 0) return forwarded;
+  const merged = new Map<string, string>();
+  for (const entry of forwarded) merged.set(entry.name, entry.value);
+  for (const entry of explicit) merged.set(entry.name, entry.value);
+  return Array.from(merged, ([name, value]) => ({ name, value }));
+}
+
 export class SandboxOrchestratorService extends Context.Service<
   SandboxOrchestratorService,
   {
@@ -82,9 +111,16 @@ export class SandboxOrchestratorService extends Context.Service<
     readonly destroy: (
       input: SandboxDestroyInput,
     ) => Effect.Effect<SandboxDestroyResult, SandboxError>;
+    readonly destroyForSettledThread: (threadId: ThreadId) => Effect.Effect<void, SandboxError>;
     readonly snapshot: (
       input: SandboxSnapshotInput,
     ) => Effect.Effect<SandboxSnapshotResult, SandboxError>;
+    readonly listBaseSnapshots: (
+      input?: SandboxListBaseSnapshotsInput,
+    ) => Effect.Effect<SandboxListBaseSnapshotsResult, SandboxError>;
+    readonly bakeBaseSnapshot: (
+      input: SandboxBakeBaseSnapshotInput,
+    ) => Effect.Effect<SandboxBakeBaseSnapshotResult, SandboxError>;
     readonly reconcile: (
       input?: SandboxReconcileInput,
     ) => Effect.Effect<SandboxReconcileResult, SandboxError>;
@@ -103,9 +139,16 @@ const make = Effect.gen(function* () {
   const hostEnv = yield* HostProcess.Environment;
   const hostPlatform = yield* HostProcess.Platform;
   const random = yield* SecureRandom.SecureRandom;
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const handoffGit = yield* HandoffGit.HandoffGit;
   const lifecycleLock = yield* Semaphore.make(1);
 
   const nowIso = Effect.map(DateTime.now, (now) => DateTime.formatIso(now) as IsoDateTime);
+  const generateBootstrapToken = Effect.map(
+    Effect.all([random.uuidV4(), random.uuidV4()]),
+    ([a, b]) => `${a.replaceAll("-", "")}${b.replaceAll("-", "")}`,
+  );
 
   const mapStoreError =
     (operation: SandboxError["operation"]) =>
@@ -149,6 +192,172 @@ const make = Effect.gen(function* () {
         );
     }
   };
+
+  // Shares the enclosing service operation's span.
+  const resolveSecretValue = Effect.fnUntraced(function* (
+    value: SettingsSecretValue,
+    envFallbackNames: ReadonlyArray<string>,
+  ) {
+    const resolved = yield* requireSettingsSecret(secrets, value).pipe(
+      Effect.map((raw) => raw.trim()),
+      Effect.orElseSucceed(() => ""),
+    );
+    if (resolved.length > 0) return resolved;
+    for (const envName of envFallbackNames) {
+      const fromEnv = hostEnv[envName]?.trim() ?? "";
+      if (fromEnv.length > 0) return fromEnv;
+    }
+    return "";
+  });
+
+  // Never persist these values into SQLite; they are injected only into the runtime bootstrap script.
+  const resolveForwardedCredentials = Effect.fnUntraced(function* (
+    provider: SandboxProviderConfig,
+    settings: ServerSettingsModel,
+  ): Effect.fn.Return<ReadonlyArray<SandboxEnvEntry>> {
+    if (!provider.forwardCredentials) return [];
+    const profile = settings.sandboxCredentialForwarding;
+    const entries: SandboxEnvEntry[] = [];
+
+    if (profile.forwardGithubToken) {
+      const token = yield* resolveSecretValue(profile.githubToken, ["GH_TOKEN", "GITHUB_TOKEN"]);
+      if (token.length > 0) {
+        entries.push({ name: "GH_TOKEN", value: token });
+        entries.push({ name: "GITHUB_TOKEN", value: token });
+      }
+    }
+    if (profile.forwardAnthropicApiKey) {
+      const key = yield* resolveSecretValue(profile.anthropicApiKey, ["ANTHROPIC_API_KEY"]);
+      if (key.length > 0) entries.push({ name: "ANTHROPIC_API_KEY", value: key });
+    }
+    if (profile.forwardOpenaiApiKey) {
+      const key = yield* resolveSecretValue(profile.openaiApiKey, ["OPENAI_API_KEY"]);
+      if (key.length > 0) entries.push({ name: "OPENAI_API_KEY", value: key });
+    }
+    if (profile.forwardGeminiApiKey) {
+      const key = yield* resolveSecretValue(profile.geminiApiKey, [
+        "GEMINI_API_KEY",
+        "GOOGLE_API_KEY",
+      ]);
+      if (key.length > 0) {
+        entries.push({ name: "GEMINI_API_KEY", value: key });
+        entries.push({ name: "GOOGLE_API_KEY", value: key });
+      }
+    }
+    if (profile.forwardOpenrouterApiKey) {
+      const key = yield* resolveSecretValue(profile.openrouterApiKey, ["OPENROUTER_API_KEY"]);
+      if (key.length > 0) entries.push({ name: "OPENROUTER_API_KEY", value: key });
+    }
+    return entries;
+  });
+
+  const packLocalHandoff = Effect.fn("SandboxOrchestratorService.packLocalHandoff")(function* (
+    sandboxId: SandboxId,
+    sourceCwd: string,
+  ): Effect.fn.Return<
+    {
+      readonly payload: SandboxHandoffPayload;
+      readonly baseRemoteUrl: string | null;
+      readonly branch: string | null;
+    } | null,
+    SandboxError
+  > {
+    return yield* Effect.scoped(
+      Effect.gen(function* () {
+        const tempDir = yield* fileSystem
+          .makeTempDirectoryScoped({ prefix: "t3-sandbox-handoff-" })
+          .pipe(
+            Effect.mapError(
+              () =>
+                new SandboxError({
+                  operation: "create",
+                  code: "bootstrap_failed",
+                  detail: "Could not allocate temporary directory for local git handoff.",
+                }),
+            ),
+          );
+        const packed = yield* handoffGit
+          .pack({ cwd: sourceCwd, handoffId: sandboxId, outDir: tempDir })
+          .pipe(
+            Effect.asSome,
+            Effect.catchTags({
+              HandoffNotARepositoryError: () => Effect.succeedNone,
+              HandoffTooLargeError: (error) =>
+                Effect.fail(
+                  new SandboxError({
+                    operation: "create",
+                    code: "bootstrap_failed",
+                    detail: error.message,
+                  }),
+                ),
+              HandoffMissingBaseError: (error) =>
+                Effect.fail(
+                  new SandboxError({
+                    operation: "create",
+                    code: "bootstrap_failed",
+                    detail: error.message,
+                  }),
+                ),
+              HandoffBranchCheckedOutError: (error) =>
+                Effect.fail(
+                  new SandboxError({
+                    operation: "create",
+                    code: "bootstrap_failed",
+                    detail: error.message,
+                  }),
+                ),
+              HandoffBranchDivergedError: (error) =>
+                Effect.fail(
+                  new SandboxError({
+                    operation: "create",
+                    code: "bootstrap_failed",
+                    detail: error.message,
+                  }),
+                ),
+              HandoffGitStepError: (error) =>
+                Effect.fail(
+                  new SandboxError({
+                    operation: "create",
+                    code: "bootstrap_failed",
+                    detail: error.message,
+                  }),
+                ),
+            }),
+          );
+        if (Option.isNone(packed)) return null;
+        const pkg = packed.value;
+        if (pkg.bundleBytes > MAX_INLINE_HANDOFF_BUNDLE_BYTES) {
+          return yield* new SandboxError({
+            operation: "create",
+            code: "bootstrap_failed",
+            detail: `Local unpushed changes are ${Math.ceil(pkg.bundleBytes / 1024 / 1024)} MiB, above the ${Math.floor(MAX_INLINE_HANDOFF_BUNDLE_BYTES / 1024 / 1024)} MiB inline sandbox sync limit. Push your branch first or disable local sync.`,
+          });
+        }
+        const bytes = yield* fileSystem.readFile(pkg.bundlePath).pipe(
+          Effect.mapError(
+            () =>
+              new SandboxError({
+                operation: "create",
+                code: "bootstrap_failed",
+                detail: `Failed to read packed git bundle at ${path.basename(pkg.bundlePath)}.`,
+              }),
+          ),
+        );
+        return {
+          payload: {
+            handoffId: sandboxId,
+            bundleBase64: Base64.encode(bytes),
+            bundleBytes: pkg.bundleBytes,
+            branch: pkg.branch,
+            tip: pkg.tip,
+            snapshot: pkg.snapshot,
+          },
+          baseRemoteUrl: pkg.baseRemoteUrl,
+          branch: pkg.branch,
+        };
+      }),
+    );
+  });
 
   // Shares the enclosing service operation's span.
   const resolveProvider = Effect.fnUntraced(function* (
@@ -211,18 +420,52 @@ const make = Effect.gen(function* () {
     input: SandboxCreateInput,
   ): Effect.fn.Return<SandboxCreateResult, SandboxError> {
     const { provider, settings } = yield* resolveProvider("create", input.providerId);
+    const rawId = (yield* random.uuidV4()).replaceAll("-", "");
+    const sandboxId = `sb-${rawId.slice(0, 16)}` as SandboxId;
+    const bootstrapToken = yield* generateBootstrapToken;
+    const createdAt = yield* nowIso;
+
+    const handoff =
+      input.sourceCwd && input.syncLocalWork !== false
+        ? yield* packLocalHandoff(sandboxId, input.sourceCwd)
+        : null;
+
+    const effectiveRepoUrl = input.repoUrl ?? handoff?.baseRemoteUrl ?? undefined;
+    const effectiveBranch = input.branch ?? handoff?.branch ?? undefined;
+
+    const baseSnapshotOpt =
+      input.spec?.snapshotId !== undefined
+        ? Option.none()
+        : yield* store
+            .findBaseSnapshot({
+              providerId: provider.id,
+              projectId: input.projectId,
+              repoUrl: effectiveRepoUrl,
+            })
+            .pipe(Effect.mapError(mapStoreError("create")));
+
+    const defaultSnapshotId = Option.match(baseSnapshotOpt, {
+      onNone: () => provider.defaultSnapshotId,
+      onSome: (snap) => snap.snapshotId,
+    });
+
     const resolvedSpec = resolveSandboxSpec(input.spec ?? settings.defaultSandboxSpec, {
       spec: provider.defaultSpec,
       ...(provider.defaultRegion ? { region: provider.defaultRegion } : {}),
-      ...(provider.defaultSnapshotId ? { snapshotId: provider.defaultSnapshotId } : {}),
+      ...(defaultSnapshotId ? { snapshotId: defaultSnapshotId } : {}),
       idleSleepMinutes: provider.defaultIdleSleepMinutes,
       maxLifetimeMinutes: provider.maxLifetimeMinutes,
     });
 
-    const rawId = (yield* random.uuidV4()).replaceAll("-", "");
-    const sandboxId = `sb-${rawId.slice(0, 16)}` as SandboxId;
-    const bootstrapToken = `${(yield* random.uuidV4()).replaceAll("-", "")}${(yield* random.uuidV4()).replaceAll("-", "")}`;
-    const createdAt = yield* nowIso;
+    // If a baked project base snapshot exists and the caller didn't pick an explicit snapshotId,
+    // prefer the project base snapshot over a generic defaultSpec snapshot.
+    const effectiveSnapshotId =
+      input.spec?.snapshotId ??
+      (Option.isSome(baseSnapshotOpt) ? baseSnapshotOpt.value.snapshotId : resolvedSpec.snapshotId);
+    const finalSpec = {
+      ...resolvedSpec,
+      snapshotId: effectiveSnapshotId,
+    };
 
     const initialRecord: ManagedSandbox = {
       sandboxId,
@@ -233,25 +476,25 @@ const make = Effect.gen(function* () {
       environmentId: null,
       projectId: input.projectId ?? null,
       projectTitle: input.projectTitle ?? null,
-      repoUrl: input.repoUrl ?? null,
-      branch: input.branch ?? null,
+      repoUrl: effectiveRepoUrl ?? null,
+      branch: effectiveBranch ?? null,
       threadId: input.threadId ?? null,
       status: "creating",
       endpointUrl: null,
       spec: {
-        preset: resolvedSpec.preset,
-        vcpus: resolvedSpec.vcpus,
-        memoryMb: resolvedSpec.memoryMb,
-        diskGb: resolvedSpec.diskGb,
-        ...(resolvedSpec.region ? { region: resolvedSpec.region } : {}),
-        ...(resolvedSpec.snapshotId ? { snapshotId: resolvedSpec.snapshotId } : {}),
-        persistent: resolvedSpec.persistent,
-        idleSleepMinutes: resolvedSpec.idleSleepMinutes,
-        maxLifetimeMinutes: resolvedSpec.maxLifetimeMinutes,
-        destroyOnSettle: resolvedSpec.destroyOnSettle,
-        ...(resolvedSpec.envVars.length > 0 ? { envVars: [...resolvedSpec.envVars] } : {}),
+        preset: finalSpec.preset,
+        vcpus: finalSpec.vcpus,
+        memoryMb: finalSpec.memoryMb,
+        diskGb: finalSpec.diskGb,
+        ...(finalSpec.region ? { region: finalSpec.region } : {}),
+        ...(finalSpec.snapshotId ? { snapshotId: finalSpec.snapshotId } : {}),
+        persistent: finalSpec.persistent,
+        idleSleepMinutes: finalSpec.idleSleepMinutes,
+        maxLifetimeMinutes: finalSpec.maxLifetimeMinutes,
+        destroyOnSettle: finalSpec.destroyOnSettle,
+        ...(finalSpec.envVars.length > 0 ? { envVars: [...finalSpec.envVars] } : {}),
       },
-      snapshotId: resolvedSpec.snapshotId ?? null,
+      snapshotId: finalSpec.snapshotId ?? null,
       errorMessage: null,
       createdAt,
       updatedAt: createdAt,
@@ -276,11 +519,15 @@ const make = Effect.gen(function* () {
       }),
     );
 
+    const forwardedEnvVars = yield* resolveForwardedCredentials(provider, settings);
+    const runtimeEnvVars = mergeSandboxEnvVars(forwardedEnvVars, finalSpec.envVars);
     const bootstrapScript = buildSandboxBootstrapScript({
       t3Port: T3_SANDBOX_PORT,
-      repoUrl: input.repoUrl,
-      branch: input.branch,
-      envVars: resolvedSpec.envVars,
+      bootstrapToken,
+      repoUrl: effectiveRepoUrl,
+      branch: effectiveBranch,
+      envVars: runtimeEnvVars,
+      handoff: handoff?.payload,
     });
     const driver = yield* buildDriver(provider);
     const label =
@@ -290,12 +537,13 @@ const make = Effect.gen(function* () {
       .create({
         sandboxId,
         label,
-        spec: resolvedSpec,
-        repoUrl: input.repoUrl,
-        branch: input.branch,
+        spec: finalSpec,
+        repoUrl: effectiveRepoUrl,
+        branch: effectiveBranch,
         t3Port: T3_SANDBOX_PORT,
         bootstrapScript,
         bootstrapToken,
+        handoff: handoff?.payload,
       })
       .pipe(
         Effect.tapError((error) =>
@@ -338,7 +586,11 @@ const make = Effect.gen(function* () {
           }
         : null;
 
-    return { sandbox: finalized, connection };
+    return {
+      sandbox: finalized,
+      connection,
+      ...(handoff !== null ? { localWorkSynced: true } : {}),
+    };
   });
 
   const pause = Effect.fn("SandboxOrchestratorService.pause")(function* (
@@ -379,7 +631,7 @@ const make = Effect.gen(function* () {
         detail: `Cloud sandbox "${input.sandboxId}" has no provider instance to resume.`,
       });
     }
-    const { provider } = yield* resolveProvider("resume", existing.providerId);
+    const { provider, settings } = yield* resolveProvider("resume", existing.providerId);
 
     yield* lifecycleLock.withPermits(1)(
       Effect.gen(function* () {
@@ -399,16 +651,24 @@ const make = Effect.gen(function* () {
       }),
     );
 
+    const bootstrapToken = yield* generateBootstrapToken;
+    const forwardedEnvVars = yield* resolveForwardedCredentials(provider, settings);
+    const runtimeEnvVars = mergeSandboxEnvVars(forwardedEnvVars, existing.spec.envVars ?? []);
+    const label = existing.projectTitle ?? `${provider.label} (${existing.sandboxId.slice(0, 9)})`;
     const bootstrapScript = buildSandboxBootstrapScript({
       t3Port: T3_SANDBOX_PORT,
+      bootstrapToken,
+      restartIfRunning: true,
       repoUrl: existing.repoUrl ?? undefined,
       branch: existing.branch ?? undefined,
-      envVars: existing.spec.envVars,
+      envVars: runtimeEnvVars,
     });
     const driver = yield* buildDriver(provider);
     const resumed = yield* driver.resume(existing.externalId, {
       t3Port: T3_SANDBOX_PORT,
       bootstrapScript,
+      bootstrapToken,
+      label,
     });
     const updatedAt = yield* nowIso;
     const next: ManagedSandbox = {
@@ -428,7 +688,7 @@ const make = Effect.gen(function* () {
       next.endpointUrl && next.environmentId && resumed.sessionToken
         ? {
             environmentId: next.environmentId,
-            label: existing.projectTitle ?? `${provider.label} (${existing.sandboxId.slice(0, 9)})`,
+            label,
             httpBaseUrl: next.endpointUrl,
             wsBaseUrl: httpToWsBaseUrl(next.endpointUrl),
             token: resumed.sessionToken,
@@ -463,6 +723,85 @@ const make = Effect.gen(function* () {
     return { sandbox: next, snapshotId: captured.snapshotId };
   });
 
+  const listBaseSnapshots = Effect.fn("SandboxOrchestratorService.listBaseSnapshots")(function* (
+    input?: SandboxListBaseSnapshotsInput,
+  ): Effect.fn.Return<SandboxListBaseSnapshotsResult, SandboxError> {
+    const baseSnapshots = yield* store
+      .listBaseSnapshots(input?.providerId ? { providerId: input.providerId } : undefined)
+      .pipe(Effect.mapError(mapStoreError("bakeBaseSnapshot")));
+    return { baseSnapshots: [...baseSnapshots] };
+  });
+
+  const bakeBaseSnapshot = Effect.fn("SandboxOrchestratorService.bakeBaseSnapshot")(function* (
+    input: SandboxBakeBaseSnapshotInput,
+  ): Effect.fn.Return<SandboxBakeBaseSnapshotResult, SandboxError> {
+    const { provider, settings } = yield* resolveProvider("bakeBaseSnapshot", input.providerId);
+    const resolvedSpec = resolveSandboxSpec(input.spec ?? settings.defaultSandboxSpec, {
+      spec: provider.defaultSpec,
+      ...(provider.defaultRegion ? { region: provider.defaultRegion } : {}),
+      idleSleepMinutes: provider.defaultIdleSleepMinutes,
+      maxLifetimeMinutes: provider.maxLifetimeMinutes,
+    });
+    const rawId = (yield* random.uuidV4()).replaceAll("-", "");
+    const builderId = `sb-bake-${rawId.slice(0, 12)}` as SandboxId;
+    const bootstrapToken = yield* generateBootstrapToken;
+    const forwardedEnvVars = yield* resolveForwardedCredentials(provider, settings);
+    const runtimeEnvVars = mergeSandboxEnvVars(forwardedEnvVars, resolvedSpec.envVars);
+    const bakeScript = buildSandboxBaseSnapshotBakeScript({
+      repoUrl: input.repoUrl,
+      branch: input.branch,
+      installCommand: input.installCommand,
+      envVars: runtimeEnvVars,
+    });
+
+    const driver = yield* buildDriver(provider);
+    const label = `Base snapshot (${input.projectTitle ?? input.repoUrl ?? provider.label})`;
+    const created = yield* driver.create({
+      sandboxId: builderId,
+      label,
+      spec: { ...resolvedSpec, snapshotId: undefined },
+      repoUrl: input.repoUrl,
+      branch: input.branch,
+      t3Port: T3_SANDBOX_PORT,
+      bootstrapScript: bakeScript,
+      bootstrapToken,
+      skipBootstrap: true,
+    });
+
+    const captured = yield* Effect.gen(function* () {
+      if (driver.runCommand) {
+        yield* driver.runCommand(created.externalId, bakeScript);
+      }
+      const snapName = `t3-base-${(input.projectTitle ?? "project")
+        .toLowerCase()
+        .replace(/[^a-z0-9-]+/g, "-")
+        .slice(0, 32)}-${rawId.slice(0, 6)}`;
+      return yield* driver.snapshot(created.externalId, snapName);
+    }).pipe(Effect.ensuring(driver.destroy(created.externalId).pipe(Effect.ignore)));
+
+    const now = yield* nowIso;
+    const scopeKey = ManagedSandboxStore.baseSnapshotScopeKey({
+      projectId: input.projectId,
+      repoUrl: input.repoUrl,
+    });
+    const record: SandboxBaseSnapshot = {
+      providerId: provider.id,
+      scopeKey,
+      projectId: input.projectId ?? null,
+      projectTitle: input.projectTitle ?? null,
+      repoUrl: input.repoUrl ?? null,
+      branch: input.branch ?? null,
+      snapshotId: captured.snapshotId,
+      installCommand: input.installCommand ?? null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    yield* store
+      .upsertBaseSnapshot(record)
+      .pipe(Effect.mapError(mapStoreError("bakeBaseSnapshot")));
+    return { baseSnapshot: record };
+  });
+
   const destroy = Effect.fn("SandboxOrchestratorService.destroy")(function* (
     input: SandboxDestroyInput,
   ): Effect.fn.Return<SandboxDestroyResult, SandboxError> {
@@ -488,6 +827,25 @@ const make = Effect.gen(function* () {
       .pipe(Effect.mapError(mapStoreError("destroy")));
     return { sandboxId: existing.sandboxId };
   });
+
+  const destroyForSettledThread = Effect.fn("SandboxOrchestratorService.destroyForSettledThread")(
+    function* (threadId: ThreadId): Effect.fn.Return<void, SandboxError> {
+      const sandboxes = yield* store
+        .listByThreadId(threadId)
+        .pipe(Effect.mapError(mapStoreError("destroy")));
+      const toDestroy = sandboxes.filter((sandbox) => sandbox.spec.destroyOnSettle !== false);
+      if (toDestroy.length === 0) return;
+      const [, failures] = yield* Effect.partition(
+        toDestroy,
+        (sandbox) => destroy({ sandboxId: sandbox.sandboxId, force: true }),
+        { concurrency: 2 },
+      );
+      const [firstFailure] = failures;
+      if (firstFailure !== undefined) {
+        return yield* firstFailure;
+      }
+    },
+  );
 
   const reconcile = Effect.fn("SandboxOrchestratorService.reconcile")(function* (
     input?: SandboxReconcileInput,
@@ -585,7 +943,10 @@ const make = Effect.gen(function* () {
     pause,
     resume,
     destroy,
+    destroyForSettledThread,
     snapshot,
+    listBaseSnapshots,
+    bakeBaseSnapshot,
     reconcile,
     testProvider,
   });

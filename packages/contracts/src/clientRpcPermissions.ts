@@ -118,6 +118,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.sandboxResume]: AuthOrchestrationOperateScope,
   [WS_METHODS.sandboxDestroy]: AuthOrchestrationOperateScope,
   [WS_METHODS.sandboxSnapshot]: AuthOrchestrationOperateScope,
+  [WS_METHODS.sandboxBakeBaseSnapshot]: AuthOrchestrationOperateScope,
   [WS_METHODS.sandboxReconcile]: AuthOrchestrationOperateScope,
   [WS_METHODS.sandboxTestProvider]: AuthProvidersManageScope,
 } as const;

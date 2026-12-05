@@ -2,11 +2,15 @@ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import {
   AuthOrchestrationOperateScope,
   AuthProvidersManageScope,
+  DEFAULT_SANDBOX_CREDENTIAL_FORWARDING,
   DEFAULT_SANDBOX_SPEC,
   resolveSandboxSpec,
   type EnvironmentId,
   type ManagedSandbox,
+  type ProjectId,
+  type SandboxCredentialForwardingProfile,
   type SandboxProviderConfig,
+  type SandboxProviderId,
   type SandboxProviderKind,
   type SandboxSpec,
   type ServerSettingsPatch,
@@ -15,31 +19,39 @@ import * as Cause from "effect/Cause";
 import {
   CameraIcon,
   CloudIcon,
+  LayersIcon,
   PauseIcon,
   PlayIcon,
   PlusIcon,
   RefreshCwIcon,
+  ShieldCheckIcon,
   Trash2Icon,
 } from "lucide-react";
 import { T, Var, msg, useGT, useMessages } from "gt-react";
 import { useState } from "react";
 
 import { m as resolveMessage } from "../../i18n/messages";
+import { useProjects } from "../../state/entities";
 import {
+  matchBaseSnapshotForProject,
   registerSandboxConnectionCommand,
   sandboxEnvironment,
   useManagedSandboxes,
+  useSandboxBaseSnapshots,
 } from "../../state/sandbox";
 import { serverEnvironment } from "../../state/server";
 import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
+import { Input } from "../ui/input";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
+import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Spinner } from "../ui/spinner";
 import { toastManager } from "../ui/toast";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { SettingsPageContainer, SettingsSection } from "./settingsLayout";
+import { SandboxCredentialForwardingSection } from "./SandboxCredentialForwardingSection";
 import { SandboxProviderEditor, createDraftSandboxProvider } from "./SandboxProviderEditor";
 import { SandboxSpecFields } from "./SandboxSpecFields";
 
@@ -103,6 +115,13 @@ export function CloudSandboxesSettings() {
   const providers = serverSettings?.sandboxProviders ?? [];
   const defaultProviderId = serverSettings?.defaultSandboxProviderId ?? null;
   const defaultSpec: SandboxSpec = serverSettings?.defaultSandboxSpec ?? DEFAULT_SANDBOX_SPEC;
+  const credentialProfile: SandboxCredentialForwardingProfile =
+    serverSettings?.sandboxCredentialForwarding ?? DEFAULT_SANDBOX_CREDENTIAL_FORWARDING;
+
+  const allProjects = useProjects();
+  const environmentProjects = allProjects.filter(
+    (project) => environmentId !== null && project.environmentId === environmentId,
+  );
 
   const {
     sandboxes,
@@ -110,12 +129,18 @@ export function CloudSandboxesSettings() {
     error: listError,
     refresh,
   } = useManagedSandboxes(supportsCloudSandboxes ? environmentId : null);
+  const { baseSnapshots, refresh: refreshBaseSnapshots } = useSandboxBaseSnapshots(
+    supportsCloudSandboxes ? environmentId : null,
+  );
 
   const updateSettings = useAtomCommand(serverEnvironment.updateSettings, { reportFailure: false });
   const pauseSandbox = useAtomCommand(sandboxEnvironment.pause, { reportFailure: false });
   const resumeSandbox = useAtomCommand(sandboxEnvironment.resume, { reportFailure: false });
   const destroySandbox = useAtomCommand(sandboxEnvironment.destroy, { reportFailure: false });
   const snapshotSandbox = useAtomCommand(sandboxEnvironment.snapshot, { reportFailure: false });
+  const bakeBaseSnapshot = useAtomCommand(sandboxEnvironment.bakeBaseSnapshot, {
+    reportFailure: false,
+  });
   const reconcileSandboxes = useAtomCommand(sandboxEnvironment.reconcile, { reportFailure: false });
   const registerConnection = useAtomCommand(registerSandboxConnectionCommand, {
     reportFailure: false,
@@ -127,9 +152,20 @@ export function CloudSandboxesSettings() {
   } | null>(null);
   const [saving, setSaving] = useState(false);
   const [busySandboxId, setBusySandboxId] = useState<string | null>(null);
+  const [bakingProjectId, setBakingProjectId] = useState<ProjectId | null>(null);
+  const [bakeProviderId, setBakeProviderId] = useState<SandboxProviderId | null>(null);
+  const [bakeInstallCommand, setBakeInstallCommand] = useState("");
   const [reconciling, setReconciling] = useState(false);
 
   const existingIds = new Set(providers.map((provider) => provider.id));
+  const effectiveBakeProviderId =
+    bakeProviderId && providers.some((entry) => entry.id === bakeProviderId)
+      ? bakeProviderId
+      : (defaultProviderId ?? providers[0]?.id ?? null);
+  const bakeProviderItems = providers.map((provider) => ({
+    value: provider.id,
+    label: provider.label,
+  }));
 
   const patchSettings = async (patch: ServerSettingsPatch, successTitle?: string) => {
     if (!environmentId) return false;
@@ -291,6 +327,40 @@ export function CloudSandboxesSettings() {
     refresh();
   };
 
+  const handleBakeProjectSnapshot = async (project: (typeof environmentProjects)[number]) => {
+    if (!environmentId || !effectiveBakeProviderId) return;
+    setBakingProjectId(project.id);
+    const repoUrl = project.repositoryIdentity?.locator.remoteUrl;
+    const trimmedInstall = bakeInstallCommand.trim();
+    const result = await bakeBaseSnapshot({
+      environmentId,
+      input: {
+        providerId: effectiveBakeProviderId,
+        projectId: project.id,
+        projectTitle: project.title,
+        ...(repoUrl ? { repoUrl } : {}),
+        ...(trimmedInstall ? { installCommand: trimmedInstall } : {}),
+      },
+    });
+    setBakingProjectId(null);
+    if (result._tag === "Failure") {
+      toastManager.add({
+        type: "error",
+        title: gt`Could not bake base snapshot`,
+        description: failureMessage(result.cause),
+      });
+      return;
+    }
+    if (result._tag === "Success") {
+      toastManager.add({
+        type: "success",
+        title: gt`Base snapshot saved`,
+        description: result.value.baseSnapshot.snapshotId,
+      });
+      refreshBaseSnapshots();
+    }
+  };
+
   const openAddProvider = (kind: SandboxProviderKind) => {
     setEditing({
       provider: createDraftSandboxProvider(kind, existingIds),
@@ -379,6 +449,12 @@ export function CloudSandboxesSettings() {
                           <T>Default</T>
                         </Badge>
                       ) : null}
+                      {provider.forwardCredentials ? (
+                        <Badge variant="secondary" size="sm">
+                          <ShieldCheckIcon className="size-3" />
+                          <T>Credentials forwarded</T>
+                        </Badge>
+                      ) : null}
                     </div>
                     <span className="text-xs text-muted-foreground">
                       <T>
@@ -449,6 +525,149 @@ export function CloudSandboxesSettings() {
           />
         </div>
       </SettingsSection>
+
+      <SettingsSection
+        id="cloud-sandbox-base-snapshots"
+        title={gt`Project base snapshots`}
+        description={
+          <T>
+            Pre-bake T3, agent CLIs, and warm project dependencies into a reusable base snapshot so
+            new cloud threads boot in seconds.
+          </T>
+        }
+      >
+        {!supportsCloudSandboxes || providers.length === 0 ? (
+          <p className="text-xs text-muted-foreground">
+            <T>Configure a cloud sandbox provider first to bake project base snapshots.</T>
+          </p>
+        ) : (
+          <div className="flex flex-col gap-3">
+            <div className="grid max-w-2xl grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="flex flex-col gap-1">
+                <span className="font-medium text-xs text-muted-foreground">
+                  <T>Target provider</T>
+                </span>
+                <Select
+                  value={effectiveBakeProviderId ?? undefined}
+                  onValueChange={(value: string | null) => {
+                    if (value) setBakeProviderId(value as SandboxProviderId);
+                  }}
+                  items={bakeProviderItems}
+                >
+                  <SelectTrigger size="sm">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectPopup>
+                    {bakeProviderItems.map((item) => (
+                      <SelectItem key={item.value} value={item.value}>
+                        {item.label}
+                      </SelectItem>
+                    ))}
+                  </SelectPopup>
+                </Select>
+              </div>
+              <label className="flex flex-col gap-1">
+                <span className="font-medium text-xs text-muted-foreground">
+                  <T>Install command (optional)</T>
+                </span>
+                <Input
+                  value={bakeInstallCommand}
+                  placeholder={gt`Auto-detect (vp i, pnpm, npm, yarn, bun)`}
+                  onChange={(event) => setBakeInstallCommand(event.target.value)}
+                />
+              </label>
+            </div>
+
+            {environmentProjects.length === 0 ? (
+              <p className="text-xs text-muted-foreground">
+                <T>Add a project in this environment to bake a base snapshot for it.</T>
+              </p>
+            ) : (
+              <div className="flex flex-col divide-y divide-border/60 rounded-lg border border-border/70">
+                {environmentProjects.map((project) => {
+                  const repoUrl = project.repositoryIdentity?.locator.remoteUrl;
+                  const existingSnap = matchBaseSnapshotForProject(baseSnapshots, {
+                    providerId: effectiveBakeProviderId,
+                    projectId: project.id,
+                    repoUrl,
+                  });
+                  const isBakingThis = bakingProjectId === project.id;
+                  return (
+                    <div
+                      key={project.id}
+                      className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+                    >
+                      <div className="flex min-w-0 flex-col gap-0.5">
+                        <div className="flex items-center gap-2">
+                          <LayersIcon className="size-3.5 text-muted-foreground" />
+                          <span className="truncate font-medium text-sm">{project.title}</span>
+                          {existingSnap ? (
+                            <Badge variant="success" size="sm">
+                              {existingSnap.snapshotId}
+                            </Badge>
+                          ) : null}
+                        </div>
+                        <span className="truncate text-xs text-muted-foreground">
+                          {repoUrl ?? project.workspaceRoot}
+                        </span>
+                      </div>
+                      {canOperate ? (
+                        <Button
+                          size="xs"
+                          variant="outline"
+                          disabled={isBakingThis || bakingProjectId !== null}
+                          onClick={() => void handleBakeProjectSnapshot(project)}
+                        >
+                          {isBakingThis ? (
+                            <Spinner className="size-3.5" />
+                          ) : (
+                            <CameraIcon className="size-3.5" />
+                          )}
+                          {isBakingThis ? (
+                            <T>Baking…</T>
+                          ) : existingSnap ? (
+                            <T>Re-bake base snapshot</T>
+                          ) : (
+                            <T>Bake base snapshot</T>
+                          )}
+                        </Button>
+                      ) : null}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+      </SettingsSection>
+
+      {canManageProviders && environmentId ? (
+        <SettingsSection
+          id="cloud-sandbox-credentials"
+          title={gt`Credential forwarding`}
+          description={
+            <T>
+              Optionally forward your GitHub token and selected LLM API keys into trusted cloud
+              sandbox providers without pasting raw secrets into plain environment variable lists.
+            </T>
+          }
+        >
+          <div className="max-w-2xl">
+            <SandboxCredentialForwardingSection
+              key={`${environmentId}:${JSON.stringify(credentialProfile)}`}
+              environmentId={environmentId}
+              profile={credentialProfile}
+              saving={saving}
+              onSave={(nextProfile) =>
+                void patchSettings(
+                  { sandboxCredentialForwarding: nextProfile },
+                  gt`Saved cloud credential forwarding profile`,
+                )
+              }
+            />
+          </div>
+        </SettingsSection>
+      ) : null}
 
       <SettingsSection
         id="cloud-sandbox-machines"

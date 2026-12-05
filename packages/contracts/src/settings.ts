@@ -1,6 +1,8 @@
 import { EasDeviceHostConfigs, SimlockDeviceHostConfigs, SshDeviceHostConfigs } from "./device.ts";
 import {
+  DEFAULT_SANDBOX_CREDENTIAL_FORWARDING,
   DEFAULT_SANDBOX_SPEC,
+  SandboxCredentialForwardingProfile,
   SandboxProviderConfigs,
   SandboxProviderId,
   SandboxSpec,
@@ -1545,6 +1547,10 @@ export const ServerSettings = Schema.Struct({
   defaultSandboxSpec: SandboxSpec.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_SANDBOX_SPEC)),
   ),
+  /** Opt-in encrypted credentials forwarded into trusted cloud sandbox providers. */
+  sandboxCredentialForwarding: SandboxCredentialForwardingProfile.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_SANDBOX_CREDENTIAL_FORWARDING)),
+  ),
   sidebarAutoSettleAfterDays: Schema.NullOr(SidebarAutoSettleAfterDays).pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_SIDEBAR_AUTO_SETTLE_AFTER_DAYS)),
   ),
@@ -2019,6 +2025,7 @@ export const ServerSettingsPatch = Schema.Struct({
   sandboxProviders: Schema.optionalKey(SandboxProviderConfigs),
   defaultSandboxProviderId: Schema.optionalKey(Schema.NullOr(SandboxProviderId)),
   defaultSandboxSpec: Schema.optionalKey(SandboxSpec),
+  sandboxCredentialForwarding: Schema.optionalKey(SandboxCredentialForwardingProfile),
   sidebarAutoSettleAfterDays: Schema.optionalKey(Schema.NullOr(SidebarAutoSettleAfterDays)),
   compactIdleThreads: Schema.optionalKey(LegacyCompactIdleThreads),
   idleCompaction: Schema.optionalKey(IdleCompactionMode),
@@ -2149,6 +2156,7 @@ export function requiredScopesForServerSettingsPatch(
       key === "textGenerators" ||
       key === "secretProviders" ||
       key === "sandboxProviders" ||
+      key === "sandboxCredentialForwarding" ||
       // A server is a command T3 runs for every agent, like a provider binary.
       key === "mcpServers"
     ) {

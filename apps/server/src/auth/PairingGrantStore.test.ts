@@ -8,6 +8,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 import * as Queue from "effect/Queue";
+import * as Redacted from "effect/Redacted";
 import * as TestClock from "effect/testing/TestClock";
 import {
   DESKTOP_BOOTSTRAP_TOKEN_WINDOW_MS,
@@ -21,7 +22,10 @@ import * as PairingGrantStore from "./PairingGrantStore.ts";
 
 const layerServerConfig = (
   overrides?: Partial<
-    Pick<ServerConfig.ServerConfig["Service"], "desktopBootstrapToken" | "desktopBootstrapSecret">
+    Pick<
+      ServerConfig.ServerConfig["Service"],
+      "mode" | "desktopBootstrapToken" | "desktopBootstrapSecret" | "sandboxBootstrapToken"
+    >
   >,
 ) =>
   Layer.effect(
@@ -39,7 +43,10 @@ const layerServerConfig = (
 
 const layerPairingGrantStore = (
   overrides?: Partial<
-    Pick<ServerConfig.ServerConfig["Service"], "desktopBootstrapToken" | "desktopBootstrapSecret">
+    Pick<
+      ServerConfig.ServerConfig["Service"],
+      "mode" | "desktopBootstrapToken" | "desktopBootstrapSecret" | "sandboxBootstrapToken"
+    >
   >,
 ) =>
   PairingGrantStore.layer.pipe(
@@ -206,6 +213,27 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("PairingGrantStor
           }),
           TestClock.layer(),
         ),
+      ),
+    ),
+  );
+
+  it.effect("seeds sandboxBootstrapToken as a single-use grant in web mode only", () =>
+    Effect.gen(function* () {
+      const token = "sandbox-bootstrap-token-0123456789abcdef";
+      const grants = yield* PairingGrantStore.PairingGrantStore;
+      const first = yield* grants.consume(token);
+      expect(first.method).toBe("one-time-token");
+      expect(first.subject).toBe("sandbox-bootstrap");
+      expect(first.scopes).toEqual(AuthStandardClientScopes);
+
+      const second = yield* Effect.flip(grants.consume(token));
+      expect(second._tag).toBe("UnknownBootstrapCredentialError");
+    }).pipe(
+      Effect.provide(
+        layerPairingGrantStore({
+          mode: "web",
+          sandboxBootstrapToken: Redacted.make("sandbox-bootstrap-token-0123456789abcdef"),
+        }),
       ),
     ),
   );

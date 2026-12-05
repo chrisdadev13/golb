@@ -15,9 +15,11 @@ import type {
   SandboxDriver,
   SandboxDriverCreateInput,
   SandboxDriverListItem,
+  SandboxDriverResumeInput,
 } from "../SandboxDriver.ts";
 
 const COMMAND_TIMEOUT = Duration.minutes(3);
+const encodeJsonPayload = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 
 const CommandCreateOutput = Schema.Struct({
   externalId: Schema.String,
@@ -70,12 +72,22 @@ export const makeCommandSandboxDriver = Effect.fn("CommandSandboxDriver.make")(f
     schema: Schema.Top & { readonly Type: A },
   ): Effect.fn.Return<A, SandboxError> {
     const isWin = platform === "win32";
+    const encodedPayload = yield* encodeJsonPayload(payload).pipe(
+      Effect.mapError(
+        () =>
+          new SandboxError({
+            operation,
+            code: "provider_request_failed",
+            detail: `Failed to encode payload for sandbox command provider "${config.label}".`,
+          }),
+      ),
+    );
     const result = yield* processRunner
       .run({
         command: isWin ? "cmd.exe" : "/bin/sh",
         args: isWin ? ["/d", "/s", "/c", config.command] : ["-lc", config.command],
         ...(config.workingDirectory ? { cwd: config.workingDirectory } : {}),
-        stdin: `${JSON.stringify(payload)}\n`,
+        stdin: `${encodedPayload}\n`,
         timeout: COMMAND_TIMEOUT,
         maxOutputBytes: 256 * 1024,
         outputMode: "truncate",
@@ -125,9 +137,7 @@ export const makeCommandSandboxDriver = Effect.fn("CommandSandboxDriver.make")(f
     // Accept either a single JSON document or the last JSON line so scripts can log earlier lines.
     const lines = trimmed.split(/\r?\n/);
     const candidate = trimmed.startsWith("{") ? trimmed : (lines[lines.length - 1] ?? trimmed);
-    const parsed = Schema.decodeUnknownOption(Schema.fromJsonString(schema as Schema.Codec<A>))(
-      candidate,
-    );
+    const parsed = Schema.decodeOption(Schema.fromJsonString(schema as Schema.Codec<A>))(candidate);
     if (Option.isNone(parsed)) {
       return yield* new SandboxError({
         operation,
@@ -154,6 +164,8 @@ export const makeCommandSandboxDriver = Effect.fn("CommandSandboxDriver.make")(f
         t3Port: input.t3Port,
         bootstrapScript: input.bootstrapScript,
         bootstrapToken: input.bootstrapToken,
+        skipBootstrap: input.skipBootstrap ?? false,
+        handoff: input.handoff ?? null,
       },
       CommandCreateOutput,
     );
@@ -197,7 +209,7 @@ export const makeCommandSandboxDriver = Effect.fn("CommandSandboxDriver.make")(f
 
   const resume = Effect.fn("CommandSandboxDriver.resume")(function* (
     externalId: string,
-    input?: { readonly t3Port: number; readonly bootstrapScript: string },
+    input?: SandboxDriverResumeInput,
   ) {
     const out = yield* invoke(
       "resume",
@@ -207,6 +219,8 @@ export const makeCommandSandboxDriver = Effect.fn("CommandSandboxDriver.make")(f
         externalId,
         t3Port: input?.t3Port ?? 3773,
         bootstrapScript: input?.bootstrapScript ?? null,
+        bootstrapToken: input?.bootstrapToken ?? null,
+        label: input?.label ?? null,
       },
       CommandCreateOutput,
     );
@@ -266,6 +280,17 @@ export const makeCommandSandboxDriver = Effect.fn("CommandSandboxDriver.make")(f
     };
   });
 
+  const runCommand = Effect.fn("CommandSandboxDriver.runCommand")(function* (
+    externalId: string,
+    script: string,
+  ) {
+    yield* invoke(
+      "bakeBaseSnapshot",
+      { action: "exec", providerId: config.id, externalId, script },
+      Schema.Unknown,
+    );
+  });
+
   return {
     create,
     status,
@@ -275,5 +300,6 @@ export const makeCommandSandboxDriver = Effect.fn("CommandSandboxDriver.make")(f
     destroy,
     list,
     test,
+    runCommand,
   } satisfies SandboxDriver;
 });

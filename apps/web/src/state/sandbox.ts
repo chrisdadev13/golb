@@ -3,11 +3,29 @@ import {
   registerSandboxEnvironmentConnection,
 } from "@t3tools/client-runtime/state/sandbox";
 import { createRuntimeCommand } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId, ManagedSandbox, SandboxConnectionBootstrap } from "@t3tools/contracts";
+import {
+  CommandId,
+  ProjectId,
+  type EnvironmentId,
+  type ManagedSandbox,
+  type SandboxBaseSnapshot,
+  type SandboxConnectionBootstrap,
+  type SandboxId,
+  type SandboxProviderId,
+  type SandboxSpec,
+} from "@t3tools/contracts";
 import { useMessages } from "gt-react";
+import { create } from "zustand";
 
 import { connectionAtomRuntime } from "../connection/runtime";
+import { newProjectId, randomUUID } from "../lib/utils";
+import { appAtomRegistry } from "../rpc/atomRegistry";
+import { environmentPresentations } from "./presentation";
+import { environmentProjects, projectEnvironment } from "./projects";
 import { useEnvironmentQuery } from "./query";
+import { environmentServerConfigsAtom, serverEnvironment } from "./server";
+import { environmentShell } from "./shell";
+import { waitForAtomValue } from "./waitForAtomValue";
 
 export const sandboxEnvironment = createSandboxEnvironmentAtoms(connectionAtomRuntime);
 
@@ -18,6 +36,7 @@ export const registerSandboxConnectionCommand = createRuntimeCommand(connectionA
 });
 
 const EMPTY_SANDBOXES: ReadonlyArray<ManagedSandbox> = [];
+const EMPTY_BASE_SNAPSHOTS: ReadonlyArray<SandboxBaseSnapshot> = [];
 
 export function useManagedSandboxes(
   environmentId: EnvironmentId | null,
@@ -45,3 +64,214 @@ export function useManagedSandboxes(
     refresh: query.refresh,
   };
 }
+
+export function useSandboxBaseSnapshots(
+  environmentId: EnvironmentId | null,
+  providerId?: SandboxProviderId,
+): {
+  readonly baseSnapshots: ReadonlyArray<SandboxBaseSnapshot>;
+  readonly loaded: boolean;
+  readonly error: string | null;
+  readonly refresh: () => void;
+} {
+  const resolve = useMessages();
+  const query = useEnvironmentQuery(
+    environmentId === null
+      ? null
+      : sandboxEnvironment.listBaseSnapshotsQuery({
+          environmentId,
+          input: providerId ? { providerId } : {},
+        }),
+    resolve,
+  );
+  return {
+    baseSnapshots: query.data?.baseSnapshots ?? EMPTY_BASE_SNAPSHOTS,
+    loaded: query.data !== null,
+    error: query.error,
+    refresh: query.refresh,
+  };
+}
+
+export interface DraftCloudTarget {
+  readonly mode: "new" | "existing";
+  readonly providerId: SandboxProviderId;
+  readonly spec: SandboxSpec;
+  readonly syncLocalWork: boolean;
+  readonly existingSandboxId?: SandboxId | undefined;
+  readonly existingEnvironmentId?: EnvironmentId | null | undefined;
+  readonly existingLabel?: string | undefined;
+}
+
+interface DraftCloudTargetStoreState {
+  readonly targetsByKey: Readonly<Record<string, DraftCloudTarget>>;
+  readonly setTarget: (key: string, target: DraftCloudTarget) => void;
+  readonly clearTarget: (key: string) => void;
+  readonly getTarget: (key: string) => DraftCloudTarget | null;
+}
+
+export const useDraftCloudTargetStore = create<DraftCloudTargetStoreState>((set, get) => ({
+  targetsByKey: {},
+  setTarget: (key, target) =>
+    set((state) => ({
+      targetsByKey: {
+        ...state.targetsByKey,
+        [key]: target,
+      },
+    })),
+  clearTarget: (key) =>
+    set((state) => {
+      if (!(key in state.targetsByKey)) return state;
+      const { [key]: _omit, ...rest } = state.targetsByKey;
+      return { targetsByKey: rest };
+    }),
+  getTarget: (key) => get().targetsByKey[key] ?? null,
+}));
+
+export function isSleepingManagedSandboxStatus(status: ManagedSandbox["status"]): boolean {
+  return status === "sleeping" || status === "stopped";
+}
+
+export async function waitForSandboxEnvironmentConnected(
+  environmentId: EnvironmentId,
+  timeoutMs = 30_000,
+): Promise<boolean> {
+  return waitForAtomValue({
+    registry: appAtomRegistry,
+    atom: environmentPresentations.presentationAtom(environmentId),
+    predicate: (presentation) =>
+      presentation?.connection.phase === "connected" && presentation.serverConfig !== null,
+    timeoutMs,
+  });
+}
+
+export async function ensureSandboxProjectReady(input: {
+  readonly environmentId: EnvironmentId;
+  readonly projectTitle: string;
+  readonly createProject: (args: {
+    readonly environmentId: EnvironmentId;
+    readonly input: {
+      readonly projectId: ProjectId;
+      readonly commandId: CommandId;
+      readonly title: string;
+      readonly workspaceRoot: string;
+      readonly createWorkspaceRootIfMissing: boolean;
+      readonly defaultModelSelection: null;
+    };
+  }) => Promise<{ readonly _tag: string }>;
+  readonly timeoutMs?: number | undefined;
+}): Promise<ProjectId | null> {
+  const timeoutMs = input.timeoutMs ?? 20_000;
+  const shellReady = await waitForAtomValue({
+    registry: appAtomRegistry,
+    atom: environmentShell.statusAtom(input.environmentId),
+    predicate: (status) => status === "live",
+    timeoutMs,
+  });
+  if (!shellReady) return null;
+
+  const existing = appAtomRegistry
+    .get(environmentProjects.projectsAtom)
+    .find((project) => project.environmentId === input.environmentId);
+  if (existing) return existing.id;
+
+  const config = appAtomRegistry.get(serverEnvironment.configValueAtom(input.environmentId));
+  const workspaceRoot = config?.cwd;
+  if (!workspaceRoot) return null;
+
+  const projectId = newProjectId();
+  const commandId = CommandId.make(randomUUID());
+  const created = await input.createProject({
+    environmentId: input.environmentId,
+    input: {
+      projectId,
+      commandId,
+      title: input.projectTitle,
+      workspaceRoot,
+      createWorkspaceRootIfMissing: false,
+      defaultModelSelection: null,
+    },
+  });
+  if (created._tag !== "Success") return null;
+
+  await waitForAtomValue({
+    registry: appAtomRegistry,
+    atom: environmentProjects.projectsAtom,
+    predicate: (projects) =>
+      projects.some(
+        (project) => project.environmentId === input.environmentId && project.id === projectId,
+      ),
+    timeoutMs: 10_000,
+  });
+  return projectId;
+}
+
+export async function findManagedSandboxForEnvironment(input: {
+  readonly targetEnvironmentId: EnvironmentId;
+  readonly listSandboxes: (args: {
+    readonly environmentId: EnvironmentId;
+    readonly input: { readonly includeDestroyed?: boolean };
+  }) => Promise<
+    | {
+        readonly _tag: "Success";
+        readonly value: { readonly sandboxes: ReadonlyArray<ManagedSandbox> };
+      }
+    | { readonly _tag: string }
+  >;
+}): Promise<{
+  readonly hostEnvironmentId: EnvironmentId;
+  readonly sandbox: ManagedSandbox;
+} | null> {
+  const configs = appAtomRegistry.get(environmentServerConfigsAtom);
+  for (const [hostEnvironmentId, config] of configs) {
+    if (config.environment.capabilities.cloudSandboxes !== true) continue;
+    const listed = await input.listSandboxes({
+      environmentId: hostEnvironmentId,
+      input: { includeDestroyed: false },
+    });
+    if (listed._tag !== "Success" || !("value" in listed)) continue;
+    const matched = listed.value.sandboxes.find(
+      (sandbox) =>
+        sandbox.environmentId === input.targetEnvironmentId && sandbox.status !== "destroyed",
+    );
+    if (matched) {
+      return { hostEnvironmentId, sandbox: matched };
+    }
+  }
+  return null;
+}
+
+export function matchBaseSnapshotForProject(
+  baseSnapshots: ReadonlyArray<SandboxBaseSnapshot>,
+  input: {
+    readonly providerId: SandboxProviderId | null;
+    readonly projectId?: ProjectId | null | undefined;
+    readonly repoUrl?: string | null | undefined;
+  },
+): SandboxBaseSnapshot | null {
+  if (!input.providerId) return null;
+  const forProvider = baseSnapshots.filter((snap) => snap.providerId === input.providerId);
+  if (input.projectId) {
+    const byProject = forProvider.find((snap) => snap.projectId === input.projectId);
+    if (byProject) return byProject;
+  }
+  if (input.repoUrl) {
+    const normalized = input.repoUrl
+      .trim()
+      .replace(/\.git$/i, "")
+      .replace(/\/+$/, "")
+      .toLowerCase();
+    const byRepo = forProvider.find(
+      (snap) =>
+        snap.repoUrl !== null &&
+        snap.repoUrl
+          .trim()
+          .replace(/\.git$/i, "")
+          .replace(/\/+$/, "")
+          .toLowerCase() === normalized,
+    );
+    if (byRepo) return byRepo;
+  }
+  return null;
+}
+
+export { projectEnvironment };

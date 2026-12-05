@@ -30,6 +30,7 @@ import {
 } from "../ui/dialog";
 import { Input } from "../ui/input";
 import { Spinner } from "../ui/spinner";
+import { Switch } from "../ui/switch";
 import { SandboxSpecFields } from "./SandboxSpecFields";
 import { SecretSourceInput, useSecretSources } from "./SecretSourceInput";
 
@@ -64,6 +65,7 @@ export function createDraftSandboxProvider(
     maxConcurrentSandboxes: 5,
     defaultIdleSleepMinutes: 15,
     maxLifetimeMinutes: 240,
+    forwardCredentials: false,
   };
   if (kind === "vercel") {
     return { kind: "vercel", ...common, apiToken: "" };
@@ -426,6 +428,24 @@ export function SandboxProviderEditor(props: {
               spec={draft.defaultSpec}
               onChange={(defaultSpec) => setDraft({ ...draft, defaultSpec })}
             />
+
+            <label className="flex items-start justify-between gap-3 rounded-md border border-border/70 px-3 py-2.5">
+              <div className="flex min-w-0 flex-col gap-0.5">
+                <span className="font-medium text-xs">
+                  <T>Forward credentials to this provider</T>
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  <T>
+                    Inject enabled GitHub and API keys from your Credential Forwarding profile into
+                    sandboxes launched on this provider.
+                  </T>
+                </span>
+              </div>
+              <Switch
+                checked={draft.forwardCredentials}
+                onCheckedChange={(checked) => setDraft({ ...draft, forwardCredentials: checked })}
+              />
+            </label>
 
             {testState.status !== "idle" ? (
               <div className="flex items-start gap-2 rounded-md border border-border/70 bg-muted/30 px-3 py-2 text-xs">

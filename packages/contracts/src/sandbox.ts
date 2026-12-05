@@ -149,6 +149,57 @@ const SandboxProviderCommonFields = {
   maxLifetimeMinutes: Schema.Int.check(Schema.isBetween({ minimum: 5, maximum: 10_080 })).pipe(
     Schema.withDecodingDefaultKey(Effect.succeed(240)),
   ),
+  /** Explicit opt-in to forward the settings-level credential profile into this provider's sandboxes. */
+  forwardCredentials: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(false))),
+};
+
+export const SandboxCredentialForwardingProfile = Schema.Struct({
+  /** Forward GitHub token as GH_TOKEN / GITHUB_TOKEN and configure HTTPS git auth. */
+  forwardGithubToken: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(false))),
+  githubToken: SettingsSecretValue.pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed("")),
+    Schema.annotateKey({ settingsSecret: true }),
+  ),
+  /** Forward Anthropic API key as ANTHROPIC_API_KEY. */
+  forwardAnthropicApiKey: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(false))),
+  anthropicApiKey: SettingsSecretValue.pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed("")),
+    Schema.annotateKey({ settingsSecret: true }),
+  ),
+  /** Forward OpenAI API key as OPENAI_API_KEY. */
+  forwardOpenaiApiKey: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(false))),
+  openaiApiKey: SettingsSecretValue.pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed("")),
+    Schema.annotateKey({ settingsSecret: true }),
+  ),
+  /** Forward Gemini API key as GEMINI_API_KEY / GOOGLE_API_KEY. */
+  forwardGeminiApiKey: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(false))),
+  geminiApiKey: SettingsSecretValue.pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed("")),
+    Schema.annotateKey({ settingsSecret: true }),
+  ),
+  /** Forward OpenRouter API key as OPENROUTER_API_KEY. */
+  forwardOpenrouterApiKey: Schema.Boolean.pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed(false)),
+  ),
+  openrouterApiKey: SettingsSecretValue.pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed("")),
+    Schema.annotateKey({ settingsSecret: true }),
+  ),
+});
+export type SandboxCredentialForwardingProfile = typeof SandboxCredentialForwardingProfile.Type;
+
+export const DEFAULT_SANDBOX_CREDENTIAL_FORWARDING: SandboxCredentialForwardingProfile = {
+  forwardGithubToken: false,
+  githubToken: "",
+  forwardAnthropicApiKey: false,
+  anthropicApiKey: "",
+  forwardOpenaiApiKey: false,
+  openaiApiKey: "",
+  forwardGeminiApiKey: false,
+  geminiApiKey: "",
+  forwardOpenrouterApiKey: false,
+  openrouterApiKey: "",
 };
 
 export const VercelSandboxProviderConfig = Schema.Struct({
@@ -277,14 +328,59 @@ export const SandboxCreateInput = Schema.Struct({
   threadId: Schema.optionalKey(ThreadId),
   label: Schema.optionalKey(TrimmedNonEmptyString),
   spec: Schema.optionalKey(SandboxSpec),
+  /** Optional local checkout / worktree path whose unpushed commits & dirty files are bundled into the sandbox. */
+  sourceCwd: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(2048))),
+  /** When `sourceCwd` is set, defaults to true to bundle unpushed commits and dirty changes. */
+  syncLocalWork: Schema.optionalKey(Schema.Boolean),
 });
 export type SandboxCreateInput = typeof SandboxCreateInput.Type;
 
 export const SandboxCreateResult = Schema.Struct({
   sandbox: ManagedSandbox,
   connection: Schema.NullOr(SandboxConnectionBootstrap),
+  localWorkSynced: Schema.optionalKey(Schema.Boolean),
 });
 export type SandboxCreateResult = typeof SandboxCreateResult.Type;
+
+export const SandboxBaseSnapshot = Schema.Struct({
+  providerId: SandboxProviderId,
+  scopeKey: TrimmedNonEmptyString,
+  projectId: Schema.NullOr(ProjectId),
+  projectTitle: Schema.NullOr(Schema.String),
+  repoUrl: Schema.NullOr(Schema.String),
+  branch: Schema.NullOr(Schema.String),
+  snapshotId: TrimmedNonEmptyString,
+  installCommand: Schema.NullOr(Schema.String),
+  createdAt: IsoDateTime,
+  updatedAt: IsoDateTime,
+});
+export type SandboxBaseSnapshot = typeof SandboxBaseSnapshot.Type;
+
+export const SandboxListBaseSnapshotsInput = Schema.Struct({
+  providerId: Schema.optionalKey(SandboxProviderId),
+});
+export type SandboxListBaseSnapshotsInput = typeof SandboxListBaseSnapshotsInput.Type;
+
+export const SandboxListBaseSnapshotsResult = Schema.Struct({
+  baseSnapshots: Schema.Array(SandboxBaseSnapshot),
+});
+export type SandboxListBaseSnapshotsResult = typeof SandboxListBaseSnapshotsResult.Type;
+
+export const SandboxBakeBaseSnapshotInput = Schema.Struct({
+  providerId: Schema.optionalKey(SandboxProviderId),
+  projectId: Schema.optionalKey(ProjectId),
+  projectTitle: Schema.optionalKey(TrimmedNonEmptyString),
+  repoUrl: Schema.optionalKey(TrimmedNonEmptyString),
+  branch: Schema.optionalKey(TrimmedNonEmptyString),
+  installCommand: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(1024))),
+  spec: Schema.optionalKey(SandboxSpec),
+});
+export type SandboxBakeBaseSnapshotInput = typeof SandboxBakeBaseSnapshotInput.Type;
+
+export const SandboxBakeBaseSnapshotResult = Schema.Struct({
+  baseSnapshot: SandboxBaseSnapshot,
+});
+export type SandboxBakeBaseSnapshotResult = typeof SandboxBakeBaseSnapshotResult.Type;
 
 export const SandboxIdInput = Schema.Struct({
   sandboxId: SandboxId,
@@ -360,6 +456,7 @@ export class SandboxError extends Schema.TaggedError<SandboxError>()("SandboxErr
     "resume",
     "destroy",
     "snapshot",
+    "bakeBaseSnapshot",
     "reconcile",
     "test",
   ]),

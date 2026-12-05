@@ -26,7 +26,7 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 
-import { useComposerDraftStore, type DraftId } from "../composerDraftStore";
+import { composerTargetKey, useComposerDraftStore, type DraftId } from "../composerDraftStore";
 import { EnvironmentMachineIcon } from "./EnvironmentMachineIcon";
 import { useProject, useThreadShellsForProjectRefs } from "../state/entities";
 import {
@@ -875,6 +875,9 @@ export const BranchToolbar = memo(function BranchToolbar({
               repoUrl={activeProject?.repositoryIdentity?.locator.remoteUrl}
               branch={activeThreadBranchOverride}
               threadId={threadId}
+              draftTargetKey={composerTargetKey(draftId ?? threadRef)}
+              sourceCwd={activeWorktreePath ?? activeProject?.workspaceRoot}
+              isGitRepo={showGitControls}
               onEnvironmentChange={onEnvironmentChange}
             />
           ) : null}

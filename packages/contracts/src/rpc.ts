@@ -437,12 +437,16 @@ import {
   ProviderConsumeResetCreditResult,
 } from "./providerUsageLimits.ts";
 import {
+  SandboxBakeBaseSnapshotInput,
+  SandboxBakeBaseSnapshotResult,
   SandboxCreateInput,
   SandboxCreateResult,
   SandboxDestroyInput,
   SandboxDestroyResult,
   SandboxError,
   SandboxIdInput,
+  SandboxListBaseSnapshotsInput,
+  SandboxListBaseSnapshotsResult,
   SandboxListInput,
   SandboxListResult,
   SandboxPauseResult,
@@ -642,6 +646,8 @@ export const WS_METHODS = {
   sandboxResume: "sandbox.resume",
   sandboxDestroy: "sandbox.destroy",
   sandboxSnapshot: "sandbox.snapshot",
+  sandboxListBaseSnapshots: "sandbox.listBaseSnapshots",
+  sandboxBakeBaseSnapshot: "sandbox.bakeBaseSnapshot",
   sandboxReconcile: "sandbox.reconcile",
   sandboxTestProvider: "sandbox.testProvider",
 
@@ -2351,6 +2357,18 @@ const WsSandboxSnapshotRpc = Rpc.make(WS_METHODS.sandboxSnapshot, {
   error: Schema.Union([SandboxError, EnvironmentAuthorizationError]),
 });
 
+const WsSandboxListBaseSnapshotsRpc = Rpc.make(WS_METHODS.sandboxListBaseSnapshots, {
+  payload: SandboxListBaseSnapshotsInput,
+  success: SandboxListBaseSnapshotsResult,
+  error: Schema.Union([SandboxError, EnvironmentAuthorizationError]),
+});
+
+const WsSandboxBakeBaseSnapshotRpc = Rpc.make(WS_METHODS.sandboxBakeBaseSnapshot, {
+  payload: SandboxBakeBaseSnapshotInput,
+  success: SandboxBakeBaseSnapshotResult,
+  error: Schema.Union([SandboxError, EnvironmentAuthorizationError]),
+});
+
 const WsSandboxReconcileRpc = Rpc.make(WS_METHODS.sandboxReconcile, {
   payload: SandboxReconcileInput,
   success: SandboxReconcileResult,
@@ -2994,6 +3012,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsSandboxResumeRpc,
   WsSandboxDestroyRpc,
   WsSandboxSnapshotRpc,
+  WsSandboxListBaseSnapshotsRpc,
+  WsSandboxBakeBaseSnapshotRpc,
   WsSandboxReconcileRpc,
   WsSandboxTestProviderRpc,
   WsSubscribeServerConfigRpc,
