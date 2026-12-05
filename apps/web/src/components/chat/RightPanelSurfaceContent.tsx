@@ -72,6 +72,8 @@ export function RightPanelSurfaceContent(props: {
   readonly threadRef: ScopedThreadRef;
   readonly environmentId: EnvironmentId;
   readonly visible: boolean;
+  readonly maximized?: boolean;
+  readonly onRequestMaximize?: (() => void) | undefined;
   readonly composerDraftTarget: ScopedThreadRef | DraftId;
   readonly keybindings: ResolvedKeybindingsConfig;
   readonly previewScripts: ReadonlyArray<ProjectScript> | undefined;
@@ -125,6 +127,8 @@ export function RightPanelSurfaceContent(props: {
             composerDraftTarget={props.composerDraftTarget}
             workspaceMutationId={props.workspaceRevision}
             visible={visible}
+            {...(props.maximized !== undefined ? { maximized: props.maximized } : {})}
+            {...(props.onRequestMaximize ? { onRequestMaximize: props.onRequestMaximize } : {})}
           />
         </Suspense>
       );
@@ -184,6 +188,13 @@ export function RightPanelSurfaceContent(props: {
           )}
           composerDraftTarget={props.composerDraftTarget}
           onBack={pullRequest.onBack}
+          {...(props.maximized !== undefined ? { maximized: props.maximized } : {})}
+          {...(props.onRequestMaximize
+            ? {
+                onGuideShown: props.onRequestMaximize,
+                onRequestMaximize: props.onRequestMaximize,
+              }
+            : {})}
         />
       );
     }

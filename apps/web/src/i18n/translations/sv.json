@@ -5937,7 +5937,7 @@
   "cae675e4fe1f0bae": ["återställs om ", ["duration"]],
   "57b9b005b24f55c5": "Oformaterad text",
   "d09775b3946ffc98": "Assembly",
-  "2e90146a23faa738": "Fråga vad som helst. @ filer, $ färdigheter, / kommandon",
+  "6caeb69cb883045b": "Planera, bygg, / för kommandon, @ för kontext",
   "33d049d4935616a6": "Snabbmeny",
   "e692e031f82cd6d3": "Redigerare",
   "9cabf6351248fa9d": "Öppna i redigerare",
@@ -6928,6 +6928,8 @@
       }
     ]
   ],
+  "5392c84cf297e125": "Öppna granskning i hel panel",
+  "56bfb4e53625d7e8": "Granska ändringar i hel panel",
   "af9108e599eef9ba": "Dölj filträd",
   "58087f17fa326f0f": "Visa filträd",
   "0940e342864b9ff4": "Visar spårade ändringar. Ospårade ändringar kunde inte läsas in. Uppdatera för att försöka igen.",
@@ -6955,8 +6957,12 @@
     ]
   ],
   "311f529785cd0043": "Visa testfiler",
-  "5b7b7366f302e12a": "Ändra storlek på ändrade filer",
   "9223c987b1aa4fd1": [["section"], "-filer"],
+  "9a990718d43b3715": "Föregående fil",
+  "dc4c55cea73a717b": "Nästa fil",
+  "e92e5e418cebaf3e": "Diff-alternativ",
+  "bf5cea094cd09441": "Läser in fildiff...",
+  "5b7b7366f302e12a": "Ändra storlek på ändrade filer",
   "3e9ddb26c2c59bcc": "Ändringar",
   "d293587abc871e7c": "Ej committat",
   "8f3906e1adcda127": "Senaste omgången",
@@ -6978,10 +6984,18 @@
   "9cc4c84be333328c": "Inga matchande refs.",
   "98ff214e63fcf542": "Automatisk",
   "e5463739226a8465": "Bara fjärrgren",
+  "f2779bf3dd10a33d": "Granska",
   "91d60479372e2ffe": "Välj en tråd för att granska omgångarnas diffar.",
   "5ddb7a524b64a923": "Omgångsdiffar är inte tillgängliga eftersom projektet inte är ett git-repo.",
   "bc426d9d8f686f71": "Inga slutförda omgångar än.",
   "2c7dd1701c1e4878": "Leverantören sparade filinnehåll utan diff.",
+  "c6f9bb1c747cc0f0": "Bryt rader",
+  "d9bb5198dee0cfb9": "Dölj ändringar av blanksteg",
+  "17c95978a968c151": "Dölj testfiler",
+  "674bd7b3ce5d3fa1": "Visa fillista",
+  "97107cad02a2eaeb": "Uppdatera diff",
+  "f6725a89e6496b8d": "Öppna fil",
+  "19d2c04019b24807": "Visad",
   "7af7238975f15a8f": "Läser in kod...",
   "0b9f7b7a24d4faf3": ["Dator, ", ["label"]],
   "6d1ddb14a32cd331": "T3 Code-miljö",
@@ -7702,6 +7716,7 @@
   "f95dc5670367329e": "behöver godkännande",
   "89d8a5ccb300286d": "behöver input",
   "d619870e078d6648": "körs",
+  "009cca2f3dd7fb4d": "Chatt",
   "b89d7e6572690055": "Öppna en yta",
   "2793dc72905c1a3f": "Öppna webbläsaren i en profil",
   "59e0c9a6a91c48b9": ["Stäng ", ["title"]],
@@ -9436,6 +9451,8 @@
   "5ab6871c01dee1db": "Skriv ditt eget svar eller lämna tomt för att använda det valda alternativet",
   "dda50387fe076103": "Välj ett projekt ovan för att starta en tråd",
   "94722bcbd8fb621e": "Aktivera en leverantör i Inställningar för att skicka ett meddelande",
+  "4d1ff56afdc99f5d": ["Vad vill du arbeta med i ", ["project"], "?"],
+  "c290f9fae2eb3fe7": "Vad vill du arbeta med?",
   "aa043d5d3cbc027c": "Använd föreslagen prompt",
   "1729510a38d64340": "Live-transkribering",
   "f8f53a7be3e36bb7": [
@@ -9600,8 +9617,6 @@
   "5247616dc4bf5c38": "Av",
   "d8f19562174b57a4": "Alternativ",
   "3fbd7249c987df12": "Ansträngning",
-  "0ed645b93e33d0b7": "Snabb",
-  "12cf096dc7f93d43": "Standard",
   "1ed68d1bf9db2d7a": "Inga ansträngningsnivåer",
   "c4a614427d045f96": "Avbryt",
   "b4707ca271ed6492": "Avböj",
@@ -9648,6 +9663,7 @@
   ],
   "6535a3ef7ba9a4f6": ["Klicka för att köa, ", ["modifier"], "-klicka för att styra om"],
   "5bd30d8401172eb3": ["Sammanfatta ", ["tokens"], " token historik och skicka sedan"],
+  "3783b128bc59e4b3": "Skapa",
   "b0ddc339e97e7f96": ["Komprimera ", ["tokens"], " token historik innan du skickar"],
   "5f76b92791b4a117": ["Nästa sändning behåller alla ", ["tokens"], " token."],
   "9019ea486c8c2827": ["Nästa sändning komprimerar ", ["tokens"], " token först."],
@@ -9754,7 +9770,6 @@
   "afdcf9a76edcdcff": [["additions"], " tillägg, ", ["deletions"], " borttagningar"],
   "4c363d865e9f082e": "Välj ett projekt",
   "348af08b0abfeedd": "Lägg till ett projekt",
-  "1bbfd30a652f7e0f": "eller starta utan projekt",
   "f003a9f95602d5f5": [
     {
       "i": 1,
@@ -9763,8 +9778,6 @@
     " för att starta"
   ],
   "99c183d2407cd36d": "Lägg till ett projekt för att starta",
-  "90f531e74be9f1ea": ["Vad ska vi bygga i ", ["project"], "?"],
-  "e89f7d6b263386e0": "Vad ska vi bygga?",
   "2c283e575bd29741": "Media",
   "b03fcaabf3fbb5a4": "Visa skärmbild",
   "f25f86888fdd2484": "Visa tillgänglighets-JSON",
@@ -9952,6 +9965,25 @@
     "…"
   ],
   "c3e8cd9bf44e2f43": "Visar det som lästes tidigare.",
+  "0ed645b93e33d0b7": "Snabb",
+  "48ae0e164a5bbf1b": ["Add ", ["model"], " to loadout"],
+  "75f3511ecc64c3eb": "Add to loadout",
+  "7f1840dd70f0f02b": ["Reorder ", ["model"]],
+  "d7ed4bbe19b84933": ["Modell: ", ["name"]],
+  "a08041ce01ad26cd": "Sök modeller",
+  "7396d44bd1e6a2d7": "Clear search",
+  "245c4473a9c5c88f": "Modeller",
+  "9c02cb24883723b8": "Ny",
+  "a5d51b53f63b90d8": ["Remove ", ["model"], " from loadout"],
+  "70eaec46df76b31a": "In loadout (click to remove)",
+  "fb5da2e7b41533ea": ["Konfigurera ", ["provider"]],
+  "b89a621d9a9fe022": "Öppna leverantörskonfiguration",
+  "5c07d8f2e865bc06": "Inte tillgänglig",
+  "d75c4a2c1a6888e6": "No models found",
+  "8f4b002bbd0592a6": "No models in loadout. Type to search or click Edit.",
+  "1b4fa45dbaca4b1d": "Leverantörsinställningar",
+  "5616d40cda5d184b": "Edit",
+  "a81657a80a5d8e0e": "Cycle effort",
   "40feda290b02e463": ["Språk: ", ["language"]],
   "851e344cd1d660bb": "Inaktivera radbrytning",
   "7680872380257a67": "Bryt rader",
@@ -10104,15 +10136,10 @@
   ],
   "5e304d3afa0b58f1": "Avbröts av en omstyrning",
   "a060187e70ab99ff": "Ny modell",
-  "9c02cb24883723b8": "Ny",
   "6be60e9733a1cef6": "Ta bort från favoriter",
   "3cd02de4e4cc8443": "Lägg till i favoriter",
-  "5c07d8f2e865bc06": "Inte tillgänglig",
   "d0caab10e0d663f5": ["Modell ", ["label"]],
-  "fb5da2e7b41533ea": ["Konfigurera ", ["provider"]],
-  "b89a621d9a9fe022": "Öppna leverantörskonfiguration",
   "d410bd202b803e05": "Favoriter",
-  "d7ed4bbe19b84933": ["Modell: ", ["name"]],
   "2ca3de6595dfc9f1": [
     ["provider"],
     " är inte tillgänglig i den här tråden. Starta en ny tråd för att byta leverantör."
@@ -10134,7 +10161,6 @@
   "08434be2072a0dad": "Inga favoriter än",
   "a6979d1580d6e58e": "Söker projektmodeller...",
   "1c0ea80db888744e": "Inga modeller hittades",
-  "1b4fa45dbaca4b1d": "Leverantörsinställningar",
   "573648d51e8407c4": [["label"], ": Inaktiverad i inställningarna."],
   "4133fd562fbb0859": [["label"], ": Inte tillgänglig. ", ["message"]],
   "bb351f81dd72771f": [["label"], ": Begränsad. ", ["message"]],
@@ -10497,6 +10523,7 @@
   "b4d3e3d43fd03323": "Disk",
   "76e2fbdd0af19a6b": [["free"], " ledigt"],
   "b1f5101e4ce5006d": "Där T3 Code sparar sina data och worktrees",
+  "191733cdbbea0571": "More",
   "8ab1235557b08956": "Välj vad som ska visas",
   "f3e7ef7251a8e6f4": "Tillagd i inmatningsfältet",
   "14f9582ca9470f21": "Uppgiften finns i inmatningsfältet. Läs igenom den och skicka sedan.",
@@ -10647,6 +10674,18 @@
   ],
   "159ddd0d146a0f22": "Bevakar: agenten vaknar när kontrollerna är klara, någon kommenterar eller grenen får konflikter. Klicka för att sluta.",
   "1cbc8b5db51b4c77": "Merga",
+  "c954d928f9ff2cd3": ["On ", ["project"]],
+  "6609b7bf976b5423": "Customize thread details",
+  "31c7c4bab4449e00": "Hide thread details",
+  "c338778d2a2e9ed3": "Workspace views",
+  "b0e84e35de44a0c3": "Terminal",
+  "7f293b2001d3c37d": "Browser",
+  "cdf1acc35d738b49": "Device",
+  "645b5f906101bec1": "Linked items",
+  "ada7b9a4d96959d2": "Tråd",
+  "c685eeddf21cae8d": "Open tabs",
+  "1d61efcd698525ee": "Customize thread details",
+  "87133e5919e01ef7": "Hide thread details",
   "9f6da3c4955bdd3a": "Inte påbörjad",
   "8e87a705b94895b2": "Pågår",
   "923f23c203c37117": "Uppgifter",
@@ -12176,8 +12215,40 @@
   "b69b7d542a6b90d3": "Försök läsa in diffen igen",
   "77b6eadd6d957a32": "Partiell diffförhandsvisning",
   "d0cb6c38a4897276": "Den här filen är för stor för att visas i sin helhet. Antalen inkluderar alla ändringar.",
+  "5ada4dd68270c9ff": "Tillagd",
+  "a994d4e4accede16": "Borttagen",
+  "5796d94c638231e7": "Omdöpt",
+  "d1358a12d37ed061": "Ändrad",
+  "fa327bfae95210d9": "Visad",
+  "33fc5bb6177811ae": "Sortera ändrade filer",
+  "df53d06f99cf4778": "Sortera filer",
+  "38f6f5fc9d956252": "Dölj filfilter",
+  "88e9bcc48e0e7c11": "Filtrera filer",
   "0b4cc8a51ae0f25f": "Fäll ihop alla mappar",
   "da8a86d407f89058": "Fäll ut alla mappar",
+  "2d0ecc83e3b134a3": [["viewed"], "/", ["total"], " visade"],
+  "2c0675cc4a73fd46": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " ändrad fil"],
+        "other": [["count"], " ändrade filer"]
+      }
+    ]
+  ],
+  "910c3c7b1ae82fa5": "Format för fillista",
+  "dd17e16487b08617": "Trädvy",
+  "03b37e217c7845b6": "Platt lista",
+  "ecac4cd5ce843c5c": "Byt till platt lista",
+  "17140b24a9eae174": "Byt till trädvy",
+  "66a0605f9c80f60e": "Filtrera filer...",
+  "977dc9dcf9c6d740": "Filtrera ändrade filer",
+  "21075446120d457a": "Rensa filfilter",
+  "b5d5259c2431bcfe": "Flest ändringar",
+  "204167c06dc9fb6e": "Status",
+  "bc6cbf9d0a6b0fb3": "Inga filer matchar filtret.",
+  "ed8641f5acb095e1": "Inga ändrade filer.",
   "7e23a7462deca63c": "Borttagen",
   "9aea542ec6a53fc9": "Tillagd",
   "3f2254956e8df58c": "Visa Mermaid-källa",
@@ -13688,7 +13759,6 @@
   "0e7b7ed3ae845fce": "Det här antalet täcker bara en del av ändringen",
   "c9ad21889a59a7f5": "En del av den här diffen visades inte",
   "8a52f98a7c002b34": "Radkommentarer skrivs utifrån hela ändringen",
-  "e92e5e418cebaf3e": "Diff-alternativ",
   "e6aa7d6cb8c10fb1": [
     "Läser in diff för ",
     [
@@ -13716,19 +13786,7 @@
     " har inga filändringar."
   ],
   "3d254f51c3c13c52": "Den här commiten har inga filändringar.",
-  "dfe5565a158d0542": "Konversationer som inte finns i den aktuella diffen",
-  "4133604b272aa20f": "Konversationer som inte finns i den diff som lästs in hittills",
-  "bd862e2901e43c32": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " konversation"],
-        "other": [["count"], " konversationer"]
-      }
-    ]
-  ],
-  "050b22cc7940fd2c": "Ändra storlek på PR-kodfiler",
+  "376c1a919cb09310": "Läs in fler filer",
   "c55f7505a683844c": [
     "Filer i ",
     [
@@ -13743,7 +13801,19 @@
     " #",
     ["number"]
   ],
-  "376c1a919cb09310": "Läs in fler filer",
+  "dfe5565a158d0542": "Konversationer som inte finns i den aktuella diffen",
+  "4133604b272aa20f": "Konversationer som inte finns i den diff som lästs in hittills",
+  "bd862e2901e43c32": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " konversation"],
+        "other": [["count"], " konversationer"]
+      }
+    ]
+  ],
+  "050b22cc7940fd2c": "Ändra storlek på PR-kodfiler",
   "f028016069ad2196": "Kunde inte läsa in den här diffen.",
   "f989a9f66f567019": "Ingen textdiff för den här filen.",
   "74edce5ae54a0c49": "Diffen är för stor för att visas.",
@@ -13766,8 +13836,6 @@
   "d01be46a5dda7091": "Värden höll inne en del av den här diffen: en binär fil eller en ändring som är för stor för att visas direkt.",
   "0af8911d9ea884e3": "En kommentar är knuten till hela ändringen, så byt till Alla commits för att skriva en.",
   "41997756eb5309f0": "Diff-alternativ",
-  "d9bb5198dee0cfb9": "Dölj ändringar av blanksteg",
-  "c6f9bb1c747cc0f0": "Bryt rader",
   "cc988b75573bfe24": "Staplad",
   "1ca9279177fc7377": "Delad",
   "17767b6a57f72117": [
@@ -15471,7 +15539,6 @@
   "2c2a108aee32383b": ["Laddar ned ", ["name"]],
   "cdcb2966c3be8c9f": ["Förbereder ", ["name"]],
   "616ec985c9a18180": ["Lägg till ", ["name"]],
-  "5ada4dd68270c9ff": "Tillagd",
   "74c9bbb10516e2f7": "Lägg till",
   "25a62c0f3cb82bf9": "Välj en agent",
   "38c1697744ef934b": "Ange manuellt",
@@ -17349,6 +17416,8 @@
   "b0b7de4348cbbed4": "Inmatningsfält: värd",
   "2b3e2ac45686413a": "Inmatningsfält: växla värd",
   "bd193e3c7d88a4b3": "Inmatningsfält: ansträngning",
+  "6ea657c582547111": "Composer: Cycle Effort",
+  "dd70f61f9580bec2": "Composer: Toggle Fast Mode",
   "1d680532b84734ad": "Inmatningsfält: öka ansträngning",
   "30a5cf136d6077d4": "Inmatningsfält: minska ansträngning",
   "79ebd059191bd73e": "Inmatningsfält: läge",
@@ -17720,6 +17789,42 @@
   "9c44d877725e13a7": "Anslut till din server från din telefon eller surfplatta.",
   "a70037f5ab490816": ["Länk till ", ["store"]],
   "cdcdc54a444a3636": "Skanna med telefonens kamera.",
+  "713e62905a105d79": "Snabb",
+  "67376243fcdf3ba7": [["model"], ", slot ", ["slot"], ". Configure options or drag to reorder."],
+  "f5112943cfd414cc": "In loadout",
+  "ef05068a673bb38f": ["Drag ", ["model"], " into loadout"],
+  "8e43f288f8061b17": ["Configure ", ["provider"]],
+  "dd78c97fd60292ff": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Show ", ["count"], " older"],
+        "other": ["Show ", ["count"], " older"]
+      }
+    ]
+  ],
+  "fad6b615845dd8a4": "Loadout is full",
+  "daa80f668c79575e": [
+    "Remove a model or drag this model onto a slot to replace it (max ",
+    ["max"],
+    ")."
+  ],
+  "528080e04a4d4954": "Default",
+  "92a826c2936bbe75": "No configurable options for this model.",
+  "01a07a3e26c3af43": "Make default",
+  "2b63223187bdc182": "Default for new threads",
+  "35345bc9952eedf6": "Remove",
+  "f836e24a86a6a36a": "Ersätt",
+  "fc40fbd2dffe0f32": "Default",
+  "406dce5943e30a58": "Släpp modell här",
+  "5f473ed77cc5373f": "Tom",
+  "d3a82804818fd7c6": "Default models",
+  "8301c15e942b5a11": "Dra för att ändra ordning, eller klicka på en plats för att konfigurera.",
+  "27091de2600459fa": "Reset to automatic",
+  "a91554ae06c947c1": "Manage providers",
+  "69ea23fc41b3f5b4": "No providers available on this environment yet.",
+  "91bccaef24c10509": "This connection lacks permission to change settings on the selected environment.",
   "3f2d35c74165d3fb": [
     "Vi rekommenderar inte att du hanterar flera ",
     {
@@ -18081,7 +18186,6 @@
   "8b47a54db7cec7b7": ["Användningsåtkomst för ", ["provider"]],
   "35ec87449559ba42": "Konfiguration",
   "7785b9c923092c58": "Körmiljö",
-  "245c4473a9c5c88f": "Modeller",
   "e141c49816ed7a1f": "Åsidosatt för det här projektet",
   "efdd729d1ffcfa07": [
     "Autentiserad som",
@@ -20175,7 +20279,6 @@
   "9b4cb2120752a649": "Ta bort inaktiva roterade loggfiler efter så här många dagar. Aktuella loggar behålls.",
   "80d58a3fd4e4212a": "Projekt",
   "de770505be25f1ff": "Mapp",
-  "ada7b9a4d96959d2": "Tråd",
   "3c0300c97b7abfeb": [
     {
       "i": 1,
@@ -20276,7 +20379,6 @@
     ]
   ],
   "62ed9af1f3e53073": "Spara och fortsätt",
-  "a08041ce01ad26cd": "Sök modeller",
   "9ad488fdfbc6d6b0": ["Kunde inte läsa in modeller för ", ["name"]],
   "58515932773d9d0e": ["Modeller för ", ["name"]],
   "b396d0685d40620a": "Modellistan kunde inte läsas in.",
@@ -21026,9 +21128,9 @@
   "a1b1741582304d10": "Projektet har ingen utcheckning i den här miljön.",
   "0ece23c84a555473": "Utcheckningens miljö är inte längre tillgänglig.",
   "236a3358c0e50ed0": "Allmänt",
-  "009cca2f3dd7fb4d": "Chatt",
   "057b5e3a90013be0": "Diffar och pull requests",
   "6cc80e231e32f6d3": "Kortkommandon",
+  "46854bd48fdb56a6": "Default models",
   "c1d65ff684515b18": "Schemalagda uppgifter",
   "6d094f19f872ffda": "Verktyg",
   "d539069ef50b4453": "Versionshantering och ärenden",
@@ -21039,6 +21141,7 @@
   "65be55ab7a5695a0": "Labs",
   "b9048fe222bb7936": "Om",
   "c9fdb65e43b1029c": "Röst",
+  "0ed1cd287d0f12dd": "Models",
   "b9bb3d505fb6423f": "Versioner och ärenden",
   "b5833e5aa46f8faa": "Delning och åtkomst",
   "aba29d437ae25c42": "Inställningar",
@@ -21121,6 +21224,8 @@
   "5d7351a5d05c8872": "Testa modell",
   "4ee4305040332225": "testa röst tal modell transkribering igenkänning",
   "6038bf222888a552": "sidofält inaktivitet dagar ingen aktivitet automatiskt",
+  "88d0e077a3f97701": "Model loadout",
+  "448a7f00fe03f87e": "default models loadout picker effort fast favorites",
   "94f4f71d712505e4": "claude kontext komprimering inaktiv cache token användning sammanfattning återuppta",
   "3792d438dd71b999": "pull request merge stängd automatiskt sidofält",
   "6481013eafb34fdb": "pull request inaktivitet markera som klar automatiskt merge stäng sidofält",
@@ -22168,7 +22273,6 @@
   "8a51da6d48b38844": "Cacheskrivning",
   "0d0ebe731397aaf5": "Utdata",
   "d1d1a52cef61e4ec": "Standard",
-  "713e62905a105d79": "Snabb",
   "b451c62a2d45932a": "Ultrasnabb",
   "f8bfe6b9e3a7d662": [
     ["target"],

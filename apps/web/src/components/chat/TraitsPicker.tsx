@@ -291,6 +291,59 @@ export function getReasoningTraitStep(input: {
   return change?.modelOptions ? { prompt: change.prompt, modelOptions: change.modelOptions } : null;
 }
 
+export function getFastTraitToggle(input: {
+  provider: ProviderDriverKind;
+  instanceId: ProviderInstanceId;
+  model: string;
+  models: ReadonlyArray<ServerProviderModel>;
+  modelOptions: ProviderOptions | undefined;
+  reportedModelSelection: ModelSelection | null | undefined;
+  includePlanAgent?: boolean | undefined;
+}): ReadonlyArray<ProviderOptionSelection> | null {
+  const selected = getSelectedTraits(
+    input.provider,
+    input.models,
+    input.model,
+    "none",
+    input.modelOptions,
+    false,
+    input.includePlanAgent,
+  );
+  if (selected.modelIsUnavailable) return null;
+  if (selected.fastModeDescriptor) {
+    return (
+      buildProviderOptionSelectionsFromDescriptors(
+        replaceDescriptorCurrentValue(
+          selected.descriptors,
+          selected.fastModeDescriptor.id,
+          selected.fastModeDescriptor.currentValue !== true,
+        ),
+      ) ?? []
+    );
+  }
+  const serviceTier = selected.selectDescriptors.find(
+    (descriptor) => descriptor.id === "serviceTier",
+  );
+  if (!serviceTier) return null;
+  const choices = selectableProviderOptionChoices(serviceTier);
+  const fastChoice = choices.find((option) => option.id === "fast" || option.label === "Fast");
+  const standardChoice = choices.find(
+    (option) => option.id === "default" || option.label === "Standard" || option.label === "Normal",
+  );
+  if (!fastChoice || !standardChoice) return null;
+  const current = getDescriptorStringValue(
+    serviceTier,
+    { instanceId: input.instanceId, model: input.model, options: input.modelOptions ?? [] },
+    input.reportedModelSelection,
+  );
+  const nextId = current === fastChoice.id ? standardChoice.id : fastChoice.id;
+  return (
+    buildProviderOptionSelectionsFromDescriptors(
+      replaceDescriptorCurrentValue(selected.descriptors, serviceTier.id, nextId),
+    ) ?? []
+  );
+}
+
 export interface TraitsMenuContentProps {
   provider: ProviderDriverKind;
   instanceId?: ProviderInstanceId;

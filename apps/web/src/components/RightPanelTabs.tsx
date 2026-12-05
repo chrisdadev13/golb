@@ -143,6 +143,7 @@ export interface RightPanelTabsProps {
   defaultWidth?: number;
   inlineSize?: PreviewPanelInlineSize;
   layoutControls?: ReactNode;
+  onBackToChat?: () => void;
   selectionScope?: string | null;
   surfaces: readonly RightPanelSurface[];
   environmentId: EnvironmentId | null;
@@ -1631,6 +1632,12 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
         )}
         data-right-panel-tabbar
       >
+        {props.maximized && props.onBackToChat ? (
+          <Button variant="ghost-muted" size="compact" onClick={props.onBackToChat}>
+            <ChevronLeft />
+            {messages(msg("Chat"))}
+          </Button>
+        ) : null}
         <div ref={attachTabStrip} className="flex h-full min-w-0 flex-1 items-center gap-1">
           <ScrollArea
             radius="none"

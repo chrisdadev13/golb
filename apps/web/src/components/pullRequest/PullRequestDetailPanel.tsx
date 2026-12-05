@@ -393,6 +393,8 @@ export function PullRequestDetailPanel({
   onBack,
   onSelectPullRequest,
   onGuideShown,
+  maximized = false,
+  onRequestMaximize,
   revealUrl,
   onRevealSettled,
   initialTab = "summary",
@@ -421,6 +423,8 @@ export function PullRequestDetailPanel({
   composerDraftTarget?: ScopedThreadRef | DraftId;
   onBack?: (() => void) | undefined;
   onGuideShown?: (() => void) | undefined;
+  maximized?: boolean;
+  onRequestMaximize?: (() => void) | undefined;
   /** A clicked link into this pull request, waiting to be shown. */
   revealUrl?: string | undefined;
   /** Reports the link it was given shown or missing, so a newer link stays pending. */
@@ -503,6 +507,7 @@ export function PullRequestDetailPanel({
   const selectTab = (next: PullRequestDetailTab) => {
     if (tabOnPage) useGuideRunStore.getState().showPageDetailTab(guideKey, next);
     else setTab(next);
+    if (next === "code") onRequestMaximize?.();
     onTabChange?.(next);
   };
   const [timelineOrder, setTimelineOrder] = useState<"newest" | "oldest">("newest");
@@ -2381,6 +2386,8 @@ export function PullRequestDetailPanel({
                     revealRequest={codeRevealRequest}
                     revealUrl={tab === "code" ? revealUrl : undefined}
                     onRevealSettled={settleReveal}
+                    maximized={maximized}
+                    {...(onRequestMaximize ? { onRequestMaximize } : {})}
                   />
                 </Suspense>
               </div>

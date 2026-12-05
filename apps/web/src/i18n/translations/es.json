@@ -5976,7 +5976,7 @@
   "cae675e4fe1f0bae": ["se restablece en ", ["duration"]],
   "57b9b005b24f55c5": "Texto sin formato",
   "d09775b3946ffc98": "Assembly",
-  "2e90146a23faa738": "Pregunta lo que quieras. @ archivos, $ skills, / comandos",
+  "6caeb69cb883045b": "Planifica, construye, / para comandos, @ para contexto",
   "33d049d4935616a6": "Menú contextual",
   "e692e031f82cd6d3": "Editor",
   "9cabf6351248fa9d": "Abrir en el editor",
@@ -6989,6 +6989,8 @@
       }
     ]
   ],
+  "5392c84cf297e125": "Abrir revisión en panel completo",
+  "56bfb4e53625d7e8": "Revisar cambios en panel completo",
   "af9108e599eef9ba": "Ocultar árbol de archivos",
   "58087f17fa326f0f": "Mostrar árbol de archivos",
   "0940e342864b9ff4": "Se muestran los cambios con seguimiento. No se pudieron cargar los cambios sin seguimiento. Actualiza para reintentarlo.",
@@ -7016,8 +7018,12 @@
     ]
   ],
   "311f529785cd0043": "Mostrar archivos de prueba",
-  "5b7b7366f302e12a": "Cambiar el tamaño de los archivos de Cambios",
   "9223c987b1aa4fd1": ["Archivos de ", ["section"]],
+  "9a990718d43b3715": "Archivo anterior",
+  "dc4c55cea73a717b": "Archivo siguiente",
+  "e92e5e418cebaf3e": "Opciones del diff",
+  "bf5cea094cd09441": "Cargando diff del archivo...",
+  "5b7b7366f302e12a": "Cambiar el tamaño de los archivos de Cambios",
   "3e9ddb26c2c59bcc": "Cambios",
   "d293587abc871e7c": "Sin commit",
   "8f3906e1adcda127": "Último turno",
@@ -7039,10 +7045,18 @@
   "9cc4c84be333328c": "No hay refs que coincidan.",
   "98ff214e63fcf542": "Automático",
   "e5463739226a8465": "Solo remota",
+  "f2779bf3dd10a33d": "Revisar",
   "91d60479372e2ffe": "Selecciona un hilo para inspeccionar los diffs de los turnos.",
   "5ddb7a524b64a923": "Los diffs de los turnos no están disponibles porque este proyecto no es un repositorio git.",
   "bc426d9d8f686f71": "Aún no hay turnos completados.",
   "2c7dd1701c1e4878": "El proveedor registró el contenido del archivo sin un diff.",
+  "c6f9bb1c747cc0f0": "Ajustar líneas",
+  "d9bb5198dee0cfb9": "Ocultar cambios de espacios en blanco",
+  "17c95978a968c151": "Ocultar archivos de prueba",
+  "674bd7b3ce5d3fa1": "Mostrar lista de archivos",
+  "97107cad02a2eaeb": "Actualizar diff",
+  "f6725a89e6496b8d": "Abrir archivo",
+  "19d2c04019b24807": "Visto",
   "7af7238975f15a8f": "Cargando código...",
   "0b9f7b7a24d4faf3": ["Máquina, ", ["label"]],
   "6d1ddb14a32cd331": "Entorno de T3 Code",
@@ -7764,6 +7778,7 @@
   "f95dc5670367329e": "necesita aprobación",
   "89d8a5ccb300286d": "necesita respuesta",
   "d619870e078d6648": "en curso",
+  "009cca2f3dd7fb4d": "Chat",
   "b89d7e6572690055": "Abrir una vista",
   "2793dc72905c1a3f": "Abrir el navegador en un perfil",
   "59e0c9a6a91c48b9": ["Cerrar ", ["title"]],
@@ -9480,6 +9495,8 @@
   "5ab6871c01dee1db": "Escribe tu propia respuesta o déjalo en blanco para usar la opción seleccionada",
   "dda50387fe076103": "Elige un proyecto arriba para iniciar un hilo",
   "94722bcbd8fb621e": "Activa un proveedor en Ajustes para enviar un mensaje",
+  "4d1ff56afdc99f5d": ["¿En qué quieres trabajar en ", ["project"], "?"],
+  "c290f9fae2eb3fe7": "¿En qué quieres trabajar?",
   "aa043d5d3cbc027c": "Usar el prompt sugerido",
   "1729510a38d64340": "Transcripción en directo",
   "f8f53a7be3e36bb7": [
@@ -9644,8 +9661,6 @@
   "5247616dc4bf5c38": "Desactivado",
   "d8f19562174b57a4": "Opciones",
   "3fbd7249c987df12": "Esfuerzo",
-  "0ed645b93e33d0b7": "Rápido",
-  "12cf096dc7f93d43": "Estándar",
   "1ed68d1bf9db2d7a": "Sin niveles de esfuerzo",
   "c4a614427d045f96": "Cancelar",
   "b4707ca271ed6492": "Rechazar",
@@ -9692,6 +9707,7 @@
   ],
   "6535a3ef7ba9a4f6": ["Clic para poner en cola, ", ["modifier"], "-clic para redirigir"],
   "5bd30d8401172eb3": ["Resumir ", ["tokens"], " tokens del historial y enviar"],
+  "3783b128bc59e4b3": "Crear",
   "b0ddc339e97e7f96": ["Compactar ", ["tokens"], " tokens del historial antes de enviar"],
   "5f76b92791b4a117": ["El próximo envío conserva los ", ["tokens"], " tokens."],
   "9019ea486c8c2827": ["El próximo envío compacta primero ", ["tokens"], " tokens."],
@@ -9798,7 +9814,6 @@
   "afdcf9a76edcdcff": [["additions"], " adiciones, ", ["deletions"], " eliminaciones"],
   "4c363d865e9f082e": "Elige un proyecto",
   "348af08b0abfeedd": "Añade un proyecto",
-  "1bbfd30a652f7e0f": "o empieza sin proyecto",
   "f003a9f95602d5f5": [
     {
       "i": 1,
@@ -9807,8 +9822,6 @@
     " para empezar"
   ],
   "99c183d2407cd36d": "Añade un proyecto para empezar",
-  "90f531e74be9f1ea": ["¿Qué construimos en ", ["project"], "?"],
-  "e89f7d6b263386e0": "¿Qué construimos?",
   "2c283e575bd29741": "Multimedia",
   "b03fcaabf3fbb5a4": "Mostrar captura de pantalla",
   "f25f86888fdd2484": "Mostrar JSON de accesibilidad",
@@ -9992,6 +10005,25 @@
     "…"
   ],
   "c3e8cd9bf44e2f43": "Se muestra lo que se leyó antes.",
+  "0ed645b93e33d0b7": "Rápido",
+  "48ae0e164a5bbf1b": ["Add ", ["model"], " to loadout"],
+  "75f3511ecc64c3eb": "Add to loadout",
+  "7f1840dd70f0f02b": ["Reorder ", ["model"]],
+  "d7ed4bbe19b84933": ["Modelo: ", ["name"]],
+  "a08041ce01ad26cd": "Buscar modelos",
+  "7396d44bd1e6a2d7": "Clear search",
+  "245c4473a9c5c88f": "Modelos",
+  "9c02cb24883723b8": "Nuevo",
+  "a5d51b53f63b90d8": ["Remove ", ["model"], " from loadout"],
+  "70eaec46df76b31a": "In loadout (click to remove)",
+  "fb5da2e7b41533ea": ["Configurar ", ["provider"]],
+  "b89a621d9a9fe022": "Abrir la configuración del proveedor",
+  "5c07d8f2e865bc06": "No disponible",
+  "d75c4a2c1a6888e6": "No models found",
+  "8f4b002bbd0592a6": "No models in loadout. Type to search or click Edit.",
+  "1b4fa45dbaca4b1d": "Ajustes del proveedor",
+  "5616d40cda5d184b": "Edit",
+  "a81657a80a5d8e0e": "Cycle effort",
   "40feda290b02e463": ["Lenguaje: ", ["language"]],
   "851e344cd1d660bb": "Desactivar ajuste de línea",
   "7680872380257a67": "Ajustar líneas",
@@ -10143,15 +10175,10 @@
   ],
   "5e304d3afa0b58f1": "Cortado por una redirección",
   "a060187e70ab99ff": "Modelo nuevo",
-  "9c02cb24883723b8": "Nuevo",
   "6be60e9733a1cef6": "Quitar de favoritos",
   "3cd02de4e4cc8443": "Añadir a favoritos",
-  "5c07d8f2e865bc06": "No disponible",
   "d0caab10e0d663f5": ["Modelo ", ["label"]],
-  "fb5da2e7b41533ea": ["Configurar ", ["provider"]],
-  "b89a621d9a9fe022": "Abrir la configuración del proveedor",
   "d410bd202b803e05": "Favoritos",
-  "d7ed4bbe19b84933": ["Modelo: ", ["name"]],
   "2ca3de6595dfc9f1": [
     ["provider"],
     " no está disponible en este hilo. Inicia un hilo nuevo para cambiar de proveedor."
@@ -10173,7 +10200,6 @@
   "08434be2072a0dad": "Aún no hay favoritos",
   "a6979d1580d6e58e": "Buscando modelos del proyecto...",
   "1c0ea80db888744e": "No se encontraron modelos",
-  "1b4fa45dbaca4b1d": "Ajustes del proveedor",
   "573648d51e8407c4": [["label"], ": desactivado en los ajustes."],
   "4133fd562fbb0859": [["label"], ": no disponible. ", ["message"]],
   "bb351f81dd72771f": [["label"], ": limitado. ", ["message"]],
@@ -10532,6 +10558,7 @@
   "b4d3e3d43fd03323": "Disco",
   "76e2fbdd0af19a6b": [["free"], " libres"],
   "b1f5101e4ce5006d": "Donde T3 Code guarda sus datos y worktrees",
+  "191733cdbbea0571": "More",
   "8ab1235557b08956": "Elige qué mostrar",
   "f3e7ef7251a8e6f4": "Añadido al cuadro de mensaje",
   "14f9582ca9470f21": "La tarea está en el cuadro de mensaje. Revísala y envíala.",
@@ -10682,6 +10709,18 @@
   ],
   "159ddd0d146a0f22": "Siguiendo: el agente se activa cuando terminan las comprobaciones, alguien comenta o la rama tiene conflictos. Haz clic para dejar de seguir.",
   "1cbc8b5db51b4c77": "Fusionar",
+  "c954d928f9ff2cd3": ["On ", ["project"]],
+  "6609b7bf976b5423": "Customize thread details",
+  "31c7c4bab4449e00": "Hide thread details",
+  "c338778d2a2e9ed3": "Workspace views",
+  "b0e84e35de44a0c3": "Terminal",
+  "7f293b2001d3c37d": "Browser",
+  "cdf1acc35d738b49": "Device",
+  "645b5f906101bec1": "Linked items",
+  "ada7b9a4d96959d2": "Hilo",
+  "c685eeddf21cae8d": "Open tabs",
+  "1d61efcd698525ee": "Customize thread details",
+  "87133e5919e01ef7": "Hide thread details",
   "9f6da3c4955bdd3a": "Sin empezar",
   "8e87a705b94895b2": "En curso",
   "923f23c203c37117": "Tareas",
@@ -12230,8 +12269,40 @@
   "b69b7d542a6b90d3": "Reintentar la carga del diff",
   "77b6eadd6d957a32": "Vista previa parcial del diff",
   "d0cb6c38a4897276": "Este archivo es demasiado grande para mostrarlo completo. Los recuentos incluyen todos los cambios.",
+  "5ada4dd68270c9ff": "Añadido",
+  "a994d4e4accede16": "Eliminado",
+  "5796d94c638231e7": "Renombrado",
+  "d1358a12d37ed061": "Modificado",
+  "fa327bfae95210d9": "Visto",
+  "33fc5bb6177811ae": "Ordenar archivos modificados",
+  "df53d06f99cf4778": "Ordenar archivos",
+  "38f6f5fc9d956252": "Ocultar filtro de archivos",
+  "88e9bcc48e0e7c11": "Filtrar archivos",
   "0b4cc8a51ae0f25f": "Contraer todas las carpetas",
   "da8a86d407f89058": "Expandir todas las carpetas",
+  "2d0ecc83e3b134a3": [["viewed"], "/", ["total"], " vistos"],
+  "2c0675cc4a73fd46": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " archivo modificado"],
+        "other": [["count"], " archivos modificados"]
+      }
+    ]
+  ],
+  "910c3c7b1ae82fa5": "Formato de lista de archivos",
+  "dd17e16487b08617": "Vista de árbol",
+  "03b37e217c7845b6": "Lista plana",
+  "ecac4cd5ce843c5c": "Cambiar a lista plana",
+  "17140b24a9eae174": "Cambiar a vista de árbol",
+  "66a0605f9c80f60e": "Filtrar archivos...",
+  "977dc9dcf9c6d740": "Filtrar archivos modificados",
+  "21075446120d457a": "Limpiar filtro de archivos",
+  "b5d5259c2431bcfe": "Más cambios",
+  "204167c06dc9fb6e": "Estado",
+  "bc6cbf9d0a6b0fb3": "Ningún archivo coincide con el filtro.",
+  "ed8641f5acb095e1": "No hay archivos modificados.",
   "7e23a7462deca63c": "Eliminado",
   "9aea542ec6a53fc9": "Añadido",
   "3f2254956e8df58c": "Mostrar el código fuente de Mermaid",
@@ -13744,7 +13815,6 @@
   "0e7b7ed3ae845fce": "Este recuento solo cubre parte del cambio",
   "c9ad21889a59a7f5": "Parte de este diff no se mostró",
   "8a52f98a7c002b34": "Los comentarios de línea se escriben sobre el cambio completo",
-  "e92e5e418cebaf3e": "Opciones del diff",
   "e6aa7d6cb8c10fb1": [
     "Cargando el diff de la ",
     [
@@ -13772,19 +13842,7 @@
     " no tiene cambios en archivos."
   ],
   "3d254f51c3c13c52": "Este commit no tiene cambios en archivos.",
-  "dfe5565a158d0542": "Conversaciones que no están en el diff actual",
-  "4133604b272aa20f": "Conversaciones que no están en el diff cargado hasta ahora",
-  "bd862e2901e43c32": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " conversación"],
-        "other": [["count"], " conversaciones"]
-      }
-    ]
-  ],
-  "050b22cc7940fd2c": "Cambiar el tamaño de los archivos de código de la PR",
+  "376c1a919cb09310": "Cargar más archivos",
   "c55f7505a683844c": [
     "Archivos de la ",
     [
@@ -13799,7 +13857,19 @@
     " #",
     ["number"]
   ],
-  "376c1a919cb09310": "Cargar más archivos",
+  "dfe5565a158d0542": "Conversaciones que no están en el diff actual",
+  "4133604b272aa20f": "Conversaciones que no están en el diff cargado hasta ahora",
+  "bd862e2901e43c32": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " conversación"],
+        "other": [["count"], " conversaciones"]
+      }
+    ]
+  ],
+  "050b22cc7940fd2c": "Cambiar el tamaño de los archivos de código de la PR",
   "f028016069ad2196": "No se pudo cargar este diff.",
   "f989a9f66f567019": "No hay diff de texto para este archivo.",
   "74edce5ae54a0c49": "El diff es demasiado grande para mostrarlo.",
@@ -13822,8 +13892,6 @@
   "d01be46a5dda7091": "El host omitió parte de este diff: un archivo binario o un cambio demasiado grande para mostrarlo en línea.",
   "0af8911d9ea884e3": "Un comentario se ancla al cambio completo, así que cambia a Todos los commits para escribir uno.",
   "41997756eb5309f0": "Opciones del diff",
-  "d9bb5198dee0cfb9": "Ocultar cambios de espacios en blanco",
-  "c6f9bb1c747cc0f0": "Ajustar líneas",
   "cc988b75573bfe24": "Apilado",
   "1ca9279177fc7377": "Dividido",
   "17767b6a57f72117": [
@@ -15542,7 +15610,6 @@
   "2c2a108aee32383b": ["Descargando ", ["name"]],
   "cdcb2966c3be8c9f": ["Preparando ", ["name"]],
   "616ec985c9a18180": ["Añadir ", ["name"]],
-  "5ada4dd68270c9ff": "Añadido",
   "74c9bbb10516e2f7": "Añadir",
   "25a62c0f3cb82bf9": "Elige un agente",
   "38c1697744ef934b": "Introducir manualmente",
@@ -17429,6 +17496,8 @@
   "b0b7de4348cbbed4": "Cuadro de mensaje: host",
   "2b3e2ac45686413a": "Cuadro de mensaje: cambiar de host",
   "bd193e3c7d88a4b3": "Cuadro de mensaje: esfuerzo",
+  "6ea657c582547111": "Composer: Cycle Effort",
+  "dd70f61f9580bec2": "Composer: Toggle Fast Mode",
   "1d680532b84734ad": "Cuadro de mensaje: aumentar esfuerzo",
   "30a5cf136d6077d4": "Cuadro de mensaje: reducir esfuerzo",
   "79ebd059191bd73e": "Cuadro de mensaje: modo",
@@ -17812,6 +17881,42 @@
   "9c44d877725e13a7": "Conéctate a tu servidor desde el teléfono o la tableta.",
   "a70037f5ab490816": ["Enlace de ", ["store"]],
   "cdcdc54a444a3636": "Escanéalo con la cámara del teléfono.",
+  "713e62905a105d79": "Rápida",
+  "67376243fcdf3ba7": [["model"], ", slot ", ["slot"], ". Configure options or drag to reorder."],
+  "f5112943cfd414cc": "In loadout",
+  "ef05068a673bb38f": ["Drag ", ["model"], " into loadout"],
+  "8e43f288f8061b17": ["Configure ", ["provider"]],
+  "dd78c97fd60292ff": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Show ", ["count"], " older"],
+        "other": ["Show ", ["count"], " older"]
+      }
+    ]
+  ],
+  "fad6b615845dd8a4": "Loadout is full",
+  "daa80f668c79575e": [
+    "Remove a model or drag this model onto a slot to replace it (max ",
+    ["max"],
+    ")."
+  ],
+  "528080e04a4d4954": "Default",
+  "92a826c2936bbe75": "No configurable options for this model.",
+  "01a07a3e26c3af43": "Make default",
+  "2b63223187bdc182": "Default for new threads",
+  "35345bc9952eedf6": "Remove",
+  "f836e24a86a6a36a": "Reemplazar",
+  "fc40fbd2dffe0f32": "Default",
+  "406dce5943e30a58": "Suelta un modelo aquí",
+  "5f473ed77cc5373f": "Vacío",
+  "d3a82804818fd7c6": "Default models",
+  "8301c15e942b5a11": "Arrastra para reordenar o haz clic en un espacio para configurarlo.",
+  "27091de2600459fa": "Reset to automatic",
+  "a91554ae06c947c1": "Manage providers",
+  "69ea23fc41b3f5b4": "No providers available on this environment yet.",
+  "91bccaef24c10509": "This connection lacks permission to change settings on the selected environment.",
   "3f2d35c74165d3fb": [
     "No recomendamos gestionar varias cuentas de ",
     {
@@ -18173,7 +18278,6 @@
   "8b47a54db7cec7b7": ["Acceso al uso de ", ["provider"]],
   "35ec87449559ba42": "Configuración",
   "7785b9c923092c58": "Entorno de ejecución",
-  "245c4473a9c5c88f": "Modelos",
   "e141c49816ed7a1f": "Anulado para este proyecto",
   "efdd729d1ffcfa07": [
     "Autenticado como",
@@ -20273,7 +20377,6 @@
   "9b4cb2120752a649": "Elimina los archivos de registro rotados inactivos tras este número de días. Se conservan los registros actuales.",
   "80d58a3fd4e4212a": "Proyecto",
   "de770505be25f1ff": "Carpeta",
-  "ada7b9a4d96959d2": "Hilo",
   "3c0300c97b7abfeb": [
     {
       "i": 1,
@@ -20374,7 +20477,6 @@
     ]
   ],
   "62ed9af1f3e53073": "Guardar y continuar",
-  "a08041ce01ad26cd": "Buscar modelos",
   "9ad488fdfbc6d6b0": ["No se pudieron cargar los modelos de ", ["name"]],
   "58515932773d9d0e": ["Modelos de ", ["name"]],
   "b396d0685d40620a": "No se pudo cargar la lista de modelos.",
@@ -21117,9 +21219,9 @@
   "a1b1741582304d10": "Este proyecto no tiene checkout en este entorno.",
   "0ece23c84a555473": "El entorno de este checkout ya no está disponible.",
   "236a3358c0e50ed0": "General",
-  "009cca2f3dd7fb4d": "Chat",
   "057b5e3a90013be0": "Diffs y pull requests",
   "6cc80e231e32f6d3": "Atajos de teclado",
+  "46854bd48fdb56a6": "Default models",
   "c1d65ff684515b18": "Tareas programadas",
   "6d094f19f872ffda": "Herramientas",
   "d539069ef50b4453": "Control de versiones e issues",
@@ -21130,6 +21232,7 @@
   "65be55ab7a5695a0": "Experimentos",
   "b9048fe222bb7936": "Acerca de",
   "c9fdb65e43b1029c": "Voz",
+  "0ed1cd287d0f12dd": "Models",
   "b9bb3d505fb6423f": "Versiones e issues",
   "b5833e5aa46f8faa": "Compartir y acceso",
   "aba29d437ae25c42": "Preferencias",
@@ -21212,6 +21315,8 @@
   "5d7351a5d05c8872": "Probar modelo",
   "4ee4305040332225": "probar voz habla modelo transcripción reconocimiento",
   "6038bf222888a552": "barra lateral inactividad días sin actividad automáticamente",
+  "88d0e077a3f97701": "Model loadout",
+  "448a7f00fe03f87e": "default models loadout picker effort fast favorites",
   "94f4f71d712505e4": "claude contexto compactación inactivo caché tokens uso resumen reanudar",
   "3792d438dd71b999": "pull request fusionar cerrada automáticamente barra lateral",
   "6481013eafb34fdb": "pull request inactividad resolución automática fusionar cerrar barra lateral",
@@ -22304,7 +22409,6 @@
   "8a51da6d48b38844": "Escritura de caché",
   "0d0ebe731397aaf5": "Salida",
   "d1d1a52cef61e4ec": "Estándar",
-  "713e62905a105d79": "Rápida",
   "b451c62a2d45932a": "Ultrarrápida",
   "f8bfe6b9e3a7d662": [
     ["target"],

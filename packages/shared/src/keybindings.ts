@@ -3,6 +3,7 @@ import {
   type KeybindingShortcut,
   type KeybindingWhenNode,
   MAX_KEYBINDINGS_COUNT,
+  MAX_MODEL_LOADOUT_ENTRIES,
   MAX_WHEN_EXPRESSION_DEPTH,
   MODEL_PICKER_JUMP_KEYBINDING_COMMANDS,
   type ResolvedKeybindingRule,
@@ -122,6 +123,7 @@ export const DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
   { key: "mod+shift+m", command: "modelPicker.toggle", when: "!terminalFocus" },
   { key: "mod+shift+h", command: "composer.host", when: "!terminalFocus" },
   { key: "mod+shift+e", command: "composer.effort", when: "!terminalFocus" },
+  { key: "mod+shift+/", command: "composer.cycleEffort", when: "!terminalFocus" },
   { key: "mod+shift+a", command: "composer.mode", when: "!terminalFocus" },
   { key: "mod+shift+x", command: "composer.workspace", when: "!terminalFocus" },
   { key: "mod+shift+g", command: "composer.branch", when: "!terminalFocus" },
@@ -148,6 +150,20 @@ export const DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
     command,
     when: "modelPickerOpen && isDesktop",
   })),
+  ...MODEL_PICKER_JUMP_KEYBINDING_COMMANDS.slice(0, MAX_MODEL_LOADOUT_ENTRIES).map(
+    (command, index) => ({
+      key: `ctrl+cmd+${index + 1}`,
+      command,
+      when: "!terminalFocus && isMac",
+    }),
+  ),
+  ...MODEL_PICKER_JUMP_KEYBINDING_COMMANDS.slice(0, MAX_MODEL_LOADOUT_ENTRIES).map(
+    (command, index) => ({
+      key: `ctrl+alt+${index + 1}`,
+      command,
+      when: "!terminalFocus && !isMac",
+    }),
+  ),
   { key: "c", command: "usage.cost", when: "usagePageOpen" },
   { key: "t", command: "usage.tokens", when: "usagePageOpen" },
   { key: "l", command: "usage.limits", when: "usagePageOpen" },

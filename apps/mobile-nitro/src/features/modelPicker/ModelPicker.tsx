@@ -1,4 +1,8 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
+import {
+  buildModelLoadoutPatch,
+  toggleModelInLoadout,
+} from "@t3tools/client-runtime/model-loadout";
 import { rankModelPickerSearch } from "@t3tools/client-runtime/model-search";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import {
@@ -631,8 +635,17 @@ function ModelPickerContent() {
   const runtimeMode = draftTarget ? draftTarget.runtimeMode : threadPicks.runtimeMode;
 
   const favorites = resolveModelPreferences(config?.settings ?? DEFAULT_SERVER_SETTINGS).favorites;
-  const favoriteKeys = new Set(
-    favorites.map((favorite) => `${favorite.provider}:${favorite.model}`),
+  const modelLoadout = config?.settings.modelLoadout ?? null;
+  const loadoutByKey = new Map<string, ModelSelection>(
+    (modelLoadout ?? []).map((entry) => [`${entry.instanceId}:${entry.model}`, entry] as const),
+  );
+  const pinnedOrder: string[] =
+    modelLoadout !== null
+      ? modelLoadout.map((entry) => `${entry.instanceId}:${entry.model}`)
+      : favorites.map((favorite) => `${favorite.provider}:${favorite.model}`);
+  const favoriteKeys = new Set<string>(pinnedOrder);
+  const pinnedOrderIndex = new Map<string, number>(
+    pinnedOrder.map((key, index) => [key, index] as const),
   );
   const groups = groupByProvider(options);
   const validRailChoice =
@@ -646,11 +659,19 @@ function ModelPickerContent() {
       ? "favorites"
       : (current?.providerKey ?? groups[0]?.providerKey ?? "favorites"));
   const searching = query.trim().length > 0;
-  const inRail = options.filter(
+  const inRailRaw = options.filter(
     (option) =>
       searching ||
       (rail === "favorites" ? favoriteKeys.has(option.key) : option.providerKey === rail),
   );
+  const inRail =
+    !searching && rail === "favorites"
+      ? [...inRailRaw].sort(
+          (left, right) =>
+            (pinnedOrderIndex.get(left.key) ?? Number.MAX_SAFE_INTEGER) -
+            (pinnedOrderIndex.get(right.key) ?? Number.MAX_SAFE_INTEGER),
+        )
+      : inRailRaw;
   // As on web, a provider lists its older models last, behind "Show more"; a favorite is never
   // older, the selected model always shows, and search and Favorites stay flat.
   const isOlder = (option: ModelOption) =>
@@ -695,14 +716,19 @@ function ModelPickerContent() {
       selectRail: (id) => appAtomRegistry.set(railAtom, id),
       selectModel: (option) => {
         if (target === null) return;
+        const loadoutEntry = loadoutByKey.get(option.key);
         const nextSelection =
-          option.key === current?.key && selection ? selection : option.selection;
+          option.key === current?.key && selection
+            ? selection
+            : loadoutEntry?.options
+              ? { ...option.selection, options: [...loadoutEntry.options] }
+              : option.selection;
         if (isDraftTarget(target)) {
           appAtomRegistry.set(targetAtom, { ...target, selection: nextSelection });
           target.onSelectModel(nextSelection);
           return;
         }
-        // The same model keeps its options; another model starts from its own defaults.
+        // The same model keeps its options; another model starts from its loadout or model defaults.
         selectThreadModel(target, nextSelection);
       },
       toggleLegacy: (providerKey) => {
@@ -713,6 +739,14 @@ function ModelPickerContent() {
       toggleFavorite: (option) => {
         const settings = config?.settings;
         if (target === null || !settings) return;
+        if (settings.modelLoadout !== null) {
+          const nextLoadout = toggleModelInLoadout(settings.modelLoadout, option.selection);
+          void runAtomCommand(appAtomRegistry, serverEnvironment.updateSettings, {
+            environmentId: target.environmentId,
+            input: { patch: buildModelLoadoutPatch(nextLoadout) },
+          });
+          return;
+        }
         void runAtomCommand(appAtomRegistry, serverEnvironment.updateSettings, {
           environmentId: target.environmentId,
           input: {
@@ -852,7 +886,10 @@ function ModelPickerContent() {
         type: "header",
         key: "header:favorites",
         data: {
-          title: m(msg({ context: "section heading for favorite models" })`Favorites`),
+          title:
+            modelLoadout !== null
+              ? m(msg({ context: "section heading for model loadout" })`Loadout`)
+              : m(msg({ context: "section heading for favorite models" })`Favorites`),
           driver: null,
           icon: "star.fill",
         },
