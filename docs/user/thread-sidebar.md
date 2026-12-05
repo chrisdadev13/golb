@@ -90,7 +90,9 @@ The server automatically links open PRs matching an unsettled thread's branch. O
 
 ## Open a thread beside the one you are in
 
-On web and desktop, subagents, side chats, and [threads on linked machines](./remote-access.md#read-a-linked-machines-threads) open as a tab in the right panel by default so your main thread stays visible.
+On web and desktop, choose **All changes** in the thread header to review the branch diff. Use **+** to open a terminal, side chat, or another tab. Select the thread title in the panel to return to the full chat.
+
+Subagents, side chats, and [threads on linked machines](./remote-access.md#read-a-linked-machines-threads) open as a tab in the right panel by default so your main thread stays visible.
 
 ![The right panel, highlighted, open beside a thread. Its + button opens a new tab: Browser, Terminal, Files, Diff, Pull request, Linked items, Device, or Side chat](./images/right-panel.webp)
 

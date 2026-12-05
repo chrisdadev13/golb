@@ -101,8 +101,19 @@ function isSameKeybindingRule(left: KeybindingRule, right: KeybindingRule): bool
 const LATE_DEFAULT_KEYBINDINGS: ReadonlyArray<{
   readonly id: string;
   readonly alongside: KeybindingRule;
+  readonly replaceAlongside?: boolean;
   readonly rule: KeybindingRule;
 }> = [
+  {
+    id: "rightPanel.new:chat-header",
+    replaceAlongside: true,
+    alongside: {
+      key: "mod+t",
+      command: "rightPanel.new",
+      when: "rightPanelOpen && !terminalFocus",
+    },
+    rule: { key: "mod+t", command: "rightPanel.new", when: "isMac || !terminalFocus" },
+  },
   {
     id: "composer.sendBackground:mod+enter",
     alongside: {
@@ -504,7 +515,7 @@ const make = Effect.gen(function* () {
         yield* Cache.invalidate(resolvedConfigCache, resolvedConfigCacheKey);
         return;
       }
-      const customConfig = runtimeConfig.keybindings;
+      let customConfig = runtimeConfig.keybindings;
       const existingCommands = new Set(customConfig.map((entry) => entry.command));
       const missingDefaults: KeybindingRule[] = [];
       const shortcutConflictWarnings: Array<{
@@ -531,7 +542,7 @@ const make = Effect.gen(function* () {
         }
         missingDefaults.push(defaultRule);
       }
-      for (const { alongside, rule } of pendingLateDefaults) {
+      for (const { alongside, rule, replaceAlongside } of pendingLateDefaults) {
         if (
           customConfig.some((entry) => isSameKeybindingRule(entry, alongside)) &&
           !customConfig.some(
@@ -540,7 +551,14 @@ const make = Effect.gen(function* () {
               isSameKeybindingRule(entry, { ...rule, when: "false" }),
           )
         ) {
-          missingDefaults.push(rule);
+          if (replaceAlongside) {
+            customConfig = [
+              rule,
+              ...customConfig.filter((entry) => !isSameKeybindingRule(entry, alongside)),
+            ];
+          } else {
+            missingDefaults.push(rule);
+          }
         }
       }
       for (const conflict of shortcutConflictWarnings) {
@@ -578,7 +596,7 @@ const make = Effect.gen(function* () {
           commands: skippedDefaults.map((rule) => rule.command),
         });
       }
-      if (defaultsToAppend.length > 0) {
+      if (defaultsToAppend.length > 0 || customConfig !== runtimeConfig.keybindings) {
         yield* writeConfigAtomically([...defaultsToAppend, ...customConfig]);
       }
       const settledLateDefaults = pendingLateDefaults.filter(
