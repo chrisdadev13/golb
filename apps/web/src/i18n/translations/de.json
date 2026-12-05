@@ -16322,26 +16322,65 @@
   ],
   "f8919bf774803df9": [["updated"], " updated."],
   "63be8171cdd3dace": "Base snapshot saved",
-  "f2e947bc67a9a5c4": "Sandbox providers",
   "79ced56b4e01c735": "Updated default cloud provider",
-  "56131effacac385d": "Default machine specs",
-  "a41a63276e4f74ac": "Project base snapshots",
-  "d40ba00355ca36a5": "Auto-detect (vp i, pnpm, npm, yarn, bun)",
-  "b831f654c903fa0f": "Credential forwarding",
+  "2ec6528d4fe0b22a": "Refresh snapshots",
   "d9d3cfb223c2224a": "Saved cloud credential forwarding profile",
-  "06f5b37080b3ac66": "Active & sleeping cloud machines",
-  "482a1b22286ec009": "Connect an environment to configure cloud sandbox machines.",
-  "54e849c4db4fb25e": "Bring your own cloud sandbox provider (Boat.dev, Vercel Sandbox, or any custom CLI driver). New cloud threads boot isolated VMs so builds, typechecks, and parallel agents run off your local machine.",
+  "270ffdb19e22bc1b": "Install script",
+  "f35a0f69dbe45d16": "# Leave blank to auto-detect (vp i, pnpm, npm, yarn, bun)\nvp i",
   "1a0c999db1e9896a": "Anbieter hinzufügen",
   "3d3811c65e26881f": "Boat.dev (Ubuntu VMs)",
   "fe79d04d3e0241f9": "Vercel Sandbox (Firecracker microVMs)",
   "1272171f696c6c4c": "Custom command (Modal, Daytona, Fly, Docker…)",
-  "f72d6cac5b6798a4": "No cloud sandbox providers configured",
-  "de5dd145556b49b3": "Add Boat.dev, Vercel Sandbox, or a custom command driver to launch cloud machines from the composer.",
+  "482a1b22286ec009": "Connect an environment to configure cloud sandbox machines.",
+  "54c9e4f7fc7fdab5": "Restart your T3 server to activate cloud machine orchestration.",
+  "5c0beef6435569b4": "Connect a cloud provider to spin up isolated agent machines.",
+  "c7efb1e76f663bb7": [
+    "Last snapshot ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "75f16d657263dc00": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " running"
+  ],
+  "dd381d59609673cc": "No base snapshot built yet",
+  "894ba903544c4f73": "Building snapshot…",
+  "ada634f283fdc3f4": "Build snapshot",
+  "e13dd185cf0227fb": [
+    "Machines & snapshots (",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ")"
+  ],
+  "24ff6e2760fd26d8": "Sync",
+  "989b65cb11eb5700": "Loading cloud machines…",
+  "604ddb719730779e": "No active machines or saved snapshots yet.",
+  "99327116722f324d": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " vCPU ·",
+    " ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " GB RAM"
+  ],
+  "6848686ec40ee487": "Pause",
+  "01b216e751886bce": "Snapshot",
+  "43b533cf551955cc": "Choose a cloud provider to run agent sandboxes",
+  "d292627e33bc2cc2": "Benutzerdefiniert",
   "affaa9baf4210546": "Default",
-  "75801d1c72155c67": "Credentials forwarded",
-  "d494d39b580305a2": [
-    "Default ",
+  "54c40b8b0cc7ac02": [
     {
       "i": 1,
       "v": "v"
@@ -16362,20 +16401,8 @@
   ],
   "ac57aac2e368ef70": "Set default",
   "f5b66c481aa3e4df": "Bearbeiten",
-  "f57d2c66c3a8c464": "Starting size and lifecycle defaults for new cloud threads. You can override these per thread directly from the composer.",
-  "e80f881a14b8560f": "Pre-bake T3, agent CLIs, and warm project dependencies into a reusable base snapshot so new cloud threads boot in seconds.",
-  "894901794534bb6c": "Configure a cloud sandbox provider first to bake project base snapshots.",
-  "5bf828749245bfe7": "Target provider",
-  "27ae6c3e78914171": "Install command (optional)",
-  "34691288421657a1": "Add a project in this environment to bake a base snapshot for it.",
-  "f1777d8417782cb3": "Re-bake base snapshot",
-  "7311ee133b257c8e": "Optionally forward your GitHub token and selected LLM API keys into trusted cloud sandbox providers without pasting raw secrets into plain environment variable lists.",
-  "eb00973012824e5e": "Machines provisioned by this environment. Pause idle VMs to snapshot disk state and stop compute billing, or destroy machines you no longer need.",
-  "fd68c063227cdf01": "Sync status",
-  "4f7e8f04227f8465": "This server version does not advertise cloud sandbox orchestration yet.",
-  "989b65cb11eb5700": "Loading cloud machines…",
-  "affa2d01fec5793e": "No active or sleeping cloud machines.",
-  "99327116722f324d": [
+  "eaa16bb8e3e81374": [
+    "Machine defaults (",
     {
       "i": 1,
       "v": "v"
@@ -16386,17 +16413,31 @@
       "i": 2,
       "v": "v"
     },
-    " GB RAM"
+    " GB ·",
+    " ",
+    {
+      "i": 3,
+      "v": "v"
+    },
+    "m sleep)"
   ],
-  "9ff48fd769942d85": [
-    "snapshot ",
+  "4e15e440ba9dc3f5": "Repositories",
+  "d2ac01327fb5e711": "Snapshot provider",
+  "c7aae8bcc3a0013e": "Choose repository to pre-bake",
+  "34691288421657a1": "Add a project in this environment to bake a base snapshot for it.",
+  "823f15ef504640ef": [
+    "Credential forwarding (",
     {
       "i": 1,
       "v": "v"
-    }
+    },
+    " enabled)"
   ],
-  "6848686ec40ee487": "Pause",
-  "01b216e751886bce": "Snapshot",
+  "23d49f91ca56aebd": "Credential forwarding",
+  "77cc9d956d0834d9": "Install software",
+  "3af6bdd7c4df9d57": "Base snapshots pre-install T3, Claude Code, Codex, and your repository dependencies. Add extra setup commands below, or leave blank to auto-detect your package manager.",
+  "eab3eef90a9c8e76": "Install script",
+  "6967107d1026d6ff": "Runs when building a snapshot",
   "73076e4b1abe7154": "OpenRouter-Modell",
   "3dd684fce2f7fd48": "Transkriptionsmodelle durchsuchen",
   "d6a83a50104ff552": "Diese Änderung konnte nicht gespeichert werden. Prüfe deine Verbindung und versuche es erneut.",
@@ -20454,7 +20495,6 @@
     ": Nichts musste bereinigt werden."
   ],
   "9e2be427e443b069": "Übernehmen",
-  "d292627e33bc2cc2": "Benutzerdefiniert",
   "a899361f5deb3476": "Beliebige lokale Dateien",
   "8c92f29a2b29adb5": "Nicht committete Änderungen",
   "deb572d6e83f3818": "Bearbeitete versionierte Dateien",
@@ -21522,8 +21562,11 @@
   "7a08bf5ecf7df3eb": "verknüpfen peer anderer rechner vps agenten dort arbeiten übergabe kopplungscode",
   "e20f0878193be8ee": "hinzufügen koppeln backend host code ssh konfiguration agent tunnel gespeichert t3 connect",
   "b4343149378d100c": "cloud sandbox machine boat vercel microvm vm vcpu ram specs snapshot remote conductor",
+  "56131effacac385d": "Default machine specs",
   "4d0f887e34b0f56c": "cloud sandbox vcpu memory disk region snapshot idle sleep lifetime",
+  "a41a63276e4f74ac": "Project base snapshots",
   "4ced10926b2b3aa3": "cloud sandbox bake base snapshot prewarm dependencies fast boot",
+  "b831f654c903fa0f": "Credential forwarding",
   "a9727dec507da932": "cloud sandbox credentials github token api key anthropic openai gemini",
   "4bfcc5874edbfbc4": "Lastverteilung",
   "71d313d6073a3f20": "automatisch rechner umgebung ressourcen cpu speicher kapazität präferenz gewichtung gemeinsame projekte",
