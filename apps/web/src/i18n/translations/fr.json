@@ -6982,6 +6982,8 @@
       }
     ]
   ],
+  "5392c84cf297e125": "Ouvrir la revue en plein panneau",
+  "56bfb4e53625d7e8": "Examiner les modifications en plein panneau",
   "af9108e599eef9ba": "Masquer l’arborescence",
   "58087f17fa326f0f": "Afficher l’arborescence",
   "0940e342864b9ff4": "Affichage des modifications suivies. Impossible de charger les modifications non suivies. Actualisez pour réessayer.",
@@ -7009,8 +7011,12 @@
     ]
   ],
   "311f529785cd0043": "Afficher les fichiers de test",
-  "5b7b7366f302e12a": "Redimensionner les fichiers modifiés",
   "9223c987b1aa4fd1": ["Fichiers : ", ["section"]],
+  "9a990718d43b3715": "Fichier précédent",
+  "dc4c55cea73a717b": "Fichier suivant",
+  "e92e5e418cebaf3e": "Options du diff",
+  "bf5cea094cd09441": "Chargement du diff du fichier...",
+  "5b7b7366f302e12a": "Redimensionner les fichiers modifiés",
   "3e9ddb26c2c59bcc": "Modifications",
   "d293587abc871e7c": "Locales",
   "8f3906e1adcda127": "Dernier tour",
@@ -7032,10 +7038,18 @@
   "9cc4c84be333328c": "Aucune ref correspondante.",
   "98ff214e63fcf542": "Automatique",
   "e5463739226a8465": "Distant uniquement",
+  "f2779bf3dd10a33d": "Examiner",
   "91d60479372e2ffe": "Sélectionnez un fil pour examiner les diffs des tours.",
   "5ddb7a524b64a923": "Les diffs des tours sont indisponibles, car ce projet n’est pas un dépôt git.",
   "bc426d9d8f686f71": "Aucun tour terminé pour l’instant.",
   "2c7dd1701c1e4878": "Le fournisseur a enregistré le contenu du fichier sans diff.",
+  "c6f9bb1c747cc0f0": "Retour à la ligne",
+  "d9bb5198dee0cfb9": "Masquer les modifications d’espaces",
+  "17c95978a968c151": "Masquer les fichiers de test",
+  "674bd7b3ce5d3fa1": "Afficher la liste des fichiers",
+  "97107cad02a2eaeb": "Actualiser le diff",
+  "f6725a89e6496b8d": "Ouvrir le fichier",
+  "19d2c04019b24807": "Consulté",
   "7af7238975f15a8f": "Chargement du code...",
   "0b9f7b7a24d4faf3": ["Machine, ", ["label"]],
   "6d1ddb14a32cd331": "Environnement T3 Code",
@@ -12255,8 +12269,40 @@
   "b69b7d542a6b90d3": "Réessayer de charger le diff",
   "77b6eadd6d957a32": "Aperçu partiel du diff",
   "d0cb6c38a4897276": "Ce fichier est trop volumineux pour être affiché en entier. Les totaux incluent toutes les modifications.",
+  "5ada4dd68270c9ff": "Ajouté",
+  "a994d4e4accede16": "Supprimé",
+  "5796d94c638231e7": "Renommé",
+  "d1358a12d37ed061": "Modifié",
+  "fa327bfae95210d9": "Consulté",
+  "33fc5bb6177811ae": "Trier les fichiers modifiés",
+  "df53d06f99cf4778": "Trier les fichiers",
+  "38f6f5fc9d956252": "Masquer le filtre de fichiers",
+  "88e9bcc48e0e7c11": "Filtrer les fichiers",
   "0b4cc8a51ae0f25f": "Réduire tous les dossiers",
   "da8a86d407f89058": "Développer tous les dossiers",
+  "2d0ecc83e3b134a3": [["viewed"], "/", ["total"], " consultés"],
+  "2c0675cc4a73fd46": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " fichier modifié"],
+        "other": [["count"], " fichiers modifiés"]
+      }
+    ]
+  ],
+  "910c3c7b1ae82fa5": "Format de liste des fichiers",
+  "dd17e16487b08617": "Vue arborescente",
+  "03b37e217c7845b6": "Liste simple",
+  "ecac4cd5ce843c5c": "Passer en liste simple",
+  "17140b24a9eae174": "Passer en vue arborescente",
+  "66a0605f9c80f60e": "Filtrer les fichiers...",
+  "977dc9dcf9c6d740": "Filtrer les fichiers modifiés",
+  "21075446120d457a": "Effacer le filtre de fichiers",
+  "b5d5259c2431bcfe": "Plus de modifications",
+  "204167c06dc9fb6e": "Statut",
+  "bc6cbf9d0a6b0fb3": "Aucun fichier ne correspond au filtre.",
+  "ed8641f5acb095e1": "Aucun fichier modifié.",
   "7e23a7462deca63c": "Supprimé",
   "9aea542ec6a53fc9": "Ajouté",
   "3f2254956e8df58c": "Afficher la source Mermaid",
@@ -13765,7 +13811,6 @@
   "0e7b7ed3ae845fce": "Ce décompte ne couvre qu’une partie de la modification",
   "c9ad21889a59a7f5": "Une partie de ce diff n’a pas été affichée",
   "8a52f98a7c002b34": "Les commentaires de ligne portent sur l’ensemble de la modification",
-  "e92e5e418cebaf3e": "Options du diff",
   "e6aa7d6cb8c10fb1": [
     "Chargement du diff de la ",
     [
@@ -13793,19 +13838,7 @@
     " ne modifie aucun fichier."
   ],
   "3d254f51c3c13c52": "Ce commit ne modifie aucun fichier.",
-  "dfe5565a158d0542": "Conversations absentes du diff actuel",
-  "4133604b272aa20f": "Conversations absentes du diff chargé jusqu’ici",
-  "bd862e2901e43c32": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " conversation"],
-        "other": [["count"], " conversations"]
-      }
-    ]
-  ],
-  "050b22cc7940fd2c": "Redimensionner les fichiers du code de la PR",
+  "376c1a919cb09310": "Charger plus de fichiers",
   "c55f7505a683844c": [
     "Fichiers de la ",
     [
@@ -13820,7 +13853,19 @@
     " #",
     ["number"]
   ],
-  "376c1a919cb09310": "Charger plus de fichiers",
+  "dfe5565a158d0542": "Conversations absentes du diff actuel",
+  "4133604b272aa20f": "Conversations absentes du diff chargé jusqu’ici",
+  "bd862e2901e43c32": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " conversation"],
+        "other": [["count"], " conversations"]
+      }
+    ]
+  ],
+  "050b22cc7940fd2c": "Redimensionner les fichiers du code de la PR",
   "f028016069ad2196": "Impossible de charger ce diff.",
   "f989a9f66f567019": "Aucun diff texte pour ce fichier.",
   "74edce5ae54a0c49": "Diff trop volumineux pour être affiché.",
@@ -13843,8 +13888,6 @@
   "d01be46a5dda7091": "L’hôte n’a pas fourni une partie de ce diff : un fichier binaire, ou une modification trop volumineuse pour être intégrée.",
   "0af8911d9ea884e3": "Un commentaire porte sur l’ensemble de la modification ; passez à Tous les commits pour en rédiger un.",
   "41997756eb5309f0": "Options du diff",
-  "d9bb5198dee0cfb9": "Masquer les modifications d’espaces",
-  "c6f9bb1c747cc0f0": "Retour à la ligne",
   "cc988b75573bfe24": "Empilé",
   "1ca9279177fc7377": "Côte à côte",
   "17767b6a57f72117": [
@@ -15563,7 +15606,6 @@
   "2c2a108aee32383b": ["Téléchargement de ", ["name"]],
   "cdcb2966c3be8c9f": ["Préparation de ", ["name"]],
   "616ec985c9a18180": ["Ajouter ", ["name"]],
-  "5ada4dd68270c9ff": "Ajouté",
   "74c9bbb10516e2f7": "Ajouter",
   "25a62c0f3cb82bf9": "Choisir un agent",
   "38c1697744ef934b": "Saisir manuellement",

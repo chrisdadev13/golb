@@ -7009,6 +7009,8 @@
       }
     ]
   ],
+  "5392c84cf297e125": "Vollbild-Review öffnen",
+  "56bfb4e53625d7e8": "Änderungen im Vollbild prüfen",
   "af9108e599eef9ba": "Dateibaum ausblenden",
   "58087f17fa326f0f": "Dateibaum anzeigen",
   "0940e342864b9ff4": "Verfolgte Änderungen werden angezeigt. Nicht verfolgte Änderungen konnten nicht geladen werden. Aktualisiere, um es erneut zu versuchen.",
@@ -7036,8 +7038,12 @@
     ]
   ],
   "311f529785cd0043": "Testdateien anzeigen",
-  "5b7b7366f302e12a": "Größe der Änderungsdateien anpassen",
   "9223c987b1aa4fd1": ["Dateien: ", ["section"]],
+  "9a990718d43b3715": "Vorherige Datei",
+  "dc4c55cea73a717b": "Nächste Datei",
+  "e92e5e418cebaf3e": "Diff-Optionen",
+  "bf5cea094cd09441": "Datei-Diff wird geladen...",
+  "5b7b7366f302e12a": "Größe der Änderungsdateien anpassen",
   "3e9ddb26c2c59bcc": "Änderungen",
   "d293587abc871e7c": "Lokal",
   "8f3906e1adcda127": "Letzte Runde",
@@ -7059,10 +7065,18 @@
   "9cc4c84be333328c": "Keine passenden Refs.",
   "98ff214e63fcf542": "Automatisch",
   "e5463739226a8465": "Nur Remote",
+  "f2779bf3dd10a33d": "Prüfen",
   "91d60479372e2ffe": "Wähle einen Thread, um die Diffs der Runden zu prüfen.",
   "5ddb7a524b64a923": "Diffs der Runden sind nicht verfügbar, weil dieses Projekt kein Git-Repository ist.",
   "bc426d9d8f686f71": "Noch keine abgeschlossenen Runden.",
   "2c7dd1701c1e4878": "Der Anbieter hat Dateiinhalt ohne Diff aufgezeichnet.",
+  "c6f9bb1c747cc0f0": "Zeilen umbrechen",
+  "d9bb5198dee0cfb9": "Leerzeichenänderungen ausblenden",
+  "17c95978a968c151": "Testdateien ausblenden",
+  "674bd7b3ce5d3fa1": "Dateiliste anzeigen",
+  "97107cad02a2eaeb": "Diff aktualisieren",
+  "f6725a89e6496b8d": "Datei öffnen",
+  "19d2c04019b24807": "Angesehen",
   "7af7238975f15a8f": "Code wird geladen...",
   "0b9f7b7a24d4faf3": ["Rechner, ", ["label"]],
   "6d1ddb14a32cd331": "T3-Code-Umgebung",
@@ -12302,8 +12316,40 @@
   "b69b7d542a6b90d3": "Laden des Diffs wiederholen",
   "77b6eadd6d957a32": "Teilweise Diff-Vorschau",
   "d0cb6c38a4897276": "Diese Datei ist zu groß für die vollständige Anzeige. Die Zahlen umfassen alle Änderungen.",
+  "5ada4dd68270c9ff": "Hinzugefügt",
+  "a994d4e4accede16": "Gelöscht",
+  "5796d94c638231e7": "Umbenannt",
+  "d1358a12d37ed061": "Geändert",
+  "fa327bfae95210d9": "Angesehen",
+  "33fc5bb6177811ae": "Geänderte Dateien sortieren",
+  "df53d06f99cf4778": "Dateien sortieren",
+  "38f6f5fc9d956252": "Dateifilter ausblenden",
+  "88e9bcc48e0e7c11": "Dateien filtern",
   "0b4cc8a51ae0f25f": "Alle Ordner einklappen",
   "da8a86d407f89058": "Alle Ordner ausklappen",
+  "2d0ecc83e3b134a3": [["viewed"], "/", ["total"], " angesehen"],
+  "2c0675cc4a73fd46": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Datei geändert"],
+        "other": [["count"], " Dateien geändert"]
+      }
+    ]
+  ],
+  "910c3c7b1ae82fa5": "Dateilistenformat",
+  "dd17e16487b08617": "Baumansicht",
+  "03b37e217c7845b6": "Flache Liste",
+  "ecac4cd5ce843c5c": "Zur flachen Liste wechseln",
+  "17140b24a9eae174": "Zur Baumansicht wechseln",
+  "66a0605f9c80f60e": "Dateien filtern...",
+  "977dc9dcf9c6d740": "Geänderte Dateien filtern",
+  "21075446120d457a": "Dateifilter löschen",
+  "b5d5259c2431bcfe": "Meiste Änderungen",
+  "204167c06dc9fb6e": "Status",
+  "bc6cbf9d0a6b0fb3": "Keine Dateien entsprechen dem Filter.",
+  "ed8641f5acb095e1": "Keine geänderten Dateien.",
   "7e23a7462deca63c": "Entfernt",
   "9aea542ec6a53fc9": "Hinzugefügt",
   "3f2254956e8df58c": "Mermaid-Quelltext anzeigen",
@@ -13819,7 +13865,6 @@
   "0e7b7ed3ae845fce": "Diese Zahl umfasst nur einen Teil der Änderung",
   "c9ad21889a59a7f5": "Ein Teil dieses Diffs wurde nicht angezeigt",
   "8a52f98a7c002b34": "Zeilenkommentare werden zur gesamten Änderung geschrieben",
-  "e92e5e418cebaf3e": "Diff-Optionen",
   "e6aa7d6cb8c10fb1": [
     [
       "term",
@@ -13843,6 +13888,18 @@
     ]
   ],
   "3d254f51c3c13c52": "Dieser Commit hat keine Dateiänderungen.",
+  "376c1a919cb09310": "Weitere Dateien laden",
+  "c55f7505a683844c": [
+    [
+      "term",
+      "select",
+      {
+        "cr": ["Dateien von Änderungsanfrage #", ["number"]],
+        "mr": ["Dateien von Merge Request #", ["number"]],
+        "other": ["Dateien von Pull Request #", ["number"]]
+      }
+    ]
+  ],
   "dfe5565a158d0542": "Unterhaltungen, die nicht im aktuellen Diff liegen",
   "4133604b272aa20f": "Unterhaltungen, die nicht im bisher geladenen Diff liegen",
   "bd862e2901e43c32": [
@@ -13856,18 +13913,6 @@
     ]
   ],
   "050b22cc7940fd2c": "Größe der PR-Code-Dateien ändern",
-  "c55f7505a683844c": [
-    [
-      "term",
-      "select",
-      {
-        "cr": ["Dateien von Änderungsanfrage #", ["number"]],
-        "mr": ["Dateien von Merge Request #", ["number"]],
-        "other": ["Dateien von Pull Request #", ["number"]]
-      }
-    ]
-  ],
-  "376c1a919cb09310": "Weitere Dateien laden",
   "f028016069ad2196": "Dieser Diff konnte nicht geladen werden.",
   "f989a9f66f567019": "Kein Text-Diff für diese Datei.",
   "74edce5ae54a0c49": "Der Diff ist zu groß zum Anzeigen.",
@@ -13890,8 +13935,6 @@
   "d01be46a5dda7091": "Der Host hat einen Teil dieses Diffs zurückgehalten: eine Binärdatei oder eine Änderung, die zu groß zum Einbetten ist.",
   "0af8911d9ea884e3": "Ein Kommentar ist an die gesamte Änderung gebunden, wechsle also zu „Alle Commits“, um einen zu schreiben.",
   "41997756eb5309f0": "Diff-Optionen",
-  "d9bb5198dee0cfb9": "Leerzeichenänderungen ausblenden",
-  "c6f9bb1c747cc0f0": "Zeilen umbrechen",
   "cc988b75573bfe24": "Untereinander",
   "1ca9279177fc7377": "Nebeneinander",
   "17767b6a57f72117": [
@@ -15546,7 +15589,6 @@
   "2c2a108aee32383b": [["name"], " wird heruntergeladen"],
   "cdcb2966c3be8c9f": [["name"], " wird vorbereitet"],
   "616ec985c9a18180": [["name"], " hinzufügen"],
-  "5ada4dd68270c9ff": "Hinzugefügt",
   "74c9bbb10516e2f7": "Hinzufügen",
   "25a62c0f3cb82bf9": "Agenten wählen",
   "38c1697744ef934b": "Manuell eingeben",

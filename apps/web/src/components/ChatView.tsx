@@ -2707,6 +2707,7 @@ export default function ChatView(props: ChatViewProps) {
     onOpenToolDiffStable,
     openChangesFromThreadPanelStable,
     openFileSurfaceStable,
+    maximizeRightPanelStable,
     toggleRightPanelMaximizedStable,
     toggleRightPanelStable,
     toggleThreadPanelStable,
@@ -3678,6 +3679,10 @@ export default function ChatView(props: ChatViewProps) {
       threadRef={activeThreadRef}
       environmentId={activeThread.environmentId}
       visible={rightPanelOpen}
+      maximized={rightPanelMaximized}
+      onRequestMaximize={
+        canMaximizeRightPanel && !shouldUsePlanSidebarSheet ? maximizeRightPanelStable : undefined
+      }
       composerDraftTarget={composerDraftTarget}
       keybindings={keybindings}
       previewScripts={activeProject ? activeProjectScripts : undefined}

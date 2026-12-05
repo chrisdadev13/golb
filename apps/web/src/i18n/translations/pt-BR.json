@@ -6936,6 +6936,8 @@
       }
     ]
   ],
+  "5392c84cf297e125": "Abrir revisão em painel completo",
+  "56bfb4e53625d7e8": "Revisar alterações em painel completo",
   "af9108e599eef9ba": "Ocultar árvore de arquivos",
   "58087f17fa326f0f": "Mostrar árvore de arquivos",
   "0940e342864b9ff4": "Mostrando alterações rastreadas. Não foi possível carregar as alterações não rastreadas. Atualize para tentar novamente.",
@@ -6963,8 +6965,12 @@
     ]
   ],
   "311f529785cd0043": "Mostrar arquivos de teste",
-  "5b7b7366f302e12a": "Redimensionar arquivos de Alterações",
   "9223c987b1aa4fd1": ["Arquivos de ", ["section"]],
+  "9a990718d43b3715": "Arquivo anterior",
+  "dc4c55cea73a717b": "Próximo arquivo",
+  "e92e5e418cebaf3e": "Opções do diff",
+  "bf5cea094cd09441": "Carregando diff do arquivo...",
+  "5b7b7366f302e12a": "Redimensionar arquivos de Alterações",
   "3e9ddb26c2c59bcc": "Alterações",
   "d293587abc871e7c": "Sem commit",
   "8f3906e1adcda127": "Último turno",
@@ -6986,10 +6992,18 @@
   "9cc4c84be333328c": "Nenhuma ref correspondente.",
   "98ff214e63fcf542": "Automático",
   "e5463739226a8465": "Só remoto",
+  "f2779bf3dd10a33d": "Revisar",
   "91d60479372e2ffe": "Selecione uma thread para inspecionar os diffs dos turnos.",
   "5ddb7a524b64a923": "Os diffs dos turnos não estão disponíveis porque este projeto não é um repositório git.",
   "bc426d9d8f686f71": "Nenhum turno concluído ainda.",
   "2c7dd1701c1e4878": "O provedor gravou o conteúdo do arquivo sem um diff.",
+  "c6f9bb1c747cc0f0": "Quebrar linhas",
+  "d9bb5198dee0cfb9": "Ocultar alterações de espaço em branco",
+  "17c95978a968c151": "Ocultar arquivos de teste",
+  "674bd7b3ce5d3fa1": "Mostrar lista de arquivos",
+  "97107cad02a2eaeb": "Atualizar diff",
+  "f6725a89e6496b8d": "Abrir arquivo",
+  "19d2c04019b24807": "Visualizado",
   "7af7238975f15a8f": "Carregando código...",
   "0b9f7b7a24d4faf3": ["Máquina, ", ["label"]],
   "6d1ddb14a32cd331": "Ambiente do T3 Code",
@@ -12209,8 +12223,40 @@
   "b69b7d542a6b90d3": "Tentar carregar o diff novamente",
   "77b6eadd6d957a32": "Pré-visualização parcial do diff",
   "d0cb6c38a4897276": "Este arquivo é grande demais para ser mostrado por inteiro. As contagens incluem todas as alterações.",
+  "5ada4dd68270c9ff": "Adicionado",
+  "a994d4e4accede16": "Excluído",
+  "5796d94c638231e7": "Renomeado",
+  "d1358a12d37ed061": "Modificado",
+  "fa327bfae95210d9": "Visualizado",
+  "33fc5bb6177811ae": "Ordenar arquivos alterados",
+  "df53d06f99cf4778": "Ordenar arquivos",
+  "38f6f5fc9d956252": "Ocultar filtro de arquivos",
+  "88e9bcc48e0e7c11": "Filtrar arquivos",
   "0b4cc8a51ae0f25f": "Recolher todas as pastas",
   "da8a86d407f89058": "Expandir todas as pastas",
+  "2d0ecc83e3b134a3": [["viewed"], "/", ["total"], " visualizados"],
+  "2c0675cc4a73fd46": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " arquivo alterado"],
+        "other": [["count"], " arquivos alterados"]
+      }
+    ]
+  ],
+  "910c3c7b1ae82fa5": "Formato da lista de arquivos",
+  "dd17e16487b08617": "Visualização em árvore",
+  "03b37e217c7845b6": "Lista simples",
+  "ecac4cd5ce843c5c": "Alternar para lista simples",
+  "17140b24a9eae174": "Alternar para visualização em árvore",
+  "66a0605f9c80f60e": "Filtrar arquivos...",
+  "977dc9dcf9c6d740": "Filtrar arquivos alterados",
+  "21075446120d457a": "Limpar filtro de arquivos",
+  "b5d5259c2431bcfe": "Mais alterados",
+  "204167c06dc9fb6e": "Status",
+  "bc6cbf9d0a6b0fb3": "Nenhum arquivo corresponde ao filtro.",
+  "ed8641f5acb095e1": "Nenhum arquivo alterado.",
   "7e23a7462deca63c": "Removido",
   "9aea542ec6a53fc9": "Adicionado",
   "3f2254956e8df58c": "Mostrar o código Mermaid",
@@ -13727,7 +13773,6 @@
   "0e7b7ed3ae845fce": "Esta contagem cobre só parte da alteração",
   "c9ad21889a59a7f5": "Parte deste diff não foi mostrada",
   "8a52f98a7c002b34": "Os comentários de linha são escritos a partir da alteração inteira",
-  "e92e5e418cebaf3e": "Opções do diff",
   "e6aa7d6cb8c10fb1": [
     "Carregando o diff ",
     [
@@ -13754,19 +13799,7 @@
     " não tem alterações em arquivos."
   ],
   "3d254f51c3c13c52": "Este commit não tem alterações de arquivos.",
-  "dfe5565a158d0542": "Discussões fora do diff atual",
-  "4133604b272aa20f": "Discussões fora do diff carregado até agora",
-  "bd862e2901e43c32": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " discussão"],
-        "other": [["count"], " discussões"]
-      }
-    ]
-  ],
-  "050b22cc7940fd2c": "Redimensionar arquivos de Código do PR",
+  "376c1a919cb09310": "Carregar mais arquivos",
   "c55f7505a683844c": [
     "Arquivos ",
     [
@@ -13781,7 +13814,19 @@
     " #",
     ["number"]
   ],
-  "376c1a919cb09310": "Carregar mais arquivos",
+  "dfe5565a158d0542": "Discussões fora do diff atual",
+  "4133604b272aa20f": "Discussões fora do diff carregado até agora",
+  "bd862e2901e43c32": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " discussão"],
+        "other": [["count"], " discussões"]
+      }
+    ]
+  ],
+  "050b22cc7940fd2c": "Redimensionar arquivos de Código do PR",
   "f028016069ad2196": "Não foi possível carregar este diff.",
   "f989a9f66f567019": "Sem diff de texto para este arquivo.",
   "74edce5ae54a0c49": "O diff é grande demais para exibir.",
@@ -13804,8 +13849,6 @@
   "d01be46a5dda7091": "O host omitiu parte deste diff: um arquivo binário ou uma alteração grande demais para exibir no texto.",
   "0af8911d9ea884e3": "Um comentário fica ancorado na alteração inteira, então mude para Todos os commits para escrever um.",
   "41997756eb5309f0": "Opções do diff",
-  "d9bb5198dee0cfb9": "Ocultar alterações de espaço em branco",
-  "c6f9bb1c747cc0f0": "Quebrar linhas",
   "cc988b75573bfe24": "Empilhado",
   "1ca9279177fc7377": "Lado a lado",
   "17767b6a57f72117": [
@@ -15526,7 +15569,6 @@
   "2c2a108aee32383b": ["Baixando ", ["name"]],
   "cdcb2966c3be8c9f": ["Preparando ", ["name"]],
   "616ec985c9a18180": ["Adicionar ", ["name"]],
-  "5ada4dd68270c9ff": "Adicionado",
   "74c9bbb10516e2f7": "Adicionar",
   "25a62c0f3cb82bf9": "Escolha um agente",
   "38c1697744ef934b": "Informar manualmente",

@@ -6873,6 +6873,8 @@
       }
     ]
   ],
+  "5392c84cf297e125": "Öppna granskning i hel panel",
+  "56bfb4e53625d7e8": "Granska ändringar i hel panel",
   "af9108e599eef9ba": "Dölj filträd",
   "58087f17fa326f0f": "Visa filträd",
   "0940e342864b9ff4": "Visar spårade ändringar. Ospårade ändringar kunde inte läsas in. Uppdatera för att försöka igen.",
@@ -6900,8 +6902,12 @@
     ]
   ],
   "311f529785cd0043": "Visa testfiler",
-  "5b7b7366f302e12a": "Ändra storlek på ändrade filer",
   "9223c987b1aa4fd1": [["section"], "-filer"],
+  "9a990718d43b3715": "Föregående fil",
+  "dc4c55cea73a717b": "Nästa fil",
+  "e92e5e418cebaf3e": "Diff-alternativ",
+  "bf5cea094cd09441": "Läser in fildiff...",
+  "5b7b7366f302e12a": "Ändra storlek på ändrade filer",
   "3e9ddb26c2c59bcc": "Ändringar",
   "d293587abc871e7c": "Ej committat",
   "8f3906e1adcda127": "Senaste omgången",
@@ -6923,10 +6929,18 @@
   "9cc4c84be333328c": "Inga matchande refs.",
   "98ff214e63fcf542": "Automatisk",
   "e5463739226a8465": "Bara fjärrgren",
+  "f2779bf3dd10a33d": "Granska",
   "91d60479372e2ffe": "Välj en tråd för att granska omgångarnas diffar.",
   "5ddb7a524b64a923": "Omgångsdiffar är inte tillgängliga eftersom projektet inte är ett git-repo.",
   "bc426d9d8f686f71": "Inga slutförda omgångar än.",
   "2c7dd1701c1e4878": "Leverantören sparade filinnehåll utan diff.",
+  "c6f9bb1c747cc0f0": "Bryt rader",
+  "d9bb5198dee0cfb9": "Dölj ändringar av blanksteg",
+  "17c95978a968c151": "Dölj testfiler",
+  "674bd7b3ce5d3fa1": "Visa fillista",
+  "97107cad02a2eaeb": "Uppdatera diff",
+  "f6725a89e6496b8d": "Öppna fil",
+  "19d2c04019b24807": "Visad",
   "7af7238975f15a8f": "Läser in kod...",
   "0b9f7b7a24d4faf3": ["Dator, ", ["label"]],
   "6d1ddb14a32cd331": "T3 Code-miljö",
@@ -12121,8 +12135,40 @@
   "b69b7d542a6b90d3": "Försök läsa in diffen igen",
   "77b6eadd6d957a32": "Partiell diffförhandsvisning",
   "d0cb6c38a4897276": "Den här filen är för stor för att visas i sin helhet. Antalen inkluderar alla ändringar.",
+  "5ada4dd68270c9ff": "Tillagd",
+  "a994d4e4accede16": "Borttagen",
+  "5796d94c638231e7": "Omdöpt",
+  "d1358a12d37ed061": "Ändrad",
+  "fa327bfae95210d9": "Visad",
+  "33fc5bb6177811ae": "Sortera ändrade filer",
+  "df53d06f99cf4778": "Sortera filer",
+  "38f6f5fc9d956252": "Dölj filfilter",
+  "88e9bcc48e0e7c11": "Filtrera filer",
   "0b4cc8a51ae0f25f": "Fäll ihop alla mappar",
   "da8a86d407f89058": "Fäll ut alla mappar",
+  "2d0ecc83e3b134a3": [["viewed"], "/", ["total"], " visade"],
+  "2c0675cc4a73fd46": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " ändrad fil"],
+        "other": [["count"], " ändrade filer"]
+      }
+    ]
+  ],
+  "910c3c7b1ae82fa5": "Format för fillista",
+  "dd17e16487b08617": "Trädvy",
+  "03b37e217c7845b6": "Platt lista",
+  "ecac4cd5ce843c5c": "Byt till platt lista",
+  "17140b24a9eae174": "Byt till trädvy",
+  "66a0605f9c80f60e": "Filtrera filer...",
+  "977dc9dcf9c6d740": "Filtrera ändrade filer",
+  "21075446120d457a": "Rensa filfilter",
+  "b5d5259c2431bcfe": "Flest ändringar",
+  "204167c06dc9fb6e": "Status",
+  "bc6cbf9d0a6b0fb3": "Inga filer matchar filtret.",
+  "ed8641f5acb095e1": "Inga ändrade filer.",
   "7e23a7462deca63c": "Borttagen",
   "9aea542ec6a53fc9": "Tillagd",
   "3f2254956e8df58c": "Visa Mermaid-källa",
@@ -13633,7 +13679,6 @@
   "0e7b7ed3ae845fce": "Det här antalet täcker bara en del av ändringen",
   "c9ad21889a59a7f5": "En del av den här diffen visades inte",
   "8a52f98a7c002b34": "Radkommentarer skrivs utifrån hela ändringen",
-  "e92e5e418cebaf3e": "Diff-alternativ",
   "e6aa7d6cb8c10fb1": [
     "Läser in diff för ",
     [
@@ -13661,19 +13706,7 @@
     " har inga filändringar."
   ],
   "3d254f51c3c13c52": "Den här commiten har inga filändringar.",
-  "dfe5565a158d0542": "Konversationer som inte finns i den aktuella diffen",
-  "4133604b272aa20f": "Konversationer som inte finns i den diff som lästs in hittills",
-  "bd862e2901e43c32": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " konversation"],
-        "other": [["count"], " konversationer"]
-      }
-    ]
-  ],
-  "050b22cc7940fd2c": "Ändra storlek på PR-kodfiler",
+  "376c1a919cb09310": "Läs in fler filer",
   "c55f7505a683844c": [
     "Filer i ",
     [
@@ -13688,7 +13721,19 @@
     " #",
     ["number"]
   ],
-  "376c1a919cb09310": "Läs in fler filer",
+  "dfe5565a158d0542": "Konversationer som inte finns i den aktuella diffen",
+  "4133604b272aa20f": "Konversationer som inte finns i den diff som lästs in hittills",
+  "bd862e2901e43c32": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " konversation"],
+        "other": [["count"], " konversationer"]
+      }
+    ]
+  ],
+  "050b22cc7940fd2c": "Ändra storlek på PR-kodfiler",
   "f028016069ad2196": "Kunde inte läsa in den här diffen.",
   "f989a9f66f567019": "Ingen textdiff för den här filen.",
   "74edce5ae54a0c49": "Diffen är för stor för att visas.",
@@ -13711,8 +13756,6 @@
   "d01be46a5dda7091": "Värden höll inne en del av den här diffen: en binär fil eller en ändring som är för stor för att visas direkt.",
   "0af8911d9ea884e3": "En kommentar är knuten till hela ändringen, så byt till Alla commits för att skriva en.",
   "41997756eb5309f0": "Diff-alternativ",
-  "d9bb5198dee0cfb9": "Dölj ändringar av blanksteg",
-  "c6f9bb1c747cc0f0": "Bryt rader",
   "cc988b75573bfe24": "Staplad",
   "1ca9279177fc7377": "Delad",
   "17767b6a57f72117": [
@@ -15416,7 +15459,6 @@
   "2c2a108aee32383b": ["Laddar ned ", ["name"]],
   "cdcb2966c3be8c9f": ["Förbereder ", ["name"]],
   "616ec985c9a18180": ["Lägg till ", ["name"]],
-  "5ada4dd68270c9ff": "Tillagd",
   "74c9bbb10516e2f7": "Lägg till",
   "25a62c0f3cb82bf9": "Välj en agent",
   "38c1697744ef934b": "Ange manuellt",

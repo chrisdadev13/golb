@@ -247,22 +247,25 @@ interface DiffPanelSessionStoreState {
   collapsedFileKeysByScopeKey: Record<string, ReadonlySet<string>>;
   // Every file present at a fold change; a file outside it starts folded as the default says.
   knownFileKeysByScopeKey: Record<string, ReadonlySet<string>>;
+  viewedFilePathsByScopeKey: Record<string, ReadonlySet<string>>;
   updateCollapsedFileKeys: (
     scopeKey: string,
     fileKeys: ReadonlyArray<string>,
     defaults: ReadonlySet<string>,
     update: (current: ReadonlySet<string>) => ReadonlySet<string>,
   ) => void;
+  setFileViewed: (scopeKey: string, filePath: string, viewed: boolean) => void;
   // Null follows the diffIgnoreWhitespace setting until the panel toggle is used.
   ignoreWhitespace: boolean | null;
   setIgnoreWhitespace: (ignoreWhitespace: boolean) => void;
 }
 
-// Session-only so folds and the whitespace toggle survive right-panel switches without
-// changing reload defaults.
+// Session-only so folds, viewed checks, and the whitespace toggle survive right-panel switches
+// without changing reload defaults.
 export const useDiffPanelSessionStore = create<DiffPanelSessionStoreState>()((set) => ({
   collapsedFileKeysByScopeKey: {},
   knownFileKeysByScopeKey: {},
+  viewedFilePathsByScopeKey: {},
   updateCollapsedFileKeys: (scopeKey, fileKeys, defaults, update) =>
     set((state) => {
       const current = withNewFilesFolded(
@@ -279,6 +282,22 @@ export const useDiffPanelSessionStore = create<DiffPanelSessionStoreState>()((se
           ...state.knownFileKeysByScopeKey,
           [scopeKey]: new Set([...known, ...fileKeys]),
         },
+      };
+    }),
+  setFileViewed: (scopeKey, filePath, viewed) =>
+    set((state) => {
+      const current = state.viewedFilePathsByScopeKey[scopeKey];
+      const alreadyViewed = current?.has(filePath) ?? false;
+      if (alreadyViewed === viewed) return state;
+      const next = new Set(current);
+      if (viewed) next.add(filePath);
+      else next.delete(filePath);
+      if (next.size === 0) {
+        const { [scopeKey]: _removed, ...rest } = state.viewedFilePathsByScopeKey;
+        return { viewedFilePathsByScopeKey: rest };
+      }
+      return {
+        viewedFilePathsByScopeKey: { ...state.viewedFilePathsByScopeKey, [scopeKey]: next },
       };
     }),
   ignoreWhitespace: null,
