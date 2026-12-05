@@ -1,4 +1,5 @@
 import {
+  isSecretReference,
   type EnvironmentId,
   type SandboxCredentialForwardingProfile,
   type SettingsSecretValue,
@@ -149,7 +150,14 @@ export function SandboxCredentialForwardingSection(props: {
       <div className="flex flex-col divide-y divide-border/60">
         {rows.map((row) => {
           const enabled = toggles[row.toggleField];
-          const currentSecret = resolveDraftSecret(row.secretField);
+          const savedSecret = props.profile[row.secretField];
+          const draft = secretDrafts[row.secretField];
+          const inputValue =
+            draft.kind === "new"
+              ? draft.value
+              : draft.kind === "saved" && isSecretReference(savedSecret)
+                ? savedSecret
+                : "";
           return (
             <div key={row.secretField} className="flex flex-col gap-2 py-3 first:pt-1 last:pb-1">
               <label className="flex items-center justify-between gap-3">
@@ -166,9 +174,24 @@ export function SandboxCredentialForwardingSection(props: {
               </label>
               {enabled ? (
                 <SecretSourceInput
-                  value={currentSecret}
+                  aria-label={row.title}
+                  environmentId={props.environmentId}
+                  disabled={props.saving}
+                  configured={draft.kind === "saved" && typeof savedSecret === "string"}
+                  value={inputValue}
                   placeholder={row.placeholder}
                   sources={secretSources}
+                  onChange={(event) => {
+                    const next = event.target.value;
+                    setSecretDrafts((prev) => ({
+                      ...prev,
+                      [row.secretField]: next
+                        ? { kind: "new", value: next }
+                        : savedSecret
+                          ? { kind: "saved" }
+                          : { kind: "cleared" },
+                    }));
+                  }}
                   onSecretChange={(value) =>
                     setSecretDrafts((prev) => ({
                       ...prev,

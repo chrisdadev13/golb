@@ -1,6 +1,7 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import {
   DEFAULT_SANDBOX_SPEC,
+  isSecretReference,
   type BoatSandboxProviderConfig,
   type CommandSandboxProviderConfig,
   type EnvironmentId,
@@ -249,18 +250,34 @@ export function SandboxProviderEditor(props: {
                     <T>Vercel API token (optional if VERCEL_TOKEN is set)</T>
                   </span>
                   <SecretSourceInput
+                    aria-label={gt`Vercel API token`}
+                    environmentId={props.environmentId}
+                    disabled={props.busy}
+                    configured={secretDraft.kind === "saved" && typeof initialSecret === "string"}
                     value={
-                      secretDraft.kind === "saved"
-                        ? initialSecret
-                        : secretDraft.kind === "new"
-                          ? secretDraft.value
+                      secretDraft.kind === "new"
+                        ? secretDraft.value
+                        : secretDraft.kind === "saved" && isSecretReference(initialSecret)
+                          ? initialSecret
                           : ""
                     }
                     placeholder={gt`Paste Vercel token or pick a secret`}
                     sources={secretSources}
-                    onSecretChange={(value) =>
-                      setSecretDraft(value ? { kind: "new", value } : { kind: "cleared" })
-                    }
+                    onChange={(event) => {
+                      const next = event.target.value;
+                      setSecretDraft(
+                        next
+                          ? { kind: "new", value: next }
+                          : initialSecret
+                            ? { kind: "saved" }
+                            : { kind: "cleared" },
+                      );
+                      setTestState({ status: "idle" });
+                    }}
+                    onSecretChange={(value) => {
+                      setSecretDraft(value ? { kind: "new", value } : { kind: "cleared" });
+                      setTestState({ status: "idle" });
+                    }}
                     onValidityChange={setSecretValid}
                   />
                 </div>
@@ -304,18 +321,34 @@ export function SandboxProviderEditor(props: {
                     <T>Boat.dev API key (optional if BOAT_API_KEY is set)</T>
                   </span>
                   <SecretSourceInput
+                    aria-label={gt`Boat.dev API key`}
+                    environmentId={props.environmentId}
+                    disabled={props.busy}
+                    configured={secretDraft.kind === "saved" && typeof initialSecret === "string"}
                     value={
-                      secretDraft.kind === "saved"
-                        ? initialSecret
-                        : secretDraft.kind === "new"
-                          ? secretDraft.value
+                      secretDraft.kind === "new"
+                        ? secretDraft.value
+                        : secretDraft.kind === "saved" && isSecretReference(initialSecret)
+                          ? initialSecret
                           : ""
                     }
                     placeholder="boat_..."
                     sources={secretSources}
-                    onSecretChange={(value) =>
-                      setSecretDraft(value ? { kind: "new", value } : { kind: "cleared" })
-                    }
+                    onChange={(event) => {
+                      const next = event.target.value;
+                      setSecretDraft(
+                        next
+                          ? { kind: "new", value: next }
+                          : initialSecret
+                            ? { kind: "saved" }
+                            : { kind: "cleared" },
+                      );
+                      setTestState({ status: "idle" });
+                    }}
+                    onSecretChange={(value) => {
+                      setSecretDraft(value ? { kind: "new", value } : { kind: "cleared" });
+                      setTestState({ status: "idle" });
+                    }}
                     onValidityChange={setSecretValid}
                   />
                 </div>
