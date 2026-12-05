@@ -1,4 +1,5 @@
 import { ThreadDetailsControl } from "./chat/ThreadDetailsControl";
+import { useDismissThreadDetailsPanel } from "./chat/threadDetailsDismiss";
 import { contextMenuSourceOf } from "../contextMenuSource";
 import { ComposerContextLabel } from "./ComposerContextLabel";
 import { useRightPanelStore } from "../rightPanelStore";
@@ -133,6 +134,7 @@ export function BranchToolbarBranchSelector({
 }: BranchToolbarBranchSelectorProps) {
   const gt = useGT();
   const messages = useMessages();
+  const dismissThreadDetailsPanel = useDismissThreadDetailsPanel();
   const composerFloatingLayerProps = useComposerMenuProps();
   const canWriteSourceControl = useEnvironmentScope(environmentId, AuthSourceControlWriteScope);
   const canOperateThread = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
@@ -511,11 +513,13 @@ export function BranchToolbarBranchSelector({
       setThreadBranch(listedRef.name, null);
       handleOpenChange(false);
       onComposerFocusRequest?.();
+      dismissThreadDetailsPanel?.();
       return;
     }
 
     handleOpenChange(false);
     onComposerFocusRequest?.();
+    dismissThreadDetailsPanel?.();
 
     const refName = listedRef.worktreePath
       ? await readSelectedRef(listedRef.worktreePath, listedRef)
@@ -625,6 +629,7 @@ export function BranchToolbarBranchSelector({
 
     handleOpenChange(false);
     onComposerFocusRequest?.();
+    dismissThreadDetailsPanel?.();
 
     runBranchAction(async () => {
       const previousBranch = resolvedActiveBranch;
@@ -791,6 +796,7 @@ export function BranchToolbarBranchSelector({
       beginBranchPick();
       handleOpenChange(false);
       onCheckoutPullRequestRequest(prReference);
+      dismissThreadDetailsPanel?.();
     } else if (itemValue === createBranchItemValue) {
       createRef(trimmedBranchQuery);
     } else {

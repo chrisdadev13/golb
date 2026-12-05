@@ -4,6 +4,7 @@ import { changeRequestTermKind } from "../pullRequest/changeRequestTerm";
 import { T, useGT, useMessages, Var, select, plural, part as gtPart } from "gt-react";
 import { PullRequestChangeBreakdownRows } from "../pullRequest/PullRequestChangeBreakdownStat";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
+import { useDismissThreadDetailsPanel } from "./threadDetailsDismiss";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import { selectEnvironmentQueryData } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
@@ -113,6 +114,7 @@ export function ThreadDetailsPrRow({
 }) {
   const gt = useGT();
   const m = useMessages();
+  const dismissThreadDetailsPanel = useDismissThreadDetailsPanel();
   const serverConfigs = useServerConfigs();
   const supportsPullRequests = serverConfigs.get(environmentId) !== undefined;
   const repository = sourceControlClients.repositorySelector(project?.repositoryIdentity);
@@ -434,7 +436,10 @@ export function ThreadDetailsPrRow({
             composerTarget === undefined
               ? gt`Check the branch out and resolve the conflicts in a new thread`
               : gt`Resolve the conflicts in this thread`,
-          onClick: startResolveConflicts,
+          onClick: () => {
+            startResolveConflicts();
+            dismissThreadDetailsPanel?.();
+          },
         }
       : rowAction === "ready"
         ? {
@@ -451,7 +456,10 @@ export function ThreadDetailsPrRow({
                 other: "pull request",
               },
             )} as ready for review`,
-            onClick: () => void perform("ready"),
+            onClick: () => {
+              void perform("ready");
+              dismissThreadDetailsPanel?.();
+            },
           }
         : rowAction === "fix"
           ? {
@@ -469,7 +477,10 @@ export function ThreadDetailsPrRow({
                 composerTarget === undefined
                   ? gt`Fix the failing checks in a new thread`
                   : gt`Fix the failing checks in this thread`,
-              onClick: startFixChecks,
+              onClick: () => {
+                startFixChecks();
+                dismissThreadDetailsPanel?.();
+              },
             }
           : rowAction === "merge"
             ? {
@@ -539,6 +550,10 @@ export function ThreadDetailsPrRow({
     ) : null;
 
   // The title row wraps to two lines; a conventional-commit prefix eats most of one line.
+  const handleOpen = (event: ReactMouseEvent<HTMLElement>) => {
+    onOpen(event);
+    dismissThreadDetailsPanel?.();
+  };
   const openRow = (text: string, part: "row" | "primary", wrap = false) => (
     <SharedTooltipTrigger
       {...rowTooltip}
@@ -549,8 +564,8 @@ export function ThreadDetailsPrRow({
           size="sm"
           part={wrap ? "title" : part}
           aria-label={openAriaLabel}
-          onClick={onOpen}
-          onAuxClick={onOpen}
+          onClick={handleOpen}
+          onAuxClick={handleOpen}
         />
       }
     >
@@ -656,6 +671,7 @@ export function ThreadDetailsPrRow({
                 onClick={() => {
                   setConfirmingMerge(false);
                   void perform("merge", selectedMergeMethod);
+                  dismissThreadDetailsPanel?.();
                 }}
               >
                 <T context="verb, merges a pull request">Merge</T>

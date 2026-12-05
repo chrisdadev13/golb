@@ -299,6 +299,7 @@ interface RightPanelStoreState {
     presentation: ThreadPanelPresentation,
     open: boolean,
   ) => void;
+  dismissThreadPanel: (ref: ScopedThreadRef) => void;
   toggleThreadPanel: (ref: ScopedThreadRef, presentation: ThreadPanelPresentation) => void;
   removeThread: (ref: ScopedThreadRef) => void;
 }
@@ -1508,6 +1509,15 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
               const key = presentation === "inline" ? "inlineOpen" : "popoverOpen";
               return visibility[key] === open ? visibility : { ...visibility, [key]: open };
             },
+          ),
+        })),
+      dismissThreadPanel: (ref) =>
+        set((state) => ({
+          threadPanelVisibilityByThreadKey: updateThreadPanelVisibilityMap(
+            state.threadPanelVisibilityByThreadKey,
+            scopedThreadKey(ref),
+            (visibility) =>
+              visibility.popoverOpen ? { ...visibility, popoverOpen: false } : visibility,
           ),
         })),
       toggleThreadPanel: (ref, presentation) =>

@@ -53,6 +53,7 @@ import { PreviousWorktreeItemContent } from "./PreviousWorktreeItemContent";
 import { WorktreeRepositoriesControl } from "./WorktreeRepositoriesControl";
 import { useWorktreeBaseBranch } from "../worktreeRepositoryChoiceStore";
 import { ThreadDetailsControl } from "./chat/ThreadDetailsControl";
+import { useDismissThreadDetailsPanel } from "./chat/threadDetailsDismiss";
 import {
   THREAD_DETAILS_PANEL_ICON_CLASS,
   THREAD_DETAILS_PANEL_LOCKED_ROW_CLASS,
@@ -206,6 +207,7 @@ const RunContextSelector = memo(function RunContextSelector({
 }: RunContextSelectorProps) {
   const gt = useGT();
   const m = useMessages();
+  const dismissThreadDetailsPanel = useDismissThreadDetailsPanel();
   const composerFloatingLayerProps = useComposerMenuProps();
   const activeEnvironment =
     availableEnvironments?.find((env) => env.environmentId === environmentId) ?? null;
@@ -361,11 +363,11 @@ const RunContextSelector = memo(function RunContextSelector({
               </MenuGroupLabel>
               <MenuRadioGroup
                 value={autoEnvironmentLabel ? "auto" : environmentId}
-                onValueChange={(value) =>
-                  value === "auto"
-                    ? onAutoEnvironment?.()
-                    : onEnvironmentChange?.(value as EnvironmentId)
-                }
+                onValueChange={(value) => {
+                  if (value === "auto") onAutoEnvironment?.();
+                  else onEnvironmentChange?.(value as EnvironmentId);
+                  dismissThreadDetailsPanel?.();
+                }}
               >
                 {onAutoEnvironment && (
                   <MenuRadioItem
@@ -373,7 +375,10 @@ const RunContextSelector = memo(function RunContextSelector({
                     disabled={envLocked}
                     closeOnClick
                     onClick={() => {
-                      if (autoEnvironmentLabel) onAutoEnvironment?.();
+                      if (autoEnvironmentLabel) {
+                        onAutoEnvironment?.();
+                        dismissThreadDetailsPanel?.();
+                      }
                     }}
                   >
                     <span className="flex min-w-0 items-center gap-1.5">
@@ -414,7 +419,10 @@ const RunContextSelector = memo(function RunContextSelector({
                     {addTargets.map((target) => (
                       <MenuItem
                         key={target.environmentId}
-                        onClick={() => onAddToMachine(target.environmentId)}
+                        onClick={() => {
+                          onAddToMachine(target.environmentId);
+                          dismissThreadDetailsPanel?.();
+                        }}
                       >
                         <span className="flex min-w-0 items-center gap-1.5">
                           <EnvironmentMachineIcon kind={target.machine} className="size-3" />
@@ -439,9 +447,11 @@ const RunContextSelector = memo(function RunContextSelector({
               onValueChange={(value) => {
                 if (value === "previous-worktree") {
                   onUsePreviousWorktree();
+                  dismissThreadDetailsPanel?.();
                   return;
                 }
                 onEnvModeChange(value as EnvMode);
+                dismissThreadDetailsPanel?.();
               }}
             >
               <MenuRadioItem

@@ -2267,6 +2267,7 @@ export default function ChatView(props: ChatViewProps) {
         threadRef: activeThreadRef,
         preview: canvasPreview,
         detailsCardInlineOpen: threadPanelInlineOpen,
+        rightPanelOpen,
       }).detailsCardMode,
   );
   const threadPanelOpen = useRightPanelStore((state) =>
@@ -4445,7 +4446,16 @@ export default function ChatView(props: ChatViewProps) {
                     ? { onCheckoutPullRequestRequest: openPullRequestDialogStable }
                     : {})}
                   onComposerFocusRequest={scheduleComposerFocusStable}
+                  onOpenFiles={activeProject !== null ? addFilesSurfaceStable : undefined}
                   {...(isGitRepo ? { onOpenChanges: openChangesFromThreadPanelStable } : {})}
+                  onOpenTerminal={
+                    activeProject !== null && canOperateTerminal
+                      ? addTerminalSurfaceStable
+                      : undefined
+                  }
+                  onOpenBrowser={
+                    canOperatePreview && browserAvailable ? createBrowserSurfaceStable : undefined
+                  }
                   onRunProjectScript={runProjectScriptStable}
                   onAddProjectScript={saveProjectScriptStable}
                   onUpdateProjectScript={updateProjectScriptStable}

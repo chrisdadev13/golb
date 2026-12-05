@@ -46,8 +46,9 @@ import { filesystemEnvironment } from "../../state/filesystem";
 import { useEnvironmentQuery } from "../../state/query";
 import { ThreadDetailsThreadPrRows } from "./ThreadDetailsPrRows";
 import { cn } from "../../lib/utils";
-import { SlidersHorizontalIcon } from "lucide-react";
+import { ChevronDownIcon, ChevronRightIcon, SlidersHorizontalIcon } from "lucide-react";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
+import { ThreadDetailsSurfaces } from "./ThreadDetailsSurfaces";
 import {
   THREAD_DETAILS_PANEL_ICON_CLASS,
   THREAD_DETAILS_PANEL_LABEL_CLASS,
@@ -91,7 +92,10 @@ interface ThreadDetailsPanelProps extends Pick<
   onStartFromOriginChange: (startFromOrigin: boolean) => void;
   onCheckoutPullRequestRequest?: (reference: string) => void;
   onComposerFocusRequest: () => void;
-  onOpenChanges?: () => void;
+  onOpenFiles?: (() => void) | undefined;
+  onOpenChanges?: (() => void) | undefined;
+  onOpenTerminal?: (() => void) | undefined;
+  onOpenBrowser?: (() => void) | undefined;
   onRunProjectScript: (script: ProjectScript) => void;
   onAddProjectScript: ComponentProps<typeof ProjectScriptsControl>["onAddScript"];
   onUpdateProjectScript: ComponentProps<typeof ProjectScriptsControl>["onUpdateScript"];
@@ -104,6 +108,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
   const visible = useClientSettings(resolveThreadDetailsVisibility);
   const order = useClientSettings(resolveThreadDetailsOrder);
   const [menuPosition, setMenuPosition] = useState<{ x: number; y: number } | null>(null);
+  const [detailsExpanded, setDetailsExpanded] = useState(false);
   const t3File = useT3ProjectFileState(
     props.environmentId,
     props.activeProjectScripts && visible.scripts ? props.gitCwd : null,
@@ -185,7 +190,9 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
         setMenuPosition({ x: event.clientX, y: event.clientY });
       }}
     >
-      {(density) => {
+      {(density, { mode, collapse }) => {
+        const showChangesInSurfaces =
+          offersGit && folderIsRepo && visible.changes && props.onOpenChanges !== undefined;
         // Section flags follow the rows that will render, so no empty section steals the divider rule.
         const show = {
           environment: density === "full" && visible.environment,
@@ -199,7 +206,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
             offersGit &&
             props.activeProjectName !== undefined &&
             (folderIsRepo || (!tracksFolders && taskFolder === null)) &&
-            (visible.gitActions || (visible.changes && folderIsRepo)),
+            visible.gitActions,
           // Also for a project that tracks nothing: a thread can change a submodule.
           repositories: offersGit && density !== "essential" && visible.gitActions,
         };
@@ -264,7 +271,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
               <GitActionsControl
                 compact={density !== "full"}
                 showActions={visible.gitActions}
-                showChanges={visible.changes}
+                showChanges={false}
                 gitCwd={props.gitCwd}
                 name={props.activeProjectName ?? ""}
                 workspaceMutationId={props.workspaceMutationId}
@@ -322,30 +329,82 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
             <ThreadDetailsMachineLoad environmentId={props.environmentId} />
           ) : null,
         };
+        const hasSurfaceLauncher =
+          props.onOpenFiles !== undefined ||
+          showChangesInSurfaces ||
+          props.onOpenTerminal !== undefined ||
+          props.onOpenBrowser !== undefined;
+        const showDetailsBlocks = !hasSurfaceLauncher || detailsExpanded;
         return (
           <>
-            <div className="group/details-items">
-              <ThreadDetailsBlocks order={order} blocks={blocks} density={density} />
+            <ThreadDetailsSurfaces
+              threadRef={activeThreadRef}
+              projectName={props.activeProjectName}
+              gitCwd={props.gitCwd}
+              workspaceMutationId={props.workspaceMutationId}
+              showChanges={showChangesInSurfaces}
+              showCollapse={mode === "inline"}
+              onCollapse={collapse}
+              onOpenFiles={props.onOpenFiles}
+              onOpenChanges={props.onOpenChanges}
+              onOpenTerminal={props.onOpenTerminal}
+              onOpenBrowser={props.onOpenBrowser}
+            />
 
-              {/* Shown only when no section above has content, so an emptied card can be refilled. */}
-              <div className="p-2 group-has-[[data-thread-details-block]:not(:empty)]/details-items:hidden">
+            {hasSurfaceLauncher ? (
+              <div className="px-2 pb-1">
                 <ThreadDetailsControl
-                  size="xs"
+                  size="sm"
                   variant="ghost"
                   part="row"
-                  panel
-                  onClick={(event) => {
-                    const rect = event.currentTarget.getBoundingClientRect();
-                    setMenuPosition({ x: rect.left, y: rect.bottom });
-                  }}
+                  tone="muted"
+                  aria-expanded={detailsExpanded}
+                  onClick={() => setDetailsExpanded((open) => !open)}
                 >
-                  <SlidersHorizontalIcon className={THREAD_DETAILS_PANEL_ICON_CLASS} aria-hidden />
-                  <span className={cn("ml-0.5", THREAD_DETAILS_PANEL_LABEL_CLASS)}>
-                    <T>Choose what to show</T>
+                  {detailsExpanded ? (
+                    <ChevronDownIcon className={THREAD_DETAILS_PANEL_ICON_CLASS} aria-hidden />
+                  ) : (
+                    <ChevronRightIcon className={THREAD_DETAILS_PANEL_ICON_CLASS} aria-hidden />
+                  )}
+                  <span className={THREAD_DETAILS_PANEL_LABEL_CLASS}>
+                    <T>More</T>
                   </span>
                 </ThreadDetailsControl>
               </div>
-            </div>
+            ) : null}
+
+            {showDetailsBlocks ? (
+              <div
+                className={cn(
+                  "group/details-items",
+                  hasSurfaceLauncher && "border-t border-border/45",
+                )}
+              >
+                <ThreadDetailsBlocks order={order} blocks={blocks} density={density} />
+
+                {/* Shown only when no section above has content, so an emptied card can be refilled. */}
+                <div className="p-2 group-has-[[data-thread-details-block]:not(:empty)]/details-items:hidden">
+                  <ThreadDetailsControl
+                    size="xs"
+                    variant="ghost"
+                    part="row"
+                    panel
+                    onClick={(event) => {
+                      const rect = event.currentTarget.getBoundingClientRect();
+                      setMenuPosition({ x: rect.left, y: rect.bottom });
+                    }}
+                  >
+                    <SlidersHorizontalIcon
+                      className={THREAD_DETAILS_PANEL_ICON_CLASS}
+                      aria-hidden
+                    />
+                    <span className={cn("ml-0.5", THREAD_DETAILS_PANEL_LABEL_CLASS)}>
+                      <T>Choose what to show</T>
+                    </span>
+                  </ThreadDetailsControl>
+                </div>
+              </div>
+            ) : null}
 
             <Menu
               open={menuPosition !== null}
