@@ -92,7 +92,7 @@ export function RightPanelSurfaceContent(props: {
   readonly files: RightPanelFileProps;
   readonly sideChatParentPanel: SideChatParentPanel;
 }) {
-  const { surface, threadRef, visible, onCloseSurface } = props;
+  const { surface, threadRef, visible } = props;
   const gt = useGT();
   if (surface === null) return null;
   switch (surface.kind) {
@@ -254,7 +254,6 @@ export function RightPanelSurfaceContent(props: {
           parentRef={threadRef}
           surface={surface}
           parentPanel={props.sideChatParentPanel}
-          onClose={() => onCloseSurface(surface)}
         />
       );
     case "linked-thread":
