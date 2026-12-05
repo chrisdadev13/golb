@@ -213,6 +213,27 @@ const REPLACE_FILE_COUNTS_CSS = `
   display: none !important;
 }`;
 
+// Box-shadow draws the card border without adding height so Pierre's virtualized metrics stay exact.
+const DIFF_CARD_CSS = `
+:host {
+  border-radius: 10px;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--border) 75%, transparent);
+}
+[data-diffs-header]:has(~ [data-diff]),
+[data-diffs-header]:has(~ [data-file]) {
+  box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--border) 65%, transparent);
+}
+[data-diffs-header]:hover {
+  background-color: color-mix(in srgb, var(--code-foreground) 3%, var(--code-background)) !important;
+  box-shadow: none;
+}
+[data-diffs-header]:has(~ [data-diff]):hover,
+[data-diffs-header]:has(~ [data-file]):hover {
+  box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--border) 65%, transparent);
+}`;
+
+const DIFF_CARD_LAYOUT = { paddingTop: 12, paddingBottom: 24, gap: 12 } as const;
+
 const NO_SLICES: ReadonlyArray<DiffSlice> = [];
 
 // Query results outlive the panel's slices, so their parses survive closing and reopening
@@ -1204,7 +1225,6 @@ function PullRequestCodeTab({
         data-diff-file-key={item.id}
         aria-expanded={!collapsed}
         aria-label={collapsed ? gt`Expand diff` : gt`Collapse diff`}
-        className="mr-1"
         onClick={(event) => {
           event.stopPropagation();
           toggleFile(item.id);
@@ -1486,365 +1506,375 @@ function PullRequestCodeTab({
     setDraft(null);
     setSelectedLines(null);
   };
+  const contentMaxWidthClassName = diffLayout === "split" ? "max-w-7xl" : "max-w-4xl";
+  const scrollerChildMaxWidthClassName =
+    diffLayout === "split" ? "[&>*]:max-w-7xl" : "[&>*]:max-w-4xl";
   const toolbar = (
-    <div className="@container flex h-10 min-h-10 shrink-0 items-center justify-between gap-2 border-b border-border/60 bg-background px-4 text-xs text-muted-foreground">
-      <div className="flex min-w-0 flex-1 items-center gap-3 overflow-x-clip">
-        {orderedCommits.length > 0 ? (
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={<Button size="xs" variant="secondary" />}
-              className="min-w-0 max-w-64 shrink-[999]"
-              aria-label={gt`Diff scope: ${{ scope: scopeLabel }}`}
-            >
-              <span className={cn("truncate", selectedCommit && "hidden @xl:inline")}>
-                {scopeLabel}
-              </span>
-              {selectedCommit ? (
-                <span className="truncate font-mono @xl:hidden">
-                  {selectedCommit.oid.slice(0, 7)}
-                </span>
-              ) : null}
-              <ChevronDownIcon className="size-3.5 shrink-0 opacity-70" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="max-w-[min(28rem,calc(100vw-2rem))]">
-              <DropdownMenuRadioGroup
-                value={commit ?? "all"}
-                onValueChange={(value) => onSelectedCommitChange(value === "all" ? null : value)}
+    <div className="shrink-0 bg-background px-4 sm:px-6">
+      <div
+        className={cn(
+          "@container mx-auto flex h-10 min-h-10 w-full items-center justify-between gap-2 border-b border-border/60 text-xs text-muted-foreground",
+          contentMaxWidthClassName,
+        )}
+      >
+        <div className="flex min-w-0 flex-1 items-center gap-3 overflow-x-clip">
+          {orderedCommits.length > 0 ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={<Button size="xs" variant="secondary" />}
+                className="min-w-0 max-w-64 shrink-[999]"
+                aria-label={gt`Diff scope: ${{ scope: scopeLabel }}`}
               >
-                <DropdownMenuRadioItem value="all" closeOnClick>
-                  <span>
-                    <T>All commits</T>
+                <span className={cn("truncate", selectedCommit && "hidden @xl:inline")}>
+                  {scopeLabel}
+                </span>
+                {selectedCommit ? (
+                  <span className="truncate font-mono @xl:hidden">
+                    {selectedCommit.oid.slice(0, 7)}
                   </span>
-                </DropdownMenuRadioItem>
-                {orderedCommits.slice(0, visibleCommitCount).map((entry) => (
-                  <DropdownMenuRadioItem key={entry.oid} value={entry.oid} closeOnClick>
-                    <span className="flex items-center gap-2">
-                      <SharedTooltipTrigger
-                        render={<span className="min-w-0 truncate">{entry.messageHeadline}</span>}
-                        label={entry.messageHeadline}
-                      />
-                      <span className="ml-auto shrink-0 font-mono text-xs text-muted-foreground">
-                        {entry.oid.slice(0, 7)}
-                      </span>
+                ) : null}
+                <ChevronDownIcon className="size-3.5 shrink-0 opacity-70" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="max-w-[min(28rem,calc(100vw-2rem))]">
+                <DropdownMenuRadioGroup
+                  value={commit ?? "all"}
+                  onValueChange={(value) => onSelectedCommitChange(value === "all" ? null : value)}
+                >
+                  <DropdownMenuRadioItem value="all" closeOnClick>
+                    <span>
+                      <T>All commits</T>
                     </span>
                   </DropdownMenuRadioItem>
-                ))}
-              </DropdownMenuRadioGroup>
-              {orderedCommits.length > visibleCommitCount ? (
-                <DropdownMenuItem
-                  closeOnClick={false}
-                  onClick={() => setVisibleCommitCount((count) => count + COMMIT_PAGE_SIZE)}
-                >
-                  <span className="text-muted-foreground">
-                    {gt`${plural(
-                      { count: orderedCommits.length - visibleCommitCount },
-                      {
-                        one: part`Show more (${{ count: orderedCommits.length - visibleCommitCount }} left)`,
-                        other: part`Show more (${{ count: orderedCommits.length - visibleCommitCount }} left)`,
-                      },
-                    )}`}
-                  </span>
-                </DropdownMenuItem>
-              ) : null}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        ) : null}
-        <PullRequestMetaLine>
-          <span className="flex shrink-0 items-center gap-1.5">
-            <span className="tabular-nums">
-              {gt`${plural(
-                { count: fileCount },
-                {
-                  one: part`${{ count: fileCount }} file`,
-                  other: part`${{ count: fileCount }} files`,
-                },
-              )}`}
-              {fileCountSuffix}
-            </span>
-            {hiddenTestFilesLabel !== null && (files.length > 0 || nextCursor !== null) ? (
-              <span className="hidden items-center gap-1.5 @2xl:flex">
-                <span aria-hidden className="text-muted-foreground/50">
-                  ·
-                </span>
-                <Button
-                  type="button"
-                  size="xs"
-                  variant="link"
-                  onClick={() => setHideTestFiles(false)}
-                >
-                  {hiddenTestFilesLabel}
-                </Button>
-              </span>
-            ) : null}
-          </span>
-          {filesViewed.enabled && files.length > 0 ? (
-            <span className="flex min-w-0 items-center gap-1 tabular-nums">
-              <span className="shrink-0">
-                {viewedCount}
-                {viewedCountSuffix} / {fileCount}
+                  {orderedCommits.slice(0, visibleCommitCount).map((entry) => (
+                    <DropdownMenuRadioItem key={entry.oid} value={entry.oid} closeOnClick>
+                      <span className="flex items-center gap-2">
+                        <SharedTooltipTrigger
+                          render={<span className="min-w-0 truncate">{entry.messageHeadline}</span>}
+                          label={entry.messageHeadline}
+                        />
+                        <span className="ml-auto shrink-0 font-mono text-xs text-muted-foreground">
+                          {entry.oid.slice(0, 7)}
+                        </span>
+                      </span>
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+                {orderedCommits.length > visibleCommitCount ? (
+                  <DropdownMenuItem
+                    closeOnClick={false}
+                    onClick={() => setVisibleCommitCount((count) => count + COMMIT_PAGE_SIZE)}
+                  >
+                    <span className="text-muted-foreground">
+                      {gt`${plural(
+                        { count: orderedCommits.length - visibleCommitCount },
+                        {
+                          one: part`Show more (${{ count: orderedCommits.length - visibleCommitCount }} left)`,
+                          other: part`Show more (${{ count: orderedCommits.length - visibleCommitCount }} left)`,
+                        },
+                      )}`}
+                    </span>
+                  </DropdownMenuItem>
+                ) : null}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : null}
+          <PullRequestMetaLine>
+            <span className="flex shrink-0 items-center gap-1.5">
+              <span className="tabular-nums">
+                {gt`${plural(
+                  { count: fileCount },
+                  {
+                    one: part`${{ count: fileCount }} file`,
+                    other: part`${{ count: fileCount }} files`,
+                  },
+                )}`}
                 {fileCountSuffix}
               </span>
-              <span className="truncate">
-                {viewedFilesStore === "environment"
-                  ? gt`viewed in ${{ app: APP_BASE_NAME }}`
-                  : gt({ context: "files marked as viewed" })`viewed`}
-              </span>
-              {viewedFilesStore === "environment" ? (
-                <SharedTooltipTrigger
-                  render={<span className="flex shrink-0 items-center" />}
-                  label={
-                    <>
-                      <T>
-                        This host keeps no shared record of which files you have read, so these
-                        ticks are kept by this environment. They follow you between the apps
-                        connected to it, but the host's own web UI will not show them.
-                      </T>
-                    </>
-                  }
-                  side="bottom"
-                >
-                  <InfoIcon
-                    aria-label={gt`These ticks are kept here, not on the host`}
-                    className="text-muted-foreground size-3.5"
-                  />
-                </SharedTooltipTrigger>
-              ) : null}
-              {filesViewed.error !== null ? (
-                <SharedTooltipTrigger
-                  render={<span className="flex shrink-0 items-center" />}
-                  label={
-                    <>
-                      <T>
-                        The boxes below are whatever was last read, and empty if nothing has been
-                        read yet. <Var>{filesViewed.error}</Var>
-                      </T>
-                    </>
-                  }
-                  side="bottom"
-                >
-                  <TriangleAlertIcon
-                    aria-label={gt`Your ticks could not be read`}
-                    className="size-3.5 text-warning-foreground"
-                  />
-                </SharedTooltipTrigger>
-              ) : null}
-              {filesViewed.truncated ? (
-                <SharedTooltipTrigger
-                  render={<span className="flex shrink-0 items-center" />}
-                  label={
-                    <>
-                      <T>
-                        This change has more files than the host will report ticks for in one read,
-                        so the count is short and some boxes below start empty.
-                      </T>
-                    </>
-                  }
-                  side="bottom"
-                >
-                  <TriangleAlertIcon
-                    aria-label={gt`This count covers only part of the change`}
-                    className="size-3.5 text-warning-foreground"
-                  />
-                </SharedTooltipTrigger>
+              {hiddenTestFilesLabel !== null && (files.length > 0 || nextCursor !== null) ? (
+                <span className="hidden items-center gap-1.5 @2xl:flex">
+                  <span aria-hidden className="text-muted-foreground/50">
+                    ·
+                  </span>
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="link"
+                    onClick={() => setHideTestFiles(false)}
+                  >
+                    {hiddenTestFilesLabel}
+                  </Button>
+                </span>
               ) : null}
             </span>
-          ) : null}
-          {withheldContent ? (
+            {filesViewed.enabled && files.length > 0 ? (
+              <span className="flex min-w-0 items-center gap-1 tabular-nums">
+                <span className="shrink-0">
+                  {viewedCount}
+                  {viewedCountSuffix} / {fileCount}
+                  {fileCountSuffix}
+                </span>
+                <span className="truncate">
+                  {viewedFilesStore === "environment"
+                    ? gt`viewed in ${{ app: APP_BASE_NAME }}`
+                    : gt({ context: "files marked as viewed" })`viewed`}
+                </span>
+                {viewedFilesStore === "environment" ? (
+                  <SharedTooltipTrigger
+                    render={<span className="flex shrink-0 items-center" />}
+                    label={
+                      <>
+                        <T>
+                          This host keeps no shared record of which files you have read, so these
+                          ticks are kept by this environment. They follow you between the apps
+                          connected to it, but the host's own web UI will not show them.
+                        </T>
+                      </>
+                    }
+                    side="bottom"
+                  >
+                    <InfoIcon
+                      aria-label={gt`These ticks are kept here, not on the host`}
+                      className="text-muted-foreground size-3.5"
+                    />
+                  </SharedTooltipTrigger>
+                ) : null}
+                {filesViewed.error !== null ? (
+                  <SharedTooltipTrigger
+                    render={<span className="flex shrink-0 items-center" />}
+                    label={
+                      <>
+                        <T>
+                          The boxes below are whatever was last read, and empty if nothing has been
+                          read yet. <Var>{filesViewed.error}</Var>
+                        </T>
+                      </>
+                    }
+                    side="bottom"
+                  >
+                    <TriangleAlertIcon
+                      aria-label={gt`Your ticks could not be read`}
+                      className="size-3.5 text-warning-foreground"
+                    />
+                  </SharedTooltipTrigger>
+                ) : null}
+                {filesViewed.truncated ? (
+                  <SharedTooltipTrigger
+                    render={<span className="flex shrink-0 items-center" />}
+                    label={
+                      <>
+                        <T>
+                          This change has more files than the host will report ticks for in one
+                          read, so the count is short and some boxes below start empty.
+                        </T>
+                      </>
+                    }
+                    side="bottom"
+                  >
+                    <TriangleAlertIcon
+                      aria-label={gt`This count covers only part of the change`}
+                      className="size-3.5 text-warning-foreground"
+                    />
+                  </SharedTooltipTrigger>
+                ) : null}
+              </span>
+            ) : null}
+            {withheldContent ? (
+              <SharedTooltipTrigger
+                render={<span className="flex shrink-0 items-center" />}
+                label={
+                  <>
+                    <T>
+                      The host withheld part of this diff: a binary file, or a change too large to
+                      inline.
+                    </T>
+                  </>
+                }
+                side="bottom"
+              >
+                <TriangleAlertIcon
+                  aria-label={gt`Some of this diff was not shown`}
+                  className="size-3.5 text-warning-foreground"
+                />
+              </SharedTooltipTrigger>
+            ) : null}
+            {commit !== null && review.inlineComment ? (
+              <SharedTooltipTrigger
+                render={<span className="flex shrink-0 items-center" />}
+                label={
+                  <>
+                    <T>
+                      A comment is anchored to the whole change, so switch to All commits to write
+                      one.
+                    </T>
+                  </>
+                }
+                side="bottom"
+              >
+                <MessageSquareOffIcon
+                  aria-label={gt`Line comments are written from the whole change`}
+                  className="size-3.5"
+                />
+              </SharedTooltipTrigger>
+            ) : null}
+          </PullRequestMetaLine>
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
+          <DropdownMenu>
             <SharedTooltipTrigger
-              render={<span className="flex shrink-0 items-center" />}
+              render={
+                <DropdownMenuTrigger
+                  render={<Button size="icon-sm" variant="ghost" />}
+                  className="@lg:hidden"
+                  aria-label={gt`Diff options`}
+                />
+              }
               label={
                 <>
-                  <T>
-                    The host withheld part of this diff: a binary file, or a change too large to
-                    inline.
-                  </T>
+                  <T>Diff options</T>
                 </>
               }
-              side="bottom"
             >
-              <TriangleAlertIcon
-                aria-label={gt`Some of this diff was not shown`}
-                className="size-3.5 text-warning-foreground"
-              />
+              <Settings2Icon className="size-3.5" />
             </SharedTooltipTrigger>
-          ) : null}
-          {commit !== null && review.inlineComment ? (
+            <DropdownMenuContent align="end">
+              <DropdownMenuCheckboxItem
+                checked={ignoreWhitespace}
+                onCheckedChange={(checked) => changeIgnoreWhitespace(checked)}
+              >
+                <T>Hide whitespace changes</T>
+              </DropdownMenuCheckboxItem>
+              <DropdownMenuCheckboxItem
+                checked={wordWrap}
+                onCheckedChange={(checked) => setWordWrapOverride(checked)}
+              >
+                <T>Wrap lines</T>
+              </DropdownMenuCheckboxItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuRadioGroup
+                value={diffLayout}
+                onValueChange={(value) => {
+                  if (value === "stacked" || value === "split") {
+                    updateClientSettings({ diffLayout: value });
+                  }
+                }}
+              >
+                <DropdownMenuRadioItem value="stacked" closeOnClick>
+                  <T context="diff layout">Stacked</T>
+                </DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="split" closeOnClick>
+                  <T context="diff layout">Split</T>
+                </DropdownMenuRadioItem>
+              </DropdownMenuRadioGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <div className="hidden items-center gap-1 @lg:flex">
             <SharedTooltipTrigger
-              render={<span className="flex shrink-0 items-center" />}
-              label={
-                <>
-                  <T>
-                    A comment is anchored to the whole change, so switch to All commits to write
-                    one.
-                  </T>
-                </>
+              render={
+                <Toggle
+                  aria-label={
+                    ignoreWhitespace ? gt`Show whitespace changes` : gt`Hide whitespace changes`
+                  }
+                  variant="ghost"
+                  size="sm"
+                  pressed={ignoreWhitespace}
+                  onPressedChange={(pressed) => changeIgnoreWhitespace(Boolean(pressed))}
+                />
               }
-              side="bottom"
+              label={ignoreWhitespace ? gt`Show whitespace changes` : gt`Hide whitespace changes`}
             >
-              <MessageSquareOffIcon
-                aria-label={gt`Line comments are written from the whole change`}
-                className="size-3.5"
-              />
+              <PilcrowIcon className="size-3.5" />
             </SharedTooltipTrigger>
-          ) : null}
-        </PullRequestMetaLine>
-      </div>
-      <div className="flex shrink-0 items-center gap-1">
-        <DropdownMenu>
-          <SharedTooltipTrigger
-            render={
-              <DropdownMenuTrigger
-                render={<Button size="icon-sm" variant="ghost" />}
-                className="@lg:hidden"
-                aria-label={gt`Diff options`}
-              />
-            }
-            label={
-              <>
-                <T>Diff options</T>
-              </>
-            }
-          >
-            <Settings2Icon className="size-3.5" />
-          </SharedTooltipTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuCheckboxItem
-              checked={ignoreWhitespace}
-              onCheckedChange={(checked) => changeIgnoreWhitespace(checked)}
-            >
-              <T>Hide whitespace changes</T>
-            </DropdownMenuCheckboxItem>
-            <DropdownMenuCheckboxItem
-              checked={wordWrap}
-              onCheckedChange={(checked) => setWordWrapOverride(checked)}
-            >
-              <T>Wrap lines</T>
-            </DropdownMenuCheckboxItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuRadioGroup
-              value={diffLayout}
+            <ToggleGroup
+              aria-label={gt`Diff layout`}
+              className="shrink-0"
+              variant="segmented"
+              value={[diffLayout]}
               onValueChange={(value) => {
-                if (value === "stacked" || value === "split") {
-                  updateClientSettings({ diffLayout: value });
+                const next = value[0];
+                if (next === "stacked" || next === "split") {
+                  updateClientSettings({ diffLayout: next });
                 }
               }}
             >
-              <DropdownMenuRadioItem value="stacked" closeOnClick>
-                <T context="diff layout">Stacked</T>
-              </DropdownMenuRadioItem>
-              <DropdownMenuRadioItem value="split" closeOnClick>
-                <T context="diff layout">Split</T>
-              </DropdownMenuRadioItem>
-            </DropdownMenuRadioGroup>
-          </DropdownMenuContent>
-        </DropdownMenu>
-        <div className="hidden items-center gap-1 @lg:flex">
-          <SharedTooltipTrigger
-            render={
-              <Toggle
-                aria-label={
-                  ignoreWhitespace ? gt`Show whitespace changes` : gt`Hide whitespace changes`
-                }
-                variant="ghost"
-                size="sm"
-                pressed={ignoreWhitespace}
-                onPressedChange={(pressed) => changeIgnoreWhitespace(Boolean(pressed))}
-              />
-            }
-            label={ignoreWhitespace ? gt`Show whitespace changes` : gt`Hide whitespace changes`}
-          >
-            <PilcrowIcon className="size-3.5" />
-          </SharedTooltipTrigger>
-          <ToggleGroup
-            aria-label={gt`Diff layout`}
-            className="shrink-0"
-            variant="segmented"
-            value={[diffLayout]}
-            onValueChange={(value) => {
-              const next = value[0];
-              if (next === "stacked" || next === "split") {
-                updateClientSettings({ diffLayout: next });
+              <Toggle aria-label={gt`Stacked diff view`} value="stacked">
+                <Rows3Icon className="size-3.5" />
+              </Toggle>
+              <Toggle aria-label={gt`Split diff view`} value="split">
+                <Columns2Icon className="size-3.5" />
+              </Toggle>
+            </ToggleGroup>
+            <SharedTooltipTrigger
+              render={
+                <Toggle
+                  aria-label={
+                    wordWrap ? gt`Disable diff line wrapping` : gt`Enable diff line wrapping`
+                  }
+                  variant="ghost"
+                  size="sm"
+                  pressed={wordWrap}
+                  onPressedChange={(pressed) => {
+                    setWordWrapOverride(Boolean(pressed));
+                  }}
+                />
               }
-            }}
-          >
-            <Toggle aria-label={gt`Stacked diff view`} value="stacked">
-              <Rows3Icon className="size-3.5" />
-            </Toggle>
-            <Toggle aria-label={gt`Split diff view`} value="split">
-              <Columns2Icon className="size-3.5" />
-            </Toggle>
-          </ToggleGroup>
-          <SharedTooltipTrigger
-            render={
-              <Toggle
-                aria-label={
-                  wordWrap ? gt`Disable diff line wrapping` : gt`Enable diff line wrapping`
-                }
-                variant="ghost"
-                size="sm"
-                pressed={wordWrap}
-                onPressedChange={(pressed) => {
-                  setWordWrapOverride(Boolean(pressed));
-                }}
-              />
-            }
-            label={wordWrap ? gt`Disable line wrapping` : gt`Enable line wrapping`}
-          >
-            <TextWrapIcon className="size-3.5" />
-          </SharedTooltipTrigger>
+              label={wordWrap ? gt`Disable line wrapping` : gt`Enable line wrapping`}
+            >
+              <TextWrapIcon className="size-3.5" />
+            </SharedTooltipTrigger>
+          </div>
+          {fileKeys.length > 0 ? (
+            <SharedTooltipTrigger
+              render={
+                <Button
+                  type="button"
+                  size="icon-sm"
+                  variant="ghost"
+                  aria-label={allFilesCollapsed ? gt`Expand all files` : gt`Collapse all files`}
+                  onClick={toggleAllFiles}
+                />
+              }
+              label={allFilesCollapsed ? gt`Expand all files` : gt`Collapse all files`}
+            >
+              {allFilesCollapsed ? (
+                <ChevronsUpDownIcon className="size-3.5" />
+              ) : (
+                <ChevronsDownUpIcon className="size-3.5" />
+              )}
+            </SharedTooltipTrigger>
+          ) : null}
+          {testFileCount > 0 ? (
+            <SharedTooltipTrigger
+              render={
+                <Toggle
+                  aria-label={gt`Hide test files`}
+                  variant="ghost"
+                  size="sm"
+                  pressed={hideTestFiles}
+                  onPressedChange={(pressed) => setHideTestFiles(Boolean(pressed))}
+                />
+              }
+              label={hideTestFiles ? gt`Show test files` : gt`Hide test files`}
+            >
+              <FlaskConicalOffIcon className="size-3.5" />
+            </SharedTooltipTrigger>
+          ) : null}
+          {fileKeys.length > 0 ? (
+            <SharedTooltipTrigger
+              render={
+                <Toggle
+                  aria-label={fileTreeOpen ? gt`Hide file tree` : gt`Show file tree`}
+                  variant="ghost"
+                  size="sm"
+                  pressed={fileTreeOpen}
+                  onPressedChange={(pressed) => setFileTreeOpen(Boolean(pressed))}
+                />
+              }
+              label={fileTreeOpen ? gt`Hide file tree` : gt`Show file tree`}
+            >
+              <FolderTreeIcon className="size-3.5" />
+            </SharedTooltipTrigger>
+          ) : null}
         </div>
-        {fileKeys.length > 0 ? (
-          <SharedTooltipTrigger
-            render={
-              <Button
-                type="button"
-                size="icon-sm"
-                variant="ghost"
-                aria-label={allFilesCollapsed ? gt`Expand all files` : gt`Collapse all files`}
-                onClick={toggleAllFiles}
-              />
-            }
-            label={allFilesCollapsed ? gt`Expand all files` : gt`Collapse all files`}
-          >
-            {allFilesCollapsed ? (
-              <ChevronsUpDownIcon className="size-3.5" />
-            ) : (
-              <ChevronsDownUpIcon className="size-3.5" />
-            )}
-          </SharedTooltipTrigger>
-        ) : null}
-        {testFileCount > 0 ? (
-          <SharedTooltipTrigger
-            render={
-              <Toggle
-                aria-label={gt`Hide test files`}
-                variant="ghost"
-                size="sm"
-                pressed={hideTestFiles}
-                onPressedChange={(pressed) => setHideTestFiles(Boolean(pressed))}
-              />
-            }
-            label={hideTestFiles ? gt`Show test files` : gt`Hide test files`}
-          >
-            <FlaskConicalOffIcon className="size-3.5" />
-          </SharedTooltipTrigger>
-        ) : null}
-        {fileKeys.length > 0 ? (
-          <SharedTooltipTrigger
-            render={
-              <Toggle
-                aria-label={fileTreeOpen ? gt`Hide file tree` : gt`Show file tree`}
-                variant="ghost"
-                size="sm"
-                pressed={fileTreeOpen}
-                onPressedChange={(pressed) => setFileTreeOpen(Boolean(pressed))}
-              />
-            }
-            label={fileTreeOpen ? gt`Hide file tree` : gt`Show file tree`}
-          >
-            <FolderTreeIcon className="size-3.5" />
-          </SharedTooltipTrigger>
-        ) : null}
       </div>
     </div>
   );
@@ -1918,7 +1948,7 @@ function PullRequestCodeTab({
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- retries the reveal as diff pages and viewer items arrive
   }, [revealUrl, pendingLinkPath, canLoadNextSlice, items]);
   const withToolbar = (body: ReactNode) => (
-    <div className="flex h-full min-h-0 flex-col">
+    <div className="flex h-full min-h-0 w-full flex-col">
       {toolbar}
       {/* Keyed so the diff replaces this node: a reused one keeps focus without its tabIndex. */}
       <div
@@ -1926,9 +1956,11 @@ function PullRequestCodeTab({
         ref={scrollerRef}
         tabIndex={-1}
         data-workspace-focus-default
-        className="min-h-0 flex-1 overflow-auto outline-none"
+        className="scrollbar-gutter-both min-h-0 flex-1 overflow-auto px-4 sm:px-6 outline-none"
       >
-        {body}
+        <div className={cn("mx-auto flex min-h-full w-full flex-col", contentMaxWidthClassName)}>
+          {body}
+        </div>
       </div>
     </div>
   );
@@ -2005,63 +2037,65 @@ function PullRequestCodeTab({
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div className="flex h-full min-h-0 w-full flex-col">
       {toolbar}
       {orphanFiles.size > 0 ? (
-        <div className="shrink-0 border-b border-border/60">
-          <Collapsible open={orphansOpen} onOpenChange={setOrphansOpen}>
-            <h2>
-              <CollapsibleTrigger className="flex w-full items-center gap-1.5 px-4 py-2 text-left text-xs text-muted-foreground">
-                <span>
-                  {nextCursor === null
-                    ? gt`Conversations not on the current diff`
-                    : gt`Conversations not on the diff loaded so far`}
-                </span>
-                <ChevronRightIcon
-                  aria-hidden
-                  className={cn("size-3.5 transition-transform", orphansOpen && "rotate-90")}
-                />
-                <span aria-hidden className="tabular-nums">
-                  {orphanThreads.length}
-                </span>
-                <span className="sr-only">
-                  {gt`${plural(
-                    { count: orphanThreads.length },
-                    {
-                      one: part`${{ count: orphanThreads.length }} conversation`,
-                      other: part`${{ count: orphanThreads.length }} conversations`,
-                    },
-                  )}`}
-                </span>
-              </CollapsibleTrigger>
-            </h2>
-            <CollapsiblePanel>
-              <div className="max-h-64 space-y-1 overflow-auto px-1 pb-1">
-                {[...orphanFiles].map(([path, threads]) => (
-                  <div key={path}>
-                    <SharedTooltipTrigger
-                      render={<p className="truncate px-3 text-xs text-muted-foreground">{path}</p>}
-                      label={<TooltipPath>{path}</TooltipPath>}
-                    />
-                    <div className="mt-1 space-y-2">
-                      {threads.map((thread) => (
-                        <div key={thread.id}>
-                          {thread.line === null ? null : (
-                            <p className="px-3 text-xs text-muted-foreground">
-                              <T>
-                                Line <Var>{thread.line}</Var>
-                              </T>
-                            </p>
-                          )}
-                          {renderThreadCard(thread)}
-                        </div>
-                      ))}
+        <div className="shrink-0 px-4 sm:px-6">
+          <div className={cn("mx-auto w-full border-b border-border/60", contentMaxWidthClassName)}>
+            <Collapsible open={orphansOpen} onOpenChange={setOrphansOpen}>
+              <h2>
+                <CollapsibleTrigger className="flex w-full items-center gap-1.5 py-2 text-left text-xs text-muted-foreground">
+                  <span>
+                    {nextCursor === null
+                      ? gt`Conversations not on the current diff`
+                      : gt`Conversations not on the diff loaded so far`}
+                  </span>
+                  <ChevronRightIcon
+                    aria-hidden
+                    className={cn("size-3.5 transition-transform", orphansOpen && "rotate-90")}
+                  />
+                  <span aria-hidden className="tabular-nums">
+                    {orphanThreads.length}
+                  </span>
+                  <span className="sr-only">
+                    {gt`${plural(
+                      { count: orphanThreads.length },
+                      {
+                        one: part`${{ count: orphanThreads.length }} conversation`,
+                        other: part`${{ count: orphanThreads.length }} conversations`,
+                      },
+                    )}`}
+                  </span>
+                </CollapsibleTrigger>
+              </h2>
+              <CollapsiblePanel>
+                <div className="max-h-64 space-y-1 overflow-auto pb-2">
+                  {[...orphanFiles].map(([path, threads]) => (
+                    <div key={path}>
+                      <SharedTooltipTrigger
+                        render={<p className="truncate text-xs text-muted-foreground">{path}</p>}
+                        label={<TooltipPath>{path}</TooltipPath>}
+                      />
+                      <div className="mt-1 space-y-2">
+                        {threads.map((thread) => (
+                          <div key={thread.id}>
+                            {thread.line === null ? null : (
+                              <p className="text-xs text-muted-foreground">
+                                <T>
+                                  Line <Var>{thread.line}</Var>
+                                </T>
+                              </p>
+                            )}
+                            {renderThreadCard(thread)}
+                          </div>
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                ))}
-              </div>
-            </CollapsiblePanel>
-          </Collapsible>
+                  ))}
+                </div>
+              </CollapsiblePanel>
+            </Collapsible>
+          </div>
         </div>
       ) : null}
       <div className="flex min-h-0 flex-1 overflow-hidden">
@@ -2091,7 +2125,11 @@ function PullRequestCodeTab({
           {/* The viewer must own its scroll element to position virtual rows within it. */}
           <FileViewedToggleContext value={fileViewedToggle}>
             <StyledDiffCodeView<ReviewAnnotationGroup>
-              className="@container h-full overflow-auto [scrollbar-gutter:stable]"
+              className={cn(
+                "@container scrollbar-gutter-both h-full overflow-auto px-4 sm:px-6 [&>*]:mx-auto [&>*]:w-full",
+                scrollerChildMaxWidthClassName,
+              )}
+              layout={DIFF_CARD_LAYOUT}
               containerRef={(node) => {
                 // Pierre sets tabIndex -1 on this root and forwards no data attributes.
                 node?.setAttribute("data-workspace-focus-default", "");
@@ -2106,7 +2144,7 @@ function PullRequestCodeTab({
               renderHeaderPrefix={renderHeaderPrefix}
               renderHeaderMetadata={renderHeaderMetadata}
               renderAnnotation={renderAnnotation}
-              unsafeCSSExtra={`${REPLACE_FILE_COUNTS_CSS}\n${CUT_LINES_CSS}`}
+              unsafeCSSExtra={`${REPLACE_FILE_COUNTS_CSS}\n${DIFF_CARD_CSS}\n${CUT_LINES_CSS}`}
             />
           </FileViewedToggleContext>
         </div>

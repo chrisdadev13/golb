@@ -18,6 +18,8 @@ import {
   ArrowUpRightIcon,
   BookOpenIcon,
   CopyIcon,
+  FolderGit2Icon,
+  GitBranchIcon,
   HammerIcon,
   LinkIcon,
   MessageCircleQuestionIcon,
@@ -88,6 +90,9 @@ export function PullRequestActionsMenu({
   guideRunning,
   guideWritten,
   writeGuide,
+  canCheckoutWorktree = false,
+  canCheckoutLocal = false,
+  onCheckout,
   pickableEnvironments,
   actingEnvironmentId,
   onActingEnvironmentChange,
@@ -142,6 +147,9 @@ export function PullRequestActionsMenu({
   guideRunning: boolean;
   guideWritten: boolean;
   writeGuide: () => void;
+  canCheckoutWorktree?: boolean;
+  canCheckoutLocal?: boolean;
+  onCheckout?: ((mode: "worktree" | "local") => void) | undefined;
   pickableEnvironments: ReadonlyArray<PickableEnvironment>;
   actingEnvironmentId: EnvironmentId;
   onActingEnvironmentChange: (environmentId: EnvironmentId) => void;
@@ -340,6 +348,25 @@ export function PullRequestActionsMenu({
                 ? gt`Write guide`
                 : gt`Rewrite guide`}
           </MenuItem>
+        ) : null}
+        {onCheckout ? (
+          <>
+            <MenuSeparator />
+            <MenuItem
+              disabled={handoff !== null || !canCheckoutWorktree}
+              onClick={() => onCheckout("worktree")}
+            >
+              <GitBranchIcon className="size-3.5" />
+              <T>Check out in a separate worktree</T>
+            </MenuItem>
+            <MenuItem
+              disabled={handoff !== null || !canCheckoutLocal}
+              onClick={() => onCheckout("local")}
+            >
+              <FolderGit2Icon className="size-3.5" />
+              <T>Check out in this repository</T>
+            </MenuItem>
+          </>
         ) : null}
         {pickableEnvironments.length > 0 ? (
           <ActOnEnvironmentPicker

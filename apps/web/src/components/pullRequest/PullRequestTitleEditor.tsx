@@ -26,12 +26,14 @@ export function PullRequestTitleEditor({
   pullRequestKey,
   detail,
   canWriteSourceControl,
+  variant = "compact",
 }: {
   environmentId: EnvironmentId;
   reference: PullRequestRef;
   pullRequestKey: string;
   detail: PullRequestDetail;
   canWriteSourceControl: boolean;
+  variant?: "compact" | "hero";
 }) {
   const update = useAtomCommand(pullRequestEnvironment.update, { reportFailure: false });
   const [titleScope, setTitleScope] = useState<{
@@ -73,6 +75,22 @@ export function PullRequestTitleEditor({
   };
 
   if (titleDraft === null) {
+    if (variant === "hero") {
+      return (
+        <div className="group flex min-w-0 items-start gap-1.5">
+          <h1 className="min-w-0 flex-1 text-xl font-semibold tracking-tight leading-snug text-foreground">
+            {detail.title}
+          </h1>
+          {canEditPullRequestChangeRequest(detail) ? (
+            <PullRequestEditButton
+              ref={editButtonRef}
+              aria-label={gt`Edit title`}
+              onClick={() => setTitleScope({ pullRequestKey, text: detail.title })}
+            />
+          ) : null}
+        </div>
+      );
+    }
     return (
       <PullRequestDetailTitleRow className="group gap-1">
         <SharedTooltipTrigger

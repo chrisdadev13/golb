@@ -49,6 +49,8 @@ export function pullRequestSavedViewPatch(
   return {
     involvement: preferences.involvement,
     state: preferences.state,
+    ready: preferences.ready,
+    groupBy: preferences.groupBy,
     environmentId: preferences.environmentId,
     projectId: preferences.projectId,
     host: preferences.host,

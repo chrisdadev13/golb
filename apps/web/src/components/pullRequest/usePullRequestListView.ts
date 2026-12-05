@@ -21,6 +21,8 @@ import {
   applyPullRequestOverrides,
   findProjectForRepository,
   findScopedProject,
+  groupPullRequestsByStatus,
+  isPullRequestReadyToMerge,
   matchesPullRequestFilters,
   readPullRequestDiffStat,
   pullRequestEntryKey,
@@ -40,7 +42,11 @@ import {
   type PullRequestListOverride,
 } from "./pullRequestList.logic";
 import type { PullRequestExpectedHost } from "./PullRequestListFilters";
-import type { PullRequestListPreferences, PullRequestListSort } from "./pullRequestListPreferences";
+import type {
+  PullRequestListGroupBy,
+  PullRequestListPreferences,
+  PullRequestListSort,
+} from "./pullRequestListPreferences";
 import {
   pullRequestProjectQueries,
   type PullRequestHostAvailability,
@@ -282,6 +288,8 @@ export function usePullRequestDisplayGroups({
   statsByRow,
   overrides,
   state,
+  readyOnly = false,
+  groupBy = "status",
   localFilters,
   hasLocalFilters,
   viewers,
@@ -298,6 +306,8 @@ export function usePullRequestDisplayGroups({
   statsByRow: PullRequestDiffStats;
   overrides: ReadonlyMap<string, PullRequestListOverride>;
   state: PullRequestListState;
+  readyOnly?: boolean;
+  groupBy?: PullRequestListGroupBy;
   localFilters: PullRequestListFilters;
   hasLocalFilters: boolean;
   viewers: PullRequestListResult["viewers"];
@@ -333,29 +343,33 @@ export function usePullRequestDisplayGroups({
   const hostEntries =
     sameScope && hostsState.complete ? hosts : mergePullRequestHosts(expectedHosts, hosts, refined);
   const displayGroups = (() => {
-    const enriched = groups.map((group) => {
+    const applyRowState = (entries: ReadonlyArray<EnvironmentPullRequestEntry>) => {
       const overridden = applyPullRequestOverrides(
-        group.entries.map((entry) => withDiffStat(entry, statsByRow)),
+        entries.map((entry) => withDiffStat(entry, statsByRow)),
         overrides,
         pullRequestEntryKey,
         state,
       );
-      return {
-        ...group,
-        entries:
-          hasLocalFilters && overrides.size > 0
-            ? overridden.filter(
-                (entry) =>
-                  !overrides.has(pullRequestEntryKey(entry)) ||
-                  matchesPullRequestFilters(
-                    entry,
-                    localFilters,
-                    pullRequestEntryViewer(entry, viewers),
-                  ),
-              )
-            : overridden,
-      };
-    });
+      const localMatched =
+        hasLocalFilters && overrides.size > 0
+          ? overridden.filter(
+              (entry) =>
+                !overrides.has(pullRequestEntryKey(entry)) ||
+                matchesPullRequestFilters(
+                  entry,
+                  localFilters,
+                  pullRequestEntryViewer(entry, viewers),
+                ),
+            )
+          : overridden;
+      return readyOnly ? localMatched.filter(isPullRequestReadyToMerge) : localMatched;
+    };
+    const enriched =
+      groupBy === "status"
+        ? groupPullRequestsByStatus(applyRowState(groups.flatMap((group) => group.entries)))
+        : groups
+            .map((group) => ({ ...group, entries: applyRowState(group.entries) }))
+            .filter((group) => group.entries.length > 0);
     return sortPullRequestGroups(
       enriched,
       sort,

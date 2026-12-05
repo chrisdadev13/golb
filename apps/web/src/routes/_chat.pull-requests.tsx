@@ -5,9 +5,10 @@ import * as Schema from "effect/Schema";
 
 import {
   boundPullRequestFilterText,
+  type PullRequestListGroupBy,
   type PullRequestListSort,
 } from "../components/pullRequest/pullRequestListPreferences";
-import { SORT_OPTIONS } from "../components/pullRequest/pullRequestListOptions";
+import { GROUP_BY_OPTIONS, SORT_OPTIONS } from "../components/pullRequest/pullRequestListOptions";
 import { type PullRequestsSearch } from "../components/pullRequest/usePullRequestListView";
 import { PullRequestsPage } from "../components/pullRequest/PullRequestsPage";
 
@@ -49,6 +50,14 @@ export const Route = createFileRoute("/_chat/pull-requests")({
       raw.involvement === "reviewing" || raw.involvement === "authored" ? raw.involvement : "all",
     state:
       raw.state === "closed" || raw.state === "merged" || raw.state === "all" ? raw.state : "open",
+    ready:
+      (raw.state === undefined || raw.state === "open") &&
+      (raw.ready === true || raw.ready === "true" || raw.ready === "1")
+        ? true
+        : undefined,
+    groupBy: GROUP_BY_OPTIONS.some((option) => option.value === raw.groupBy)
+      ? (raw.groupBy as PullRequestListGroupBy)
+      : undefined,
     sort: SORT_OPTIONS.some((option) => option.value === raw.sort)
       ? (raw.sort as PullRequestListSort)
       : undefined,
