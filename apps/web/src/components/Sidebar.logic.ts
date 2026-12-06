@@ -948,6 +948,7 @@ export function sidebarFolderExpansionKeys(group: {
  */
 export function groupSidebarThreadsByProject<
   TGroup extends {
+    readonly isScratch?: boolean;
     readonly memberProjectRefs: ReadonlyArray<{
       readonly environmentId: EnvironmentId;
       readonly projectId: string;
@@ -969,7 +970,14 @@ export function groupSidebarThreadsByProject<
   for (const thread of threads) {
     folderByProject.get(`${thread.environmentId}:${thread.projectId}`)?.threads.push(thread);
   }
-  return folders.filter((folder) => folder.threads.length > 0 || keepEmpty(folder.group));
+  const visible = folders.filter((folder) => folder.threads.length > 0 || keepEmpty(folder.group));
+  const regular: typeof visible = [];
+  const scratch: typeof visible = [];
+  for (const folder of visible) {
+    if (folder.group.isScratch) scratch.push(folder);
+    else regular.push(folder);
+  }
+  return [...regular, ...scratch];
 }
 
 export type SidebarV2TopStatusKind =
