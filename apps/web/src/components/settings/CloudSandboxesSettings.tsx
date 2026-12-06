@@ -48,7 +48,6 @@ import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
-import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Spinner } from "../ui/spinner";
 import { Textarea } from "../ui/textarea";
@@ -428,24 +427,11 @@ export function CloudSandboxesSettings() {
     });
   };
 
-  const addProviderMenu = canManageProviders ? (
-    <Menu>
-      <MenuTrigger render={<Button size="sm" variant="outline" disabled={saving} />}>
-        <PlusIcon className="size-3.5" />
-        <T>Add provider</T>
-      </MenuTrigger>
-      <MenuPopup align="end">
-        <MenuItem onClick={() => openAddProvider("boat")}>
-          <T>Boat.dev (Ubuntu VMs)</T>
-        </MenuItem>
-        <MenuItem onClick={() => openAddProvider("vercel")}>
-          <T>Vercel Sandbox (Firecracker microVMs)</T>
-        </MenuItem>
-        <MenuItem onClick={() => openAddProvider("command")}>
-          <T>Custom command (Modal, Daytona, Fly, Docker…)</T>
-        </MenuItem>
-      </MenuPopup>
-    </Menu>
+  const addProviderButton = canManageProviders ? (
+    <Button size="sm" variant="outline" disabled={saving} onClick={() => openAddProvider("boat")}>
+      <PlusIcon className="size-3.5" />
+      <T>Add provider</T>
+    </Button>
   ) : null;
 
   if (!targetEnvironment) {
@@ -537,7 +523,7 @@ export function CloudSandboxesSettings() {
           </div>
 
           {providers.length === 0 ? (
-            addProviderMenu
+            addProviderButton
           ) : (
             <Button
               size="sm"
@@ -712,7 +698,7 @@ export function CloudSandboxesSettings() {
         <SettingsSection
           id="cloud-sandbox-providers"
           title={gt`Provider`}
-          headerAction={providers.length > 0 ? addProviderMenu : null}
+          headerAction={providers.length > 0 ? addProviderButton : null}
         >
           {providers.length === 0 ? (
             <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5">
