@@ -17,14 +17,21 @@ function order(files: ReadonlyArray<TestFile>): Array<string> {
 }
 
 describe("orderDiffFilesForReview", () => {
-  it("places source before tests and generated files across path conventions", () => {
+  it("places source before config, tests, docs/markdown, and generated files across path conventions", () => {
     const source = ["src/app.ts", "src/dist.ts", "src/testing.ts"];
+    const config = [".github/workflows/ci.yml", "package.json"];
     const tests = [
       "src/__tests__/app.ts",
       "src/app.spec.tsx",
       "src/app.test.ts",
       "test/app.ts",
       "tests/helpers/app.ts",
+    ];
+    const docs = [
+      ".agents/skills/planner/SKILL.md",
+      "AGENTS.md",
+      "docs/trading/estacion-v2-datos.md",
+      "src/README.md",
     ];
     const generated = [
       "apps/web/package-lock.json",
@@ -37,17 +44,12 @@ describe("orderDiffFilesForReview", () => {
       "src/app.test.ts.snap",
     ];
     expect(
-      order([...generated, ...tests, ...source].toReversed().map((path) => file(path))),
-    ).toEqual([
-      ...source,
-      ...tests.slice(0, 3),
-      // Generated files under src/ stay in src/ so the list matches the tree.
-      "src/__snapshots__/app.ts",
-      "src/api.generated.ts",
-      "src/app.test.ts.snap",
-      ...tests.slice(3),
-      ...generated.slice(0, 5),
-    ]);
+      order(
+        [...generated, ...docs, ...tests, ...config, ...source]
+          .toReversed()
+          .map((path) => file(path)),
+      ),
+    ).toEqual([...source, ...config, ...tests, ...docs, ...generated]);
   });
 
   it("keeps both entries of a path that changed type, such as a file replaced by a symlink", () => {
@@ -58,7 +60,7 @@ describe("orderDiffFilesForReview", () => {
     ).toEqual([deleted, added, file("CLAUDE.md")]);
   });
 
-  it("pulls a test listed last into its directory, keeping the first-seen order", () => {
+  it("keeps directories contiguous within source while placing tests and markdown after source", () => {
     expect(
       order([
         file("server/device/Host.ts"),
@@ -66,13 +68,15 @@ describe("orderDiffFilesForReview", () => {
         file("server/ws.ts"),
         file("server/device/Host.test.ts"),
         file("web/settings.test.ts"),
+        file("server/README.md"),
       ]),
     ).toEqual([
       "server/device/Host.ts",
-      "server/device/Host.test.ts",
       "server/ws.ts",
       "web/settings.ts",
+      "server/device/Host.test.ts",
       "web/settings.test.ts",
+      "server/README.md",
     ]);
   });
 

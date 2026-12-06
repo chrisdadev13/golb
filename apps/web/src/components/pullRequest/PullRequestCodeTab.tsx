@@ -36,7 +36,9 @@ import { SOURCE_CONTROL_MEDIA_ASSET } from "@t3tools/contracts";
 import {
   ChevronDownIcon,
   ChevronRightIcon,
+  Code2Icon,
   Columns2Icon,
+  EyeIcon,
   FlaskConicalOffIcon,
   FolderTreeIcon,
   InfoIcon,
@@ -163,12 +165,15 @@ import {
 import { changeRequestTermKind } from "./changeRequestTerm";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { TooltipPath } from "../ui/tooltip";
+import { MarkdownDiffView } from "./MarkdownDiffView";
+import { isMarkdownDiffPath } from "./markdownDiff.logic";
 
 interface ReviewAnnotationGroup {
   readonly threads: ReadonlyArray<PullRequestReviewThread>;
   readonly pending: ReadonlyArray<PendingReviewComment>;
   readonly draft: boolean;
   readonly image?: { readonly url: string; readonly path: string };
+  readonly markdown?: { readonly fileDiff: FileDiffMetadata; readonly path: string };
   readonly withheld?: { readonly path: string; readonly status: WithheldFileStatus };
 }
 
@@ -330,6 +335,64 @@ function reviewThreadsByPath(threads: ReadonlyArray<PullRequestReviewThread>) {
   return byPath;
 }
 
+type MarkdownDiffMode = "rendered" | "source";
+
+interface MarkdownViewToggleState {
+  readonly isEligible: (foldKey: string) => boolean;
+  readonly modeOf: (foldKey: string) => MarkdownDiffMode;
+  readonly setMode: (foldKey: string, mode: MarkdownDiffMode) => void;
+}
+
+// Context updates markdown view toggles without invalidating memoized header portals.
+const MarkdownViewToggleContext = createContext<MarkdownViewToggleState | null>(null);
+
+function FileMarkdownViewToggle({ foldKey }: { readonly foldKey: string }) {
+  const gt = useGT();
+  const state = use(MarkdownViewToggleContext);
+  if (state === null || !state.isEligible(foldKey)) return null;
+  const mode = state.modeOf(foldKey);
+  return (
+    <span
+      data-markdown-view-toggle=""
+      className="flex shrink-0 items-center gap-0.5"
+      onClick={(event) => event.stopPropagation()}
+    >
+      <SharedTooltipTrigger
+        render={
+          <Button
+            type="button"
+            size="icon-micro"
+            variant={mode === "rendered" ? "secondary" : "ghost-muted"}
+            aria-label={gt`Rendered Markdown diff`}
+            aria-pressed={mode === "rendered"}
+            onClick={() => state.setMode(foldKey, "rendered")}
+          />
+        }
+        label={gt`Rendered Markdown diff`}
+        side="bottom"
+      >
+        <EyeIcon className="size-3.5" />
+      </SharedTooltipTrigger>
+      <SharedTooltipTrigger
+        render={
+          <Button
+            type="button"
+            size="icon-micro"
+            variant={mode === "source" ? "secondary" : "ghost-muted"}
+            aria-label={gt`Source diff`}
+            aria-pressed={mode === "source"}
+            onClick={() => state.setMode(foldKey, "source")}
+          />
+        }
+        label={gt`Source diff`}
+        side="bottom"
+      >
+        <Code2Icon className="size-3.5" />
+      </SharedTooltipTrigger>
+    </span>
+  );
+}
+
 interface FileViewedToggleState {
   readonly enabled: boolean;
   readonly isViewed: (path: string) => boolean;
@@ -342,20 +405,31 @@ const FileViewedToggleContext = createContext<FileViewedToggleState | null>(null
 
 function FileViewedToggle({
   fileKey,
+  foldKey,
   path,
   stat,
 }: {
   readonly fileKey: string;
+  readonly foldKey: string;
   readonly path: string;
   readonly stat: ReactNode;
 }) {
   const gt = useGT();
   const viewedFiles = use(FileViewedToggleContext);
-  if (viewedFiles === null || !viewedFiles.enabled) return stat;
+  const markdownToggle = <FileMarkdownViewToggle foldKey={foldKey} />;
+  if (viewedFiles === null || !viewedFiles.enabled) {
+    return (
+      <span className="flex items-center gap-2">
+        {markdownToggle}
+        {stat}
+      </span>
+    );
+  }
   const viewed = viewedFiles.isViewed(path);
   const stale = viewedFiles.isStale(path);
   return (
     <span className="flex items-center gap-3">
+      {markdownToggle}
       {stat}
       <label
         data-viewed-toggle=""
@@ -521,6 +595,9 @@ function PullRequestCodeTab({
     wordWrap: settings.wordWrap,
   }));
   const [folds, setFolds] = useState(EMPTY_PULL_REQUEST_DIFF_FOLDS);
+  const [markdownModes, setMarkdownModes] = useState<ReadonlyMap<string, MarkdownDiffMode>>(
+    () => new Map(),
+  );
   const foldGroup = (path: string) => {
     const group = isTestChangedFile(path) ? folds.test : folds.source;
     return group.override === null && settings.diffFilesCollapsed
@@ -576,6 +653,7 @@ function PullRequestCodeTab({
     setDraft(null);
     setSelectedLines(null);
     setFolds(EMPTY_PULL_REQUEST_DIFF_FOLDS);
+    setMarkdownModes(new Map());
     setVisibleCommitCount(COMMIT_PAGE_SIZE);
     setOrphansOpen(false);
     setSliceState({ key: scopeKey, cursor: null, slices: NO_SLICES });
@@ -929,9 +1007,16 @@ function PullRequestCodeTab({
       ? rawFileUrl({ repositoryUrl, sha: imageRevision, path })
       : null;
 
+  const markdownEligibleFoldKeys = new Set<string>();
   const annotatedFiles = files.map((fileDiff) => {
     const fileKey = buildFileDiffRenderKey(fileDiff);
+    const foldKey = buildFileDiffFoldKey(fileDiff);
     const path = resolveFileDiffPath(fileDiff);
+    const markdownEligible =
+      isMarkdownDiffPath(path) && fileDiff.hunks.length > 0 && !cutFiles.has(fileDiff);
+    if (markdownEligible) markdownEligibleFoldKeys.add(foldKey);
+    const markdownRendered =
+      markdownEligible && (markdownModes.get(foldKey) ?? "rendered") === "rendered";
     const groups = new Map<string, MutableAnnotationGroup>();
     // Stacked view draws a context row once, so its old side shares the new side's annotation.
     const contextNewLines = new Map<number, number>();
@@ -976,19 +1061,32 @@ function PullRequestCodeTab({
       groupAt(anchor.side, anchor.line).draft = true;
     }
 
-    const annotations: ReviewAnnotation[] = [...groups.values()].map((group) => ({
-      side: toViewerSide(group.side),
-      lineNumber: group.line,
-      metadata: { threads: group.threads, pending: group.pending, draft: group.draft },
-    }));
     const imageUrl = imagePreviewUrl(fileDiff, path);
-    if (imageUrl !== null) {
+    const annotations: ReviewAnnotation[] = markdownRendered
+      ? [
+          {
+            side: "additions",
+            lineNumber: 0,
+            metadata: {
+              threads: [...groups.values()].flatMap((group) => group.threads),
+              pending: [...groups.values()].flatMap((group) => group.pending),
+              draft: false,
+              markdown: { fileDiff, path },
+            },
+          },
+        ]
+      : [...groups.values()].map((group) => ({
+          side: toViewerSide(group.side),
+          lineNumber: group.line,
+          metadata: { threads: group.threads, pending: group.pending, draft: group.draft },
+        }));
+    if (!markdownRendered && imageUrl !== null) {
       annotations.push({
         side: "additions",
         lineNumber: 0,
         metadata: { threads: [], pending: [], draft: false, image: { url: imageUrl, path } },
       });
-    } else if (fileDiff.hunks.length === 0 && omittedFileStats.has(path)) {
+    } else if (!markdownRendered && fileDiff.hunks.length === 0 && omittedFileStats.has(path)) {
       annotations.push({
         side: "additions",
         lineNumber: 0,
@@ -1000,38 +1098,52 @@ function PullRequestCodeTab({
         },
       });
     }
+    const viewerFileDiff: FileDiffMetadata = markdownRendered
+      ? {
+          ...fileDiff,
+          hunks: [],
+          splitLineCount: 0,
+          unifiedLineCount: 0,
+          ...(fileDiff.cacheKey !== undefined ? { cacheKey: `${fileDiff.cacheKey}:md` } : {}),
+        }
+      : fileDiff;
     return {
       fileKey,
-      foldKey: buildFileDiffFoldKey(fileDiff),
+      foldKey,
       path,
       fileDiff,
+      viewerFileDiff,
+      markdownRendered,
       annotations,
       // The viewer redraws annotations only when their version changes.
       annotationsVersion: fnv1a32(
-        annotations
-          .map(
-            ({ side, lineNumber, metadata }) =>
-              `${side}:${lineNumber}:${metadata.image?.url ?? ""}:${metadata.withheld?.status ?? ""}:${metadata.draft ? "d" : ""}:${metadata.pending
-                .map((comment) => `${comment.id}:${comment.body}`)
-                .join(",")}:${metadata.threads
-                .map(
-                  (thread) =>
-                    `${thread.id}:${thread.isResolved ? "r" : ""}:${
-                      thread.isOutdated ? "o" : ""
-                    }:${thread.comments
-                      .map(
-                        (comment) =>
-                          `${comment.id}:${comment.author?.login ?? ""}:${comment.createdAt}:${comment.body}:${(
-                            comment.reactions ?? []
-                          )
-                            .map((r) => `${r.content}:${r.count}:${r.viewerHasReacted ? "v" : ""}`)
-                            .join(",")}`,
-                      )
-                      .join(";")}`,
-                )
-                .join(",")}`,
-          )
-          .join("|"),
+        `${markdownRendered ? "md" : "src"}:` +
+          annotations
+            .map(
+              ({ side, lineNumber, metadata }) =>
+                `${side}:${lineNumber}:${metadata.markdown?.path ?? ""}:${metadata.image?.url ?? ""}:${metadata.withheld?.status ?? ""}:${metadata.draft ? "d" : ""}:${metadata.pending
+                  .map((comment) => `${comment.id}:${comment.body}`)
+                  .join(",")}:${metadata.threads
+                  .map(
+                    (thread) =>
+                      `${thread.id}:${thread.isResolved ? "r" : ""}:${
+                        thread.isOutdated ? "o" : ""
+                      }:${thread.comments
+                        .map(
+                          (comment) =>
+                            `${comment.id}:${comment.author?.login ?? ""}:${comment.createdAt}:${comment.body}:${(
+                              comment.reactions ?? []
+                            )
+                              .map(
+                                (r) => `${r.content}:${r.count}:${r.viewerHasReacted ? "v" : ""}`,
+                              )
+                              .join(",")}`,
+                        )
+                        .join(";")}`,
+                  )
+                  .join(",")}`,
+            )
+            .join("|"),
       ),
     };
   });
@@ -1071,7 +1183,15 @@ function PullRequestCodeTab({
   const foldsAsViewed = (path: string) =>
     filesViewedEnabled && isFileViewed(path) && !isFileViewedStale(path);
   const items: CodeViewDiffItem<ReviewAnnotationGroup>[] = annotatedFiles.map(
-    ({ fileKey, foldKey, path, fileDiff, annotations, annotationsVersion }) => {
+    ({
+      fileKey,
+      foldKey,
+      path,
+      viewerFileDiff,
+      markdownRendered,
+      annotations,
+      annotationsVersion,
+    }) => {
       const group = foldGroup(path);
       const collapsed = isFileDiffCollapsed(
         foldKey,
@@ -1085,10 +1205,12 @@ function PullRequestCodeTab({
       return {
         id: fileKey,
         type: "diff" as const,
-        fileDiff,
+        fileDiff: viewerFileDiff,
         annotations,
         collapsed,
-        version: fnv1a32(`${collapsed ? "1" : "0"}:${viewedMark}:${annotationsVersion}`),
+        version: fnv1a32(
+          `${collapsed ? "1" : "0"}:${markdownRendered ? "m" : "s"}:${viewedMark}:${annotationsVersion}`,
+        ),
       };
     },
   );
@@ -1165,6 +1287,18 @@ function PullRequestCodeTab({
     isViewed: isFileViewed,
     isStale: isFileViewedStale,
     setFileViewed,
+  };
+  const markdownViewToggle: MarkdownViewToggleState = {
+    isEligible: (foldKey) => markdownEligibleFoldKeys.has(foldKey),
+    modeOf: (foldKey) => markdownModes.get(foldKey) ?? "rendered",
+    setMode: (foldKey, mode) => {
+      setMarkdownModes((current) => {
+        if ((current.get(foldKey) ?? "rendered") === mode) return current;
+        const next = new Map(current);
+        next.set(foldKey, mode);
+        return next;
+      });
+    },
   };
 
   const revealFile = (path: string, range?: SelectedLineRange) => {
@@ -1320,6 +1454,7 @@ function PullRequestCodeTab({
     return (
       <FileViewedToggle
         fileKey={item.id}
+        foldKey={buildFileDiffFoldKey(item.fileDiff)}
         path={path}
         stat={
           <PullRequestDiffStat
@@ -1463,6 +1598,12 @@ function PullRequestCodeTab({
   const renderAnnotation = (...[annotation]: CodeViewAnnotationArgs<ReviewAnnotationGroup>) => (
     // Folded resolved conversations alone add no row, so the code reads straight through.
     <div className="relative font-sans text-foreground has-[>:not([data-resolved-threads])]:py-1">
+      {annotation.metadata.markdown ? (
+        <MarkdownDiffView
+          fileDiff={annotation.metadata.markdown.fileDiff}
+          loadDiffFiles={diffViewOptions.loadDiffFiles}
+        />
+      ) : null}
       {annotation.metadata.image ? (
         <div className="flex justify-center p-3">
           <ChatMarkdownAssetImage
@@ -2024,6 +2165,15 @@ function PullRequestCodeTab({
         linkAnchor.range,
         (line) => linkFile !== undefined && isRemovedLine(linkFile, line),
       );
+    if (range && linkFile !== undefined && isMarkdownDiffPath(pendingLinkPath)) {
+      const targetFoldKey = buildFileDiffFoldKey(linkFile);
+      setMarkdownModes((current) => {
+        if (current.get(targetFoldKey) === "source") return current;
+        const next = new Map(current);
+        next.set(targetFoldKey, "source");
+        return next;
+      });
+    }
     revealFile(
       pendingLinkPath,
       range
@@ -2256,7 +2406,12 @@ function PullRequestCodeTab({
               if (node instanceof HTMLButtonElement || node instanceof HTMLAnchorElement) {
                 return;
               }
-              if (node.hasAttribute("data-viewed-toggle")) return;
+              if (
+                node.hasAttribute("data-viewed-toggle") ||
+                node.hasAttribute("data-markdown-view-toggle")
+              ) {
+                return;
+              }
               if (node.hasAttribute("data-diffs-header")) {
                 const fileKey = getDiffHeaderFileKey(node);
                 if (fileKey) toggleFile(fileKey);
@@ -2266,30 +2421,32 @@ function PullRequestCodeTab({
           }}
         >
           {/* The viewer must own its scroll element to position virtual rows within it. */}
-          <FileViewedToggleContext value={fileViewedToggle}>
-            <StyledDiffCodeView<ReviewAnnotationGroup>
-              className={cn(
-                "@container scrollbar-gutter-both h-full overflow-auto px-4 sm:px-6 [&>*]:mx-auto [&>*]:w-full",
-                scrollerChildMaxWidthClassName,
-              )}
-              layout={DIFF_CARD_LAYOUT}
-              containerRef={(node) => {
-                // Pierre sets tabIndex -1 on this root and forwards no data attributes.
-                node?.setAttribute("data-workspace-focus-default", "");
-                scrollerRef(node);
-              }}
-              viewerRef={codeViewReveal.attach}
-              items={items}
-              selectedLines={selectedLines}
-              onSelectedLinesChange={setSelectedLines}
-              options={diffViewOptions}
-              renderCodeViewFooter={renderCodeViewFooter}
-              renderHeaderPrefix={renderHeaderPrefix}
-              renderHeaderMetadata={renderHeaderMetadata}
-              renderAnnotation={renderAnnotation}
-              unsafeCSSExtra={`${REPLACE_FILE_COUNTS_CSS}\n${DIFF_CARD_CSS}\n${CUT_LINES_CSS}`}
-            />
-          </FileViewedToggleContext>
+          <MarkdownViewToggleContext value={markdownViewToggle}>
+            <FileViewedToggleContext value={fileViewedToggle}>
+              <StyledDiffCodeView<ReviewAnnotationGroup>
+                className={cn(
+                  "@container scrollbar-gutter-both h-full overflow-auto px-4 sm:px-6 [&>*]:mx-auto [&>*]:w-full",
+                  scrollerChildMaxWidthClassName,
+                )}
+                layout={DIFF_CARD_LAYOUT}
+                containerRef={(node) => {
+                  // Pierre sets tabIndex -1 on this root and forwards no data attributes.
+                  node?.setAttribute("data-workspace-focus-default", "");
+                  scrollerRef(node);
+                }}
+                viewerRef={codeViewReveal.attach}
+                items={items}
+                selectedLines={selectedLines}
+                onSelectedLinesChange={setSelectedLines}
+                options={diffViewOptions}
+                renderCodeViewFooter={renderCodeViewFooter}
+                renderHeaderPrefix={renderHeaderPrefix}
+                renderHeaderMetadata={renderHeaderMetadata}
+                renderAnnotation={renderAnnotation}
+                unsafeCSSExtra={`${REPLACE_FILE_COUNTS_CSS}\n${DIFF_CARD_CSS}\n${CUT_LINES_CSS}`}
+              />
+            </FileViewedToggleContext>
+          </MarkdownViewToggleContext>
         </div>
         {fileTreeOpen ? (
           <FileExplorerPane

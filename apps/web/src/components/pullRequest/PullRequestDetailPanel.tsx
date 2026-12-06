@@ -42,7 +42,9 @@ import { m } from "~/i18n/messages";
 
 import { type DraftId, useComposerDraftStore } from "~/composerDraftStore";
 import { type PullRequestDetailTab, useRightPanelStore } from "~/rightPanelStore";
+import * as Schema from "effect/Schema";
 import { useEnvironmentSettings } from "~/hooks/useSettings";
+import { useLocalStorage } from "~/hooks/useLocalStorage";
 import { useNewThreadHandler } from "~/hooks/useHandleNewThread";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { isCommandPaletteOpen } from "~/commandPaletteBus";
@@ -67,6 +69,7 @@ import { pullRequestEnvironment, usePullRequestTurnRefresh } from "~/state/pullR
 import { useAtomCommand } from "~/state/use-atom-command";
 import { PullRequestStackMenu } from "./PullRequestStackMenu";
 import { pullRequestCompletionScope } from "./PullRequestMarkdownTextarea";
+import { PullRequestChangeBreakdownStat } from "./PullRequestChangeBreakdownStat";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { PullRequestThreadLinks } from "./PullRequestThreadLinks";
 import { vcsEnvironment } from "~/state/vcs";
@@ -546,6 +549,11 @@ export function PullRequestDetailPanel({
     void loadCodeTab();
     setCodeIntentKey(pullRequestKey);
   };
+  const [overviewSidebarOpen, setOverviewSidebarOpen] = useLocalStorage(
+    "t3code.pullRequestOverviewSidebarOpen",
+    true,
+    Schema.Boolean,
+  );
   const lastSelectedMergeMethod = useUiStateStore((state) => state.pullRequestMergeMethod);
   const setLastSelectedMergeMethod = useUiStateStore((state) => state.setPullRequestMergeMethod);
   const resolveProjectDefaultMergeMethod = usePullRequestDefaultMergeMethodResolver(
@@ -1629,11 +1637,19 @@ export function PullRequestDetailPanel({
               />
               <SharedTooltipTrigger
                 render={
-                  <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
+                  <span className="min-w-0 truncate text-sm font-medium text-foreground">
                     {detail.title}
                   </span>
                 }
                 label={detail.title}
+              />
+              <PullRequestChangeBreakdownStat
+                environmentId={environmentId}
+                reference={reference}
+                additions={detail.additions}
+                deletions={detail.deletions}
+                className="shrink-0 font-mono text-2xs @max-[32rem]/pr-header:hidden"
+                eager
               />
             </div>
           ) : (
@@ -1698,6 +1714,29 @@ export function PullRequestDetailPanel({
                   openOnHostText={openOnHostText}
                   copyReference={copyReference}
                 />
+                {tab === "summary" ? (
+                  <SharedTooltipTrigger
+                    render={
+                      <Button
+                        size="icon-xs"
+                        variant={overviewSidebarOpen ? "secondary" : "ghost"}
+                        className="hidden @3xl/pr-header:inline-flex"
+                        aria-label={
+                          overviewSidebarOpen
+                            ? gt`Hide overview sidebar`
+                            : gt`Show overview sidebar`
+                        }
+                        aria-pressed={overviewSidebarOpen}
+                        onClick={() => setOverviewSidebarOpen(!overviewSidebarOpen)}
+                      />
+                    }
+                    label={
+                      overviewSidebarOpen ? gt`Hide overview sidebar` : gt`Show overview sidebar`
+                    }
+                  >
+                    <PanelRightIcon className="size-3.5" />
+                  </SharedTooltipTrigger>
+                ) : null}
               </>
             ) : null}
             {onClose ? (
@@ -1973,6 +2012,16 @@ export function PullRequestDetailPanel({
                   {...(attachTarget === null ? {} : { onAddToChat: addCommentToChatStable })}
                   onRefresh={refreshDetail}
                   onRefreshChecks={refreshFromHostStable}
+                  guide={{
+                    enabled: reviewGuidesEnabled,
+                    canWrite: guideWriter.canWrite,
+                    running: guideWriter.running,
+                    written: guideWriter.data?.guide != null,
+                    onWrite: writeGuide,
+                    onOpen: () => selectTab("guide"),
+                  }}
+                  onOpenFile={openFileInCode}
+                  sidebarOpen={overviewSidebarOpen}
                 />
               </div>
             ) : null}

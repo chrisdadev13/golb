@@ -23328,5 +23328,28 @@
   "8a7fde7c3ead39fc": "Review-Leitfaden bereit",
   "6d7f7e9d1c304fbf": "Review-Leitfaden fehlgeschlagen",
   "3c0251c48f1b09b1": "Leitfaden öffnen",
-  "f105ebba00bd4f07": "Review-Leitfaden konnte nicht gestartet werden"
+  "f105ebba00bd4f07": "Review-Leitfaden konnte nicht gestartet werden",
+  "113fabe9cc60a2d6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " unchanged line"],
+        "other": [["count"], " unchanged lines"]
+      }
+    ]
+  ],
+  "857ac7875778d56b": "Rendered Markdown diff",
+  "168805cd1b7f445a": "Source diff",
+  "075ad220eb580407": "Hide overview sidebar",
+  "fb1d4e9d664fd370": "Show overview sidebar",
+  "a864e4cea41fbc7f": "Pull request sidebar",
+  "99a37b035f1a2e62": "Review Guide",
+  "e9519076d5b2308e": "Writing a guided walkthrough of the changes in this pull request.",
+  "903f9092b09f94aa": "A walkthrough of the key changes is ready to read.",
+  "ce2042e5baf4f09e": "Generate a guided tour that walks through the key changes in order.",
+  "4fe2228809ab5414": "Open review guide",
+  "2280eab3d04fe94a": "Writing review guide...",
+  "8cf0d1e42b0a5d93": "Write review guide",
+  "d38b9a86c60912f6": "Loading files..."
 }
