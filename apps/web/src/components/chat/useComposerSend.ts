@@ -1276,20 +1276,20 @@ export function useComposerSend(input: ComposerSendInput) {
           useCloudLaunchProgressStore
             .getState()
             .transferLaunch(routeThreadKey, scopedThreadKey(remoteThreadRef), remoteEnvironmentId);
-          if (draftId !== null) {
-            const draftStore = useComposerDraftStore.getState();
-            draftStore.markDraftThreadPromoting(draftId, remoteThreadRef);
-            draftStore.finalizePromotedDraftThread(draftId);
-          } else {
-            finalizePromotedDraftThreadByRef(scopeThreadRef(environmentId, threadIdForSend));
-          }
           sendInFlightRef.current = false;
           if (isCurrentRouteThread()) resetLocalDispatch();
-          void navigate({
-            to: "/$environmentId/$threadId",
-            params: buildThreadRouteParams(remoteThreadRef),
-            replace: true,
-          });
+          if (draftId !== null) {
+            // Let subscribeDraftThreadPromotion finalize and redirect once the remote thread
+            // shell arrives so ThreadRouteView never renders an empty loading frame.
+            useComposerDraftStore.getState().markDraftThreadPromoting(draftId, remoteThreadRef);
+          } else {
+            finalizePromotedDraftThreadByRef(scopeThreadRef(environmentId, threadIdForSend));
+            void navigate({
+              to: "/$environmentId/$threadId",
+              params: buildThreadRouteParams(remoteThreadRef),
+              replace: true,
+            });
+          }
           void recordPromptSent(remoteEnvironmentId);
           return;
         }

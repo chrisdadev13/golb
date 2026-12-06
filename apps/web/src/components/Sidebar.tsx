@@ -1275,9 +1275,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       : { environmentLabels: searchEnvironmentLabels }),
   });
   const routeDraftIdForRows = routeTarget?.kind === "draft" ? routeTarget.draftId : null;
+  const listedThreadKeySet = new Set(listedThreads.map(threadShellKey));
   const cloudLaunchesByKey = useCloudLaunchProgressStore((store) => store.launchesByKey);
   const activeCloudLaunches = Object.values(cloudLaunchesByKey).filter(
-    (launch) => launch.draftId !== null,
+    (launch) =>
+      !listedThreadKeySet.has(
+        scopedThreadKey(scopeThreadRef(launch.environmentId, launch.threadId)),
+      ),
   );
   const draftTerminalLabels = useDraftTerminalLabels();
   const visibleDraftSessionCount = useComposerDraftStore((store) => {
@@ -3952,13 +3956,22 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                 key={`cloud-launch:${launch.routeThreadKey}`}
                                 launch={launch}
                                 active={
-                                  launch.draftId !== null && routeDraftIdForRows === launch.draftId
+                                  launch.draftId !== null
+                                    ? routeDraftIdForRows === launch.draftId
+                                    : routeThreadKey === launch.routeThreadKey
                                 }
                                 onSelect={() => {
                                   if (launch.draftId !== null) {
                                     void router.navigate({
                                       to: "/draft/$draftId",
                                       params: { draftId: launch.draftId },
+                                    });
+                                  } else {
+                                    void router.navigate({
+                                      to: "/$environmentId/$threadId",
+                                      params: buildThreadRouteParams(
+                                        scopeThreadRef(launch.environmentId, launch.threadId),
+                                      ),
                                     });
                                   }
                                 }}

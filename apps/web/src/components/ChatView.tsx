@@ -1688,8 +1688,14 @@ export default function ChatView(props: ChatViewProps) {
     activePendingUserInput: activePendingUserInput?.requestId ?? null,
     threadError,
   });
+  const promotedThreadKey = draftThread?.promotedTo
+    ? scopedThreadKey(draftThread.promotedTo)
+    : null;
   const cloudLaunchProgress = useCloudLaunchProgressStore(
-    (state) => state.launchesByKey[routeThreadKey] ?? null,
+    (state) =>
+      state.launchesByKey[routeThreadKey] ??
+      (promotedThreadKey !== null ? state.launchesByKey[promotedThreadKey] : null) ??
+      null,
   );
   const optimisticCompactionMessage = optimisticUserMessages.at(-1);
   const latestServerUserItem = serverVisibleTurnItems.findLast(
