@@ -385,7 +385,7 @@ export function SettingsSidebarNav({
       {...navArea}
       role="navigation"
       className={cn(
-        "flex w-60 shrink-0 flex-col border-e border-sidebar-border/80 bg-sidebar pb-safe text-sidebar-foreground dark:[--sidebar-row-hover:rgb(255_255_255/5%)] dark:[--sidebar-row-selected:rgb(255_255_255/9%)] max-md:w-14",
+        "flex w-60 shrink-0 flex-col border-e border-sidebar-border/80 bg-sidebar pb-safe text-sidebar-foreground dark:[--sidebar-row-hover:rgb(255_255_255/5%)] dark:[--sidebar-row-selected:rgb(255_255_255/9%)] md:border-e-0 max-md:w-14",
         nativeTitlebarHeight === 0 && "pt-safe",
         compactSearchOpen &&
           "max-md:absolute max-md:inset-y-0 max-md:start-0 max-md:z-20 max-md:w-full",
