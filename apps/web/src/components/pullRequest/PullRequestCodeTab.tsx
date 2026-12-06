@@ -224,7 +224,6 @@ const REPLACE_FILE_COUNTS_CSS = `
 // Box-shadow draws the card border without adding height so Pierre's virtualized metrics stay exact.
 const DIFF_CARD_CSS = `
 :host {
-  border-radius: 10px;
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--border) 75%, transparent);
 }
 [data-diffs-header]:has(~ [data-diff]),
@@ -2425,7 +2424,7 @@ function PullRequestCodeTab({
             <FileViewedToggleContext value={fileViewedToggle}>
               <StyledDiffCodeView<ReviewAnnotationGroup>
                 className={cn(
-                  "@container scrollbar-gutter-both h-full overflow-auto px-4 sm:px-6 [&>*]:mx-auto [&>*]:w-full",
+                  "@container scrollbar-gutter-both h-full overflow-auto px-4 sm:px-6 [--diff-card-radius:10px] [&>*]:mx-auto [&>*]:w-full",
                   scrollerChildMaxWidthClassName,
                 )}
                 layout={DIFF_CARD_LAYOUT}
