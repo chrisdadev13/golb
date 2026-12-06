@@ -145,6 +145,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
      the device's safe area. */
   --workspace-gutter: 0.75rem;
   --workspace-gutter-start: calc(env(safe-area-inset-left) + var(--workspace-gutter));
+  --workspace-tabs-gutter-start: calc(env(safe-area-inset-left) + 0.375rem);
   --workspace-gutter-end: calc(env(safe-area-inset-right) + var(--workspace-gutter));
 
   @variant sm {
