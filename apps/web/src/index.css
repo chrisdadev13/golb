@@ -1363,7 +1363,8 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 /* Sections in the provider detail pane sit flat in its card instead of nesting cards inside
    it. Headings and row dividers still separate them. */
 [data-provider-detail] [data-slot="settings-group"] {
-  border-color: transparent;
+  border: 0;
+  border-radius: 0;
   background: transparent;
   box-shadow: none;
 }
