@@ -1272,7 +1272,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   });
   const routeDraftIdForRows = routeTarget?.kind === "draft" ? routeTarget.draftId : null;
   const cloudLaunchesByKey = useCloudLaunchProgressStore((store) => store.launchesByKey);
-  const activeCloudLaunches = Object.values(cloudLaunchesByKey);
+  const activeCloudLaunches = Object.values(cloudLaunchesByKey).filter(
+    (launch) => launch.draftId !== null,
+  );
   const draftTerminalLabels = useDraftTerminalLabels();
   const visibleDraftSessionCount = useComposerDraftStore((store) => {
     let count = 0;

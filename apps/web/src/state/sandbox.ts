@@ -296,6 +296,11 @@ interface CloudLaunchProgressStoreState {
     readonly promptPreview: string;
   }) => void;
   readonly advanceStep: (routeThreadKey: string, nextStep: CloudLaunchStepId) => void;
+  readonly transferLaunch: (
+    fromRouteKey: string,
+    toRouteKey: string,
+    remoteEnvironmentId: EnvironmentId,
+  ) => void;
   readonly clearLaunch: (routeThreadKey: string) => void;
 }
 
@@ -351,6 +356,23 @@ export const useCloudLaunchProgressStore = create<CloudLaunchProgressStoreState>
               }
               return step;
             }),
+          },
+        },
+      };
+    }),
+  transferLaunch: (fromRouteKey, toRouteKey, remoteEnvironmentId) =>
+    set((state) => {
+      const current = state.launchesByKey[fromRouteKey];
+      if (!current) return state;
+      const { [fromRouteKey]: _omit, ...rest } = state.launchesByKey;
+      return {
+        launchesByKey: {
+          ...rest,
+          [toRouteKey]: {
+            ...current,
+            routeThreadKey: toRouteKey,
+            draftId: null,
+            environmentId: remoteEnvironmentId,
           },
         },
       };

@@ -1305,7 +1305,9 @@ export function useComposerSend(input: ComposerSendInput) {
         } else {
           const remoteThreadRef = scopeThreadRef(remoteEnvironmentId, threadIdForSend);
           useDraftCloudTargetStore.getState().clearTarget(draftCloudTargetKey);
-          useCloudLaunchProgressStore.getState().clearLaunch(routeThreadKey);
+          useCloudLaunchProgressStore
+            .getState()
+            .transferLaunch(routeThreadKey, scopedThreadKey(remoteThreadRef), remoteEnvironmentId);
           if (draftId !== null) {
             const draftStore = useComposerDraftStore.getState();
             draftStore.markDraftThreadPromoting(draftId, remoteThreadRef);

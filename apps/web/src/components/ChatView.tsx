@@ -1863,6 +1863,13 @@ export default function ChatView(props: ChatViewProps) {
     entry.kind === "message" ? [entry.message] : [],
   );
   const timelineEmpty = timelineEntries.length === 0 && !hasStreamedTimelineRows;
+  const showCloudLaunchCard = cloudLaunchProgress !== null && (!isServerThread || timelineEmpty);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- clears the external launch store once the promoted cloud thread's real timeline has arrived
+  useEffect(() => {
+    if (cloudLaunchProgress !== null && isServerThread && !timelineEmpty) {
+      useCloudLaunchProgressStore.getState().clearLaunch(routeThreadKey);
+    }
+  }, [cloudLaunchProgress, isServerThread, routeThreadKey, timelineEmpty]);
   const displayedTimelineKey = activeThreadKey ?? routeThreadKey;
   const displayedThreadRef = parseScopedThreadKey(displayedTimelineKey);
   const {
@@ -4033,7 +4040,7 @@ export default function ChatView(props: ChatViewProps) {
               className="relative flex min-h-0 flex-1 flex-col bg-background"
             >
               <WorkspaceMutationIdContext value={workspaceMutationId}>
-                {cloudLaunchProgress !== null ? (
+                {showCloudLaunchCard && cloudLaunchProgress !== null ? (
                   <CloudLaunchCard progress={cloudLaunchProgress} />
                 ) : (
                   <ThreadTimeline
