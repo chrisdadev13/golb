@@ -70,6 +70,37 @@ function threadMatchesQuery(thread: SidebarThreadSummary, normalizedQuery: strin
   return false;
 }
 
+function HomeProjectButton({
+  group,
+  isSelected,
+  onSelect,
+}: {
+  group: SidebarProjectSnapshot;
+  isSelected: boolean;
+  onSelect: (projectKey: string) => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-current={isSelected ? "true" : undefined}
+      onClick={() => onSelect(group.projectKey)}
+      className={cn(
+        "flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+        isSelected
+          ? "bg-accent font-medium text-foreground"
+          : "text-foreground/80 hover:bg-accent/50 hover:text-foreground",
+      )}
+    >
+      <ProjectFavicon
+        project={group}
+        fallbackProjects={groupIconFallbacks(group.memberProjects, group)}
+        className="size-4 shrink-0"
+      />
+      <span className="min-w-0 flex-1 truncate">{group.displayName}</span>
+    </button>
+  );
+}
+
 export function HomeView() {
   const gt = useGT();
   const resolveMessage = useMessages();
@@ -82,12 +113,15 @@ export function HomeView() {
   const contentArea = workspaceAreaProps("home", 1, gt({ context: "the home screen" })`Home`);
 
   const activeProjects = allProjectGroups.filter((group) => !group.archived);
+  const regularProjects = activeProjects.filter((group) => !group.isScratch);
+  const scratchProjects = activeProjects.filter((group) => group.isScratch);
   const [selectedProjectKey, setSelectedProjectKey] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
 
   const selectedProject =
     activeProjects.find((group) => group.projectKey === selectedProjectKey) ??
-    activeProjects[0] ??
+    regularProjects[0] ??
+    scratchProjects[0] ??
     null;
 
   const selectedMemberProjectKeys = new Set(
@@ -147,8 +181,8 @@ export function HomeView() {
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background">
         {isElectron ? <WorkspacePageHeader electron /> : null}
         <ScrollArea className="min-h-0 flex-1">
-          <div className="mx-auto w-full max-w-4xl px-6 py-10 sm:px-10 md:pt-16">
-            <div className="grid grid-cols-1 items-start gap-8 md:grid-cols-[200px_minmax(0,1fr)] md:gap-12">
+          <div className="mx-auto w-full max-w-7xl px-6 py-10 sm:px-10 md:pt-16">
+            <div className="grid grid-cols-1 items-start gap-8 md:grid-cols-[240px_minmax(0,1fr)] md:gap-12 lg:grid-cols-[280px_minmax(0,1fr)] lg:gap-14">
               <aside aria-label={gt`Projects and shortcuts`} className="min-w-0 md:pt-15">
                 <div className="mb-2 flex items-center justify-between px-2">
                   <h2 className="text-xs font-medium text-muted-foreground">
@@ -165,30 +199,31 @@ export function HomeView() {
                 </div>
 
                 <nav aria-label={gt`Projects`} className="flex flex-col gap-0.5">
-                  {activeProjects.map((group) => {
-                    const isSelected = selectedProject?.projectKey === group.projectKey;
-                    return (
-                      <button
-                        key={group.projectKey}
-                        type="button"
-                        aria-current={isSelected ? "true" : undefined}
-                        onClick={() => handleSelectProject(group.projectKey)}
-                        className={cn(
-                          "flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-                          isSelected
-                            ? "bg-accent font-medium text-foreground"
-                            : "text-foreground/80 hover:bg-accent/50 hover:text-foreground",
-                        )}
-                      >
-                        <ProjectFavicon
-                          project={group}
-                          fallbackProjects={groupIconFallbacks(group.memberProjects, group)}
-                          className="size-4 shrink-0"
+                  {regularProjects.map((group) => (
+                    <HomeProjectButton
+                      key={group.projectKey}
+                      group={group}
+                      isSelected={selectedProject?.projectKey === group.projectKey}
+                      onSelect={handleSelectProject}
+                    />
+                  ))}
+                  {scratchProjects.length > 0 ? (
+                    <div
+                      className={cn(
+                        "flex flex-col gap-0.5",
+                        regularProjects.length > 0 && "mt-2 border-t border-border/60 pt-2",
+                      )}
+                    >
+                      {scratchProjects.map((group) => (
+                        <HomeProjectButton
+                          key={group.projectKey}
+                          group={group}
+                          isSelected={selectedProject?.projectKey === group.projectKey}
+                          onSelect={handleSelectProject}
                         />
-                        <span className="min-w-0 flex-1 truncate">{group.displayName}</span>
-                      </button>
-                    );
-                  })}
+                      ))}
+                    </div>
+                  ) : null}
                 </nav>
 
                 <nav aria-label={gt`Quick links`} className="mt-7 flex flex-col gap-0.5">

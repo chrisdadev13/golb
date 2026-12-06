@@ -129,6 +129,19 @@ const LATE_DEFAULT_KEYBINDINGS: ReadonlyArray<{
   },
 ];
 
+const LATE_DEFAULT_SWAPS: ReadonlyArray<{
+  readonly id: string;
+  readonly pair: readonly [KeybindingRule, KeybindingRule];
+}> = [
+  {
+    id: "chat.new:swap-mod+n",
+    pair: [
+      { key: "mod+n", command: "chat.new", when: "!terminalFocus" },
+      { key: "mod+shift+n", command: "chat.newLocal", when: "!terminalFocus" },
+    ],
+  },
+];
+
 function keybindingShortcutContext(rule: KeybindingRule): string | null {
   const parsed = parseKeybindingShortcut(rule.key);
   if (!parsed) return null;
@@ -490,13 +503,17 @@ const make = Effect.gen(function* () {
       const pendingLateDefaults = LATE_DEFAULT_KEYBINDINGS.filter(
         (late) => !appliedMigrationIds.has(late.id),
       );
+      const pendingLateSwaps = LATE_DEFAULT_SWAPS.filter(
+        (swap) => !appliedMigrationIds.has(swap.id),
+      );
       const configExists = yield* readConfigExists;
       if (!configExists) {
         yield* writeConfigAtomically(DEFAULT_KEYBINDINGS);
-        if (pendingLateDefaults.length > 0) {
+        if (pendingLateDefaults.length > 0 || pendingLateSwaps.length > 0) {
           yield* recordAppliedMigrations([
             ...appliedMigrationIds,
             ...LATE_DEFAULT_KEYBINDINGS.map((late) => late.id),
+            ...LATE_DEFAULT_SWAPS.map((swap) => swap.id),
           ]);
         }
         yield* Cache.invalidate(resolvedConfigCache, resolvedConfigCacheKey);
@@ -561,6 +578,33 @@ const make = Effect.gen(function* () {
           }
         }
       }
+      for (const {
+        pair: [first, second],
+      } of pendingLateSwaps) {
+        const firstSwapped = { ...first, command: second.command };
+        const secondSwapped = { ...second, command: first.command };
+        if (
+          customConfig.some((entry) => isSameKeybindingRule(entry, first)) &&
+          customConfig.some((entry) => isSameKeybindingRule(entry, second)) &&
+          !customConfig.some(
+            (entry) =>
+              !isSameKeybindingRule(entry, first) &&
+              !isSameKeybindingRule(entry, second) &&
+              (hasSameShortcutContext(entry, first) ||
+                hasSameShortcutContext(entry, second) ||
+                isSameKeybindingRule(entry, { ...firstSwapped, when: "false" }) ||
+                isSameKeybindingRule(entry, { ...secondSwapped, when: "false" })),
+          )
+        ) {
+          customConfig = customConfig.map((entry) =>
+            isSameKeybindingRule(entry, first)
+              ? firstSwapped
+              : isSameKeybindingRule(entry, second)
+                ? secondSwapped
+                : entry,
+          );
+        }
+      }
       for (const conflict of shortcutConflictWarnings) {
         yield* Effect.logWarning("skipping default keybinding due to shortcut conflict", {
           path: keybindingsConfigPath,
@@ -602,10 +646,11 @@ const make = Effect.gen(function* () {
       const settledLateDefaults = pendingLateDefaults.filter(
         (late) => !skippedDefaults.includes(late.rule),
       );
-      if (settledLateDefaults.length > 0) {
+      if (settledLateDefaults.length > 0 || pendingLateSwaps.length > 0) {
         yield* recordAppliedMigrations([
           ...appliedMigrationIds,
           ...settledLateDefaults.map((late) => late.id),
+          ...pendingLateSwaps.map((swap) => swap.id),
         ]);
       }
       yield* Cache.invalidate(resolvedConfigCache, resolvedConfigCacheKey);

@@ -262,6 +262,49 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
       }).pipe(Effect.provide(layerKeybindings())),
   );
 
+  it.effect("swaps untouched legacy mod+n and mod+shift+n defaults once on startup", () =>
+    Effect.gen(function* () {
+      const { keybindingsConfigPath } = yield* ServerConfig.ServerConfig;
+      yield* writeKeybindingsConfig(keybindingsConfigPath, [
+        { key: "mod+n", command: "chat.new", when: "!terminalFocus" },
+        { key: "mod+shift+o", command: "chat.new", when: "!terminalFocus" },
+        { key: "mod+shift+n", command: "chat.newLocal", when: "!terminalFocus" },
+      ]);
+
+      const keybindings = yield* Keybindings.Keybindings;
+      yield* keybindings.syncDefaultKeybindingsOnStartup;
+
+      const persisted = yield* readKeybindingsConfig(keybindingsConfigPath);
+      assert.deepEqual(
+        persisted.filter((rule) => rule.command === "chat.new" || rule.command === "chat.newLocal"),
+        [
+          { key: "mod+n", command: "chat.newLocal", when: "!terminalFocus" },
+          { key: "mod+shift+o", command: "chat.new", when: "!terminalFocus" },
+          { key: "mod+shift+n", command: "chat.new", when: "!terminalFocus" },
+        ],
+      );
+
+      yield* writeKeybindingsConfig(keybindingsConfigPath, [
+        { key: "mod+n", command: "chat.new", when: "!terminalFocus" },
+        { key: "mod+shift+o", command: "chat.new", when: "!terminalFocus" },
+        { key: "mod+shift+n", command: "chat.newLocal", when: "!terminalFocus" },
+      ]);
+      yield* keybindings.syncDefaultKeybindingsOnStartup;
+
+      const afterManualSwapBack = yield* readKeybindingsConfig(keybindingsConfigPath);
+      assert.deepEqual(
+        afterManualSwapBack.filter(
+          (rule) => rule.command === "chat.new" || rule.command === "chat.newLocal",
+        ),
+        [
+          { key: "mod+n", command: "chat.new", when: "!terminalFocus" },
+          { key: "mod+shift+o", command: "chat.new", when: "!terminalFocus" },
+          { key: "mod+shift+n", command: "chat.newLocal", when: "!terminalFocus" },
+        ],
+      );
+    }).pipe(Effect.provide(layerKeybindings())),
+  );
+
   it.effect("skips conflicting default keybindings on startup and logs a detailed warning", () => {
     const messages: string[] = [];
     const logger = Logger.make(({ message }) => {
@@ -369,7 +412,7 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
       const { keybindingsConfigPath } = yield* ServerConfig.ServerConfig;
       const keybindings = yield* Keybindings.Keybindings;
       const target = { key: "mod+shift+o", command: "chat.new", when: "!terminalFocus" } as const;
-      const sibling = { ...target, key: "mod+n" };
+      const sibling = { ...target, key: "mod+shift+n" };
       const unrelated = { ...sibling, command: "threadPanel.toggle" } as const;
       yield* writeKeybindingsConfig(keybindingsConfigPath, [unrelated]);
 
@@ -404,8 +447,8 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
       assert.deepEqual(
         saved.keybindings.filter((rule) => rule.command === added.command),
         SharedKeybindings.compileResolvedKeybindingsConfig([
-          { key: "mod+n", command: added.command, when: "!terminalFocus" },
           { key: "mod+shift+o", command: added.command, when: "!terminalFocus" },
+          { key: "mod+shift+n", command: added.command, when: "!terminalFocus" },
           added,
         ]),
       );

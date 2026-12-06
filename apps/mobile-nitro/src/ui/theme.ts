@@ -258,44 +258,34 @@ export function useTheme(): Theme {
   return themeFor(themeId, appearance);
 }
 
-// apps/mobile's project monogram colors: Tailwind 500, on a 15% tint of itself.
+// Restrained mineral project monogram colors, on a 10% tint of themselves.
 const PROJECT_ICON_COLORS: Record<ProjectIconColor, string> = {
-  gray: "#6b7280",
-  red: "#ef4444",
-  orange: "#f97316",
-  amber: "#f59e0b",
-  yellow: "#eab308",
-  lime: "#84cc16",
-  green: "#22c55e",
-  emerald: "#10b981",
-  teal: "#14b8a6",
-  cyan: "#06b6d4",
-  sky: "#0ea5e9",
-  blue: "#3b82f6",
-  indigo: "#6366f1",
-  violet: "#8b5cf6",
-  purple: "#a855f7",
-  fuchsia: "#d946ef",
-  pink: "#ec4899",
-  rose: "#f43f5e",
+  gray: "#7b828e",
+  red: "#ad7275",
+  orange: "#b07f63",
+  amber: "#ad8f5e",
+  yellow: "#a69a5f",
+  lime: "#849a65",
+  green: "#68967b",
+  emerald: "#619686",
+  teal: "#5f9296",
+  cyan: "#638da1",
+  sky: "#6b88a8",
+  blue: "#7386b3",
+  indigo: "#8083b3",
+  violet: "#8f81b0",
+  purple: "#9c7ead",
+  fuchsia: "#a87aa6",
+  pink: "#ae7890",
+  rose: "#ae7582",
 };
 
-/** apps/mobile's projectMonogramColor: a stable hue from the project's name. */
-function projectMonogramColor(title: string): ProjectIconColor {
-  const seed = title.normalize("NFKC").trim().toLocaleLowerCase("en-US") || "project";
-  let index = 0;
-  for (const glyph of seed) {
-    index = (index * 31 + (glyph.codePointAt(0) ?? 0)) % ProjectIconColor.literals.length;
-  }
-  return ProjectIconColor.literals[index] ?? "blue";
-}
-
 export function projectChipColors(
-  title: string,
+  _title: string,
   color?: ProjectIconColor,
 ): { background: string; foreground: string } {
-  const foreground = PROJECT_ICON_COLORS[color ?? projectMonogramColor(title)];
-  return { background: `${foreground}26`, foreground };
+  const foreground = PROJECT_ICON_COLORS[color ?? "gray"];
+  return { background: `${foreground}1a`, foreground };
 }
 
 function floatingNavigationContainerColor(colors: MobileThemeVariables): string {

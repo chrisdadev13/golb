@@ -74,7 +74,11 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
   return (
     <li
       data-testid="sidebar-project-folder"
-      className="group/project-folder relative mt-2 list-none first:mt-0"
+      className={cn(
+        "group/project-folder relative mt-2 list-none first:mt-0",
+        group.isScratch &&
+          "mt-2.5 border-t border-sidebar-border/60 pt-2.5 first:mt-0 first:border-t-0 first:pt-0",
+      )}
     >
       <button
         type="button"
@@ -94,9 +98,14 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
         <ProjectFavicon
           project={group}
           fallbackProjects={groupIconFallbacks(group.memberProjects, group)}
-          className="size-4 shrink-0"
+          className={cn("size-4 shrink-0", group.isScratch && "opacity-75")}
         />
-        <span className="min-w-0 flex-1 truncate text-sm font-medium text-sidebar-foreground/90">
+        <span
+          className={cn(
+            "min-w-0 flex-1 truncate text-sm font-medium",
+            group.isScratch ? "text-sidebar-muted-foreground" : "text-sidebar-foreground/90",
+          )}
+        >
           {group.displayName}
         </span>
         {dot ? (

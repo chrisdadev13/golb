@@ -4112,7 +4112,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               data-chat-composer-controls="footer"
               data-chat-composer-footer-controls="true"
               className={cn(
-                "relative flex min-w-0 flex-1 items-center justify-start gap-1",
+                "relative -ms-2 flex min-w-0 flex-1 items-center justify-start gap-1",
                 dictationTakesFooter && "hidden",
               )}
             >
@@ -4292,7 +4292,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             data-chat-composer-surface="true"
             data-chat-composer-mobile-collapsed={isComposerCollapsedMobile ? "true" : "false"}
             className={cn(
-              "overflow-clip rounded-xl transition-[background-color] duration-200",
+              "rounded-xl transition-[background-color] duration-200",
+              isDraftHero ? "overflow-visible" : "overflow-clip",
               "in-data-[thread-context-over]:bg-accent/45 in-data-[thread-context-over]:ring-1 in-data-[thread-context-over]:ring-inset in-data-[thread-context-over]:ring-primary/70",
               isDragOverComposer ? "bg-accent/45 ring-1 ring-inset ring-primary/70" : null,
               projectSelectionRequired ? "opacity-75" : null,
