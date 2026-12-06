@@ -15667,6 +15667,12 @@
     " untracked remote machines detected."
   ],
   "f8919bf774803df9": [["updated"], " updated."],
+  "ffd717d14d4104c8": "Saved install script",
+  "913db528c052a0f9": "Could not start cloud setup agent",
+  "06cb3d21d46178ff": "No AI provider configured",
+  "37479954e9dd799a": "Enable an AI provider in Settings → Providers before configuring with an agent.",
+  "eb8b6c8db48baccf": "Configure cloud machine",
+  "b737a8a839ad2af4": "Could not start setup agent",
   "63be8171cdd3dace": "Base snapshot saved",
   "0f6d7b77cbec7dc4": "Cloud machines",
   "79ced56b4e01c735": "Updated default cloud provider",
@@ -15678,6 +15684,8 @@
   "1a0c999db1e9896a": "제공자 추가",
   "482a1b22286ec009": "Connect an environment to configure cloud sandbox machines.",
   "cb28e09e358d88b8": "Orchestrating environment",
+  "3f128a80ac59b7fb": "Let an agent inspect your repository, write your install script, and set up environment variables.",
+  "3db6cd8b3ec5483a": "Configure with an agent",
   "54c9e4f7fc7fdab5": "Restart your T3 server to activate cloud machine orchestration.",
   "5c0beef6435569b4": "Connect a cloud provider to spin up isolated agent machines.",
   "c7efb1e76f663bb7": [
@@ -15763,6 +15771,66 @@
   "3af6bdd7c4df9d57": "Base snapshots pre-install T3, Claude Code, Codex, and your repository dependencies. Add extra setup commands below, or leave blank to auto-detect your package manager.",
   "eab3eef90a9c8e76": "Install script",
   "6967107d1026d6ff": "Runs when building a snapshot",
+  "f0e6acd6b733e6da": "Environment info",
+  "85f8521a07f6a14d": "Pre-installed in base snapshots",
+  "704fbd34ba0b7990": [
+    {
+      "t": "code",
+      "i": 1,
+      "c": "t3"
+    },
+    " CLI, Claude Code, and Codex"
+  ],
+  "1b29e989923f8372": [
+    "Repository cloned into",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "$HOME/workspace"
+    }
+  ],
+  "f760902f5f51a59c": [
+    "Auto-detected package managers when blank:",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "vp"
+    },
+    ",",
+    " ",
+    {
+      "t": "code",
+      "i": 2,
+      "c": "pnpm"
+    },
+    ",",
+    " ",
+    {
+      "t": "code",
+      "i": 3,
+      "c": "bun"
+    },
+    ",",
+    " ",
+    {
+      "t": "code",
+      "i": 4,
+      "c": "yarn"
+    },
+    ",",
+    " ",
+    {
+      "t": "code",
+      "i": 5,
+      "c": "npm"
+    }
+  ],
+  "86b244747cb38d36": "Forwarded credentials and configured environment variables are exported before this script runs",
+  "f1c2b5efcc7cc7e7": "Unsaved changes",
+  "97585565390197f6": "취소",
+  "ba25a53c09c574a3": "Save script",
   "73076e4b1abe7154": "OpenRouter 모델",
   "3dd684fce2f7fd48": "받아쓰기 모델 검색",
   "d6a83a50104ff552": "이 변경 사항을 저장할 수 없습니다. 연결을 확인하고 다시 시도하세요.",
@@ -18155,6 +18223,75 @@
   "7a5b4b6a44264be8": "No GitHub auth detected. Paste a PAT below or connect GitHub in Source control.",
   "9a4d512061499c95": "Source control",
   "ab439a8942da1c89": "Save credential profile",
+  "bf879a4e973393ad": "Leave blank to keep stored secret, or enter a new value",
+  "c026a02e766e35a5": "Paste secret value or pick from a secret provider",
+  "77f1ba25c470634b": "Enter value",
+  "52a4df564c4de49a": ".env contents",
+  "0cc7fb4dd1ee116f": "Updated environment variable",
+  "a1d5996fc663f0f7": "Added environment variable",
+  "5c7bbbc5a4ee4e60": "Removed environment variable",
+  "71852bc724dcef3e": ["Imported ", ["count"], " environment variables"],
+  "4b7cb4af9d067cb2": "Stored encrypted",
+  "8b03cb50b35c5a36": ["Hide ", ["name"]],
+  "a317dff4904ede13": ["Reveal ", ["name"]],
+  "263a68303cccdf1c": ["Actions for ", ["name"]],
+  "ac8c64f40283ba73": "Edit environment variable",
+  "fafb4e6874bee127": "Add environment variable",
+  "543dc56998ac51e5": "Injected into cloud machines you create and refreshed when they wake or build snapshots.",
+  "ac12b20b5ae7b2de": "Use letters, numbers, and underscores starting with a letter or underscore.",
+  "fdd8cf4fe92824d5": "An environment variable with this name already exists.",
+  "7585edae0cd524a4": "Sensitive secret",
+  "2b770d21222c7570": "Store encrypted in the secret store and redact from bootstrap logs.",
+  "cabc718fa1a5c436": "Value",
+  "c898a529bff29711": "Save variable",
+  "4c92bd82d699e929": "Import .env",
+  "7cf0106a96433d1d": [
+    "Paste ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": ".env"
+    },
+    " lines or upload a file. Secret-like keys are marked sensitive automatically and stored encrypted."
+  ],
+  "dcf44bc10462867a": ".env contents",
+  "083c9be902a47197": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " variables ready to import"
+  ],
+  "4b25c6e467230bac": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " skipped"
+  ],
+  "f38ce92f33044dde": "Overwrite",
+  "950e36bc54984e6d": "No valid KEY=value entries found yet.",
+  "5f36aea4f06d3c95": [
+    "Import ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "e30b840393c5dc4c": "Import",
+  "7afebfb54fb78790": "Applied to cloud machines you create and refreshed when they wake. Sensitive values are stored encrypted and redacted from logs.",
+  "81dd3669559cf2c8": [
+    "No custom environment variables configured yet. Add API keys, git author emails, or import a ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": ".env"
+    },
+    " file."
+  ],
+  "95726543455dc013": "Secret ref",
+  "a351ff93c0a527c3": "Stored encrypted on server",
+  "aba29e77e52bca46": "Delete",
   "0a2f0ec8f559ced1": "Custom sandbox command",
   "1385dbf1d12edecf": "Medium",
   "0d352acf15ed0d13": "XL",
@@ -19676,7 +19813,6 @@
     },
     "에서 실행 꺼짐"
   ],
-  "97585565390197f6": "취소",
   "9d751177d2dfe094": "연결",
   "1be0173cb31a7f78": "사용",
   "55691ca2a2110600": "스레드 제목 및 기타 생성 텍스트",
@@ -20717,13 +20853,16 @@
   "c9830652a255727f": "연결 서버 백엔드 로컬 원격 액세스 관리 권한 범위 페어링 링크 QR 코드 인증된 클라이언트 세션 취소 엔드포인트",
   "7a08bf5ecf7df3eb": "다른 머신 연결 피어 vps 에이전트 원격 작업 넘기기 페어링 코드",
   "e20f0878193be8ee": "추가 페어링 백엔드 호스트 코드 ssh 구성 에이전트 터널 저장됨 T3 Connect",
-  "b4343149378d100c": "cloud sandbox machine boat vercel microvm vm vcpu ram specs snapshot remote conductor",
+  "fc0485ea2ba6096c": "cloud sandbox machine boat vercel microvm vm vcpu ram specs snapshot remote conductor configure agent ai setup",
   "56131effacac385d": "Default machine specs",
   "4d0f887e34b0f56c": "cloud sandbox vcpu memory disk region snapshot idle sleep lifetime",
   "a41a63276e4f74ac": "Project base snapshots",
   "4ced10926b2b3aa3": "cloud sandbox bake base snapshot prewarm dependencies fast boot",
   "b831f654c903fa0f": "Credential forwarding",
   "a9727dec507da932": "cloud sandbox credentials github token api key anthropic openai gemini",
+  "9827fa153f68412f": "cloud sandbox install script setup commands snapshot preinstall",
+  "4684d41a42f29f8e": "Environment variables",
+  "dd6bc28183966bab": "cloud sandbox environment variables env dotenv import secrets",
   "4bfcc5874edbfbc4": "부하 분산",
   "71d313d6073a3f20": "자동 머신 환경 리소스 cpu 메모리 용량 선호도 가중치 공유 프로젝트",
   "27c0cd860622936f": "풀 리퀘스트 공유",

@@ -3,6 +3,8 @@ import {
   DEFAULT_SANDBOX_CREDENTIAL_FORWARDING,
   DEFAULT_SANDBOX_SPEC,
   SandboxCredentialForwardingProfile,
+  SandboxEnvironmentVariables,
+  SandboxInstallScript,
   SandboxProviderConfigs,
   SandboxProviderId,
   SandboxSpec,
@@ -1558,6 +1560,10 @@ export const ServerSettings = Schema.Struct({
   sandboxCredentialForwarding: SandboxCredentialForwardingProfile.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_SANDBOX_CREDENTIAL_FORWARDING)),
   ),
+  /** Custom shell script run when building cloud machine base snapshots. */
+  sandboxInstallScript: SandboxInstallScript.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
+  /** Encrypted or plain-text environment variables injected into cloud machines and snapshot builds. */
+  sandboxEnvVars: SandboxEnvironmentVariables.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
   sidebarAutoSettleAfterDays: Schema.NullOr(SidebarAutoSettleAfterDays).pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_SIDEBAR_AUTO_SETTLE_AFTER_DAYS)),
   ),
@@ -2034,6 +2040,8 @@ export const ServerSettingsPatch = Schema.Struct({
   defaultSandboxProviderId: Schema.optionalKey(Schema.NullOr(SandboxProviderId)),
   defaultSandboxSpec: Schema.optionalKey(SandboxSpec),
   sandboxCredentialForwarding: Schema.optionalKey(SandboxCredentialForwardingProfile),
+  sandboxInstallScript: Schema.optionalKey(SandboxInstallScript),
+  sandboxEnvVars: Schema.optionalKey(SandboxEnvironmentVariables),
   sidebarAutoSettleAfterDays: Schema.optionalKey(Schema.NullOr(SidebarAutoSettleAfterDays)),
   compactIdleThreads: Schema.optionalKey(LegacyCompactIdleThreads),
   idleCompaction: Schema.optionalKey(IdleCompactionMode),
@@ -2165,6 +2173,8 @@ export function requiredScopesForServerSettingsPatch(
       key === "secretProviders" ||
       key === "sandboxProviders" ||
       key === "sandboxCredentialForwarding" ||
+      key === "sandboxInstallScript" ||
+      key === "sandboxEnvVars" ||
       // A server is a command T3 runs for every agent, like a provider binary.
       key === "mcpServers"
     ) {

@@ -274,30 +274,39 @@ describe("SandboxOrchestratorService", () => {
             forwardOpenaiApiKey: false,
             openaiApiKey: "sk-openai-should-not-forward",
           },
+          sandboxInstallScript: "vp i",
+          sandboxEnvVars: [
+            { name: "POSTHOG_API_KEY", value: "phc_secret_value", sensitive: true },
+            { name: "GIT_AUTHOR_EMAIL", value: "dev@example.com", sensitive: false },
+          ],
         });
 
-        // Verify redaction covers sandboxCredentialForwarding secret fields.
-        const redacted = mapSettingsSecrets(initialSettings, (secret) => ({
-          value: secret.value,
-          redacted: secret.value.length > 0,
-        }));
+        // Verify redaction covers sandboxCredentialForwarding and sensitive sandboxEnvVars.
+        const redacted = mapSettingsSecrets(initialSettings, (secret) =>
+          secret.sensitive
+            ? { value: "", redacted: secret.redacted || secret.value.length > 0 }
+            : { value: secret.value, redacted: false },
+        );
         expect(redacted.sandboxCredentialForwarding.githubToken).toBe(SECRET_REDACTED);
         expect(redacted.sandboxCredentialForwarding.anthropicApiKey).toBe(SECRET_REDACTED);
         expect(redacted.sandboxCredentialForwarding.openaiApiKey).toBe(SECRET_REDACTED);
+        expect(redacted.sandboxEnvVars).toEqual([
+          { name: "POSTHOG_API_KEY", value: "", sensitive: true, valueRedacted: true },
+          { name: "GIT_AUTHOR_EMAIL", value: "dev@example.com", sensitive: false },
+        ]);
 
         const settingsRef = yield* Ref.make(initialSettings);
 
         yield* Effect.gen(function* () {
           const orchestrator = yield* SandboxOrchestratorService.SandboxOrchestratorService;
 
-          // 1. Bake base snapshot for the project (builder VM is created, exec'd, snapshotted, and destroyed).
+          // 1. Bake base snapshot for the project (falls back to persisted sandboxInstallScript).
           const baked = yield* orchestrator.bakeBaseSnapshot({
             providerId,
             projectId,
             projectTitle: "T3 Code",
             repoUrl: "https://github.com/t3tools/t3code.git",
             branch: "main",
-            installCommand: "vp i",
           });
           expect(baked.baseSnapshot.snapshotId).toContain("snap_manual_t3-base-t3-code");
           expect(baked.baseSnapshot.installCommand).toBe("vp i");
@@ -334,6 +343,8 @@ describe("SandboxOrchestratorService", () => {
           );
           expect(createReq?.bootstrapScript).toContain("GH_TOKEN='ghp_secret_for_sandbox'");
           expect(createReq?.bootstrapScript).toContain("ANTHROPIC_API_KEY='sk-ant-secret-key'");
+          expect(createReq?.bootstrapScript).toContain("POSTHOG_API_KEY='phc_secret_value'");
+          expect(createReq?.bootstrapScript).toContain("GIT_AUTHOR_EMAIL='dev@example.com'");
           expect(createReq?.bootstrapScript).not.toContain("sk-openai-should-not-forward");
 
           // 3. Create a second sandbox on the same thread with destroyOnSettle: false.

@@ -1,6 +1,7 @@
 import { expect, it } from "@effect/vitest";
 import {
   DEFAULT_SANDBOX_SPEC,
+  DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
   type IsoDateTime,
   type ManagedSandbox,
@@ -8,8 +9,12 @@ import {
   SandboxError,
   SandboxId,
   SandboxProviderId,
+  SecretRef,
+  SecretRequestError,
+  type ServerSettings as ServerSettingsModel,
   ThreadId,
 } from "@t3tools/contracts";
+import { applyServerSettingsPatch } from "@t3tools/shared/serverSettings";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import { McpSchema, McpServer } from "effect/ai";
@@ -18,6 +23,8 @@ import * as ServerEnvironment from "../../../environment/ServerEnvironment.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as ProviderRegistry from "../../../provider/ProviderRegistry.ts";
 import * as SandboxOrchestratorService from "../../../sandbox/SandboxOrchestratorService.ts";
+import * as SecretRequests from "../../../secrets/SecretRequests.ts";
+import * as ServerSettings from "../../../serverSettings.ts";
 import * as AnalyticsService from "../../../telemetry/AnalyticsService.ts";
 import * as McpHttpServer from "../../McpHttpServer.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
@@ -85,8 +92,30 @@ const threadScope = (
 const makeLayer = (options?: {
   readonly cloudSandboxes?: boolean;
   readonly orchestrator?: Partial<SandboxOrchestratorService.SandboxOrchestratorService["Service"]>;
-}) =>
-  McpHttpServer.layerSandboxToolkit.pipe(
+  readonly initialSettings?: Partial<ServerSettingsModel>;
+  readonly secretRefs?: Readonly<Record<string, string>>;
+}) => {
+  let settingsState: ServerSettingsModel = {
+    ...DEFAULT_SERVER_SETTINGS,
+    sandboxProviders: [
+      {
+        kind: "boat",
+        id: providerId,
+        label: "Boat Primary",
+        apiKey: "boat_super_secret_key_must_not_leak",
+        defaultSpec: DEFAULT_SANDBOX_SPEC,
+        maxConcurrentSandboxes: 5,
+        defaultIdleSleepMinutes: 15,
+        maxLifetimeMinutes: 30,
+        forwardCredentials: true,
+      },
+    ],
+    defaultSandboxProviderId: providerId,
+    ...options?.initialSettings,
+  };
+  const pendingSecrets = new Map(Object.entries(options?.secretRefs ?? {}));
+
+  return McpHttpServer.layerSandboxToolkit.pipe(
     Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
     Layer.provide(ToolFailures.layer),
     Layer.provide(
@@ -96,6 +125,25 @@ const makeLayer = (options?: {
         Layer.mock(ThreadManagementService.ThreadManagementService)({
           getThreadShell: (id) =>
             Effect.succeed(id === threadId ? liveThreadShell(threadId) : null),
+        }),
+        Layer.mock(ServerSettings.ServerSettingsService)({
+          getSettings: Effect.sync(() => settingsState),
+          updateSettings: (patch) =>
+            Effect.sync(() => {
+              settingsState = applyServerSettingsPatch(settingsState, patch);
+              return settingsState;
+            }),
+        }),
+        Layer.mock(SecretRequests.SecretRequests)({
+          consume: ({ ref }) =>
+            Effect.suspend(() => {
+              const found = pendingSecrets.get(ref);
+              if (found === undefined) {
+                return Effect.fail(new SecretRequestError({ reason: "invalid_ref" }));
+              }
+              pendingSecrets.delete(ref);
+              return Effect.succeed(found);
+            }),
         }),
         Layer.mock(ServerEnvironment.ServerEnvironment)({
           getDescriptor: Effect.succeed({
@@ -139,12 +187,30 @@ const makeLayer = (options?: {
               sandbox: sampleSandbox({ snapshotId: "snap-42" }),
               snapshotId: "snap-42",
             }),
+          listBaseSnapshots: () => Effect.succeed({ baseSnapshots: [] }),
+          bakeBaseSnapshot: (input) =>
+            Effect.succeed({
+              baseSnapshot: {
+                providerId: input.providerId ?? providerId,
+                scopeKey: input.projectId ? `project:${input.projectId}` : "default",
+                projectId: input.projectId ?? null,
+                projectTitle: input.projectTitle ?? null,
+                repoUrl: input.repoUrl ?? null,
+                branch: input.branch ?? null,
+                snapshotId: "base-snap-99",
+                installCommand:
+                  input.installCommand ?? (settingsState.sandboxInstallScript || null),
+                createdAt: nowIso,
+                updatedAt: nowIso,
+              },
+            }),
           destroy: () => Effect.succeed({ sandboxId }),
           ...options?.orchestrator,
         }),
       ),
     ),
   );
+};
 
 const callTool = (
   name: string,
@@ -301,4 +367,70 @@ it.effect("maps SandboxError failures into structured OrchestratorMcpFailure cod
       }),
     ),
   ),
+);
+
+it.effect(
+  "reads and updates cloud machine setup without exposing secrets, and bakes snapshots",
+  () =>
+    Effect.gen(function* () {
+      const initial = yield* callTool("t3_sandbox_config_read", {});
+      expect(initial.isError).toBe(false);
+      expect(initial.payload.defaultProviderId).toBe(providerId);
+      expect(initial.payload.providers[0].hasCredentialsConfigured).toBe(true);
+      expect(initial.payload.envVars).toEqual({
+        EXISTING_SECRET: { stored: true },
+        GIT_AUTHOR_EMAIL: "dev@example.com",
+      });
+      expect(initial.rawText).not.toContain("boat_super_secret_key");
+      expect(initial.rawText).not.toContain("existing-top-secret");
+
+      const updated = yield* callTool("t3_sandbox_config_update", {
+        installScript: "pnpm install\npnpm build",
+        defaultSpec: { preset: "large", idleSleepMinutes: 30 },
+        envVars: {
+          NEW_API_KEY: { secretRef: SecretRef.make("sec_123") },
+          NODE_ENV: "development",
+          GIT_AUTHOR_EMAIL: null,
+          EXISTING_SECRET: { stored: true },
+        },
+      });
+      expect(updated.isError).toBe(false);
+      expect(updated.payload.installScript).toBe("pnpm install\npnpm build");
+      expect(updated.payload.defaultSpec.preset).toBe("large");
+      expect(updated.payload.defaultSpec.vcpus).toBe(8);
+      expect(updated.payload.defaultSpec.idleSleepMinutes).toBe(30);
+      expect(updated.payload.envVars).toEqual({
+        EXISTING_SECRET: { stored: true },
+        NEW_API_KEY: { stored: true },
+        NODE_ENV: "development",
+      });
+      expect(updated.rawText).not.toContain("supa_secret_value");
+
+      const baked = yield* callTool("t3_sandbox_bake_snapshot", {
+        projectTitle: "T3 Code",
+        repoUrl: "https://github.com/t3tools/t3code.git",
+      });
+      expect(baked.isError).toBe(false);
+      expect(baked.payload.baseSnapshot.snapshotId).toBe("base-snap-99");
+      expect(baked.payload.baseSnapshot.installCommand).toBe("pnpm install\npnpm build");
+    }).pipe(
+      Effect.provide(
+        makeLayer({
+          initialSettings: {
+            sandboxEnvVars: [
+              {
+                name: "EXISTING_SECRET",
+                value: "existing-top-secret",
+                sensitive: true,
+                valueRedacted: true,
+              },
+              { name: "GIT_AUTHOR_EMAIL", value: "dev@example.com", sensitive: false },
+            ],
+          },
+          secretRefs: {
+            sec_123: "supa_secret_value",
+          },
+        }),
+      ),
+    ),
 );

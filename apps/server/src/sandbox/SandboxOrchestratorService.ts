@@ -84,14 +84,12 @@ function mergeRedactedSecret(
 }
 
 function mergeSandboxEnvVars(
-  forwarded: ReadonlyArray<SandboxEnvEntry>,
-  explicit: ReadonlyArray<SandboxEnvEntry>,
+  ...groups: ReadonlyArray<ReadonlyArray<SandboxEnvEntry>>
 ): ReadonlyArray<SandboxEnvEntry> {
-  if (forwarded.length === 0) return explicit;
-  if (explicit.length === 0) return forwarded;
   const merged = new Map<string, string>();
-  for (const entry of forwarded) merged.set(entry.name, entry.value);
-  for (const entry of explicit) merged.set(entry.name, entry.value);
+  for (const group of groups) {
+    for (const entry of group) merged.set(entry.name, entry.value);
+  }
   return Array.from(merged, ([name, value]) => ({ name, value }));
 }
 
@@ -279,6 +277,31 @@ const make = Effect.gen(function* () {
       if (key.length > 0) entries.push({ name: "OPENROUTER_API_KEY", value: key });
     }
     return entries;
+  });
+
+  // Never persist resolved values into SQLite; inject only into runtime/bake bootstrap scripts.
+  const resolveConfiguredSandboxEnvVars = Effect.fnUntraced(function* (
+    settings: ServerSettingsModel,
+  ): Effect.fn.Return<{
+    readonly entries: ReadonlyArray<SandboxEnvEntry>;
+    readonly sensitiveValues: ReadonlyArray<string>;
+  }> {
+    const entries: SandboxEnvEntry[] = [];
+    const sensitiveValues: string[] = [];
+    for (const variable of settings.sandboxEnvVars) {
+      const value =
+        typeof variable.value === "string"
+          ? variable.value
+          : yield* requireSettingsSecret(secrets, variable.value).pipe(
+              Effect.orElseSucceed(() => ""),
+            );
+      if (variable.sensitive && value.length === 0) continue;
+      entries.push({ name: variable.name, value });
+      if (variable.sensitive && value.length > 0) {
+        sensitiveValues.push(value);
+      }
+    }
+    return { entries, sensitiveValues };
   });
 
   const packLocalHandoff = Effect.fn("SandboxOrchestratorService.packLocalHandoff")(function* (
@@ -542,7 +565,12 @@ const make = Effect.gen(function* () {
       settings,
       effectiveRepoUrl,
     );
-    const runtimeEnvVars = mergeSandboxEnvVars(forwardedEnvVars, finalSpec.envVars);
+    const configuredEnvVars = yield* resolveConfiguredSandboxEnvVars(settings);
+    const runtimeEnvVars = mergeSandboxEnvVars(
+      forwardedEnvVars,
+      configuredEnvVars.entries,
+      finalSpec.envVars,
+    );
     const bootstrapScript = buildSandboxBootstrapScript({
       t3Port: T3_SANDBOX_PORT,
       bootstrapToken,
@@ -567,7 +595,10 @@ const make = Effect.gen(function* () {
         t3Port: T3_SANDBOX_PORT,
         bootstrapScript,
         bootstrapToken,
-        secretValues: forwardedEnvVars.map((entry) => entry.value),
+        secretValues: [
+          ...forwardedEnvVars.map((entry) => entry.value),
+          ...configuredEnvVars.sensitiveValues,
+        ],
         handoff: handoff?.payload,
       })
       .pipe(
@@ -685,7 +716,12 @@ const make = Effect.gen(function* () {
       settings,
       existing.repoUrl ?? undefined,
     );
-    const runtimeEnvVars = mergeSandboxEnvVars(forwardedEnvVars, existing.spec.envVars ?? []);
+    const configuredEnvVars = yield* resolveConfiguredSandboxEnvVars(settings);
+    const runtimeEnvVars = mergeSandboxEnvVars(
+      forwardedEnvVars,
+      configuredEnvVars.entries,
+      existing.spec.envVars ?? [],
+    );
     const label = existing.projectTitle ?? `${provider.label} (${existing.sandboxId.slice(0, 9)})`;
     const bootstrapScript = buildSandboxBootstrapScript({
       t3Port: T3_SANDBOX_PORT,
@@ -703,7 +739,10 @@ const make = Effect.gen(function* () {
       bootstrapScript,
       bootstrapToken,
       maxLifetimeMinutes: existing.spec.maxLifetimeMinutes ?? provider.maxLifetimeMinutes,
-      secretValues: forwardedEnvVars.map((entry) => entry.value),
+      secretValues: [
+        ...forwardedEnvVars.map((entry) => entry.value),
+        ...configuredEnvVars.sensitiveValues,
+      ],
       label,
     });
     const nextEndpointUrl = resumed.endpointUrl ?? existing.endpointUrl;
@@ -807,11 +846,18 @@ const make = Effect.gen(function* () {
       settings,
       effectiveRepoUrl,
     );
-    const runtimeEnvVars = mergeSandboxEnvVars(forwardedEnvVars, resolvedSpec.envVars);
+    const configuredEnvVars = yield* resolveConfiguredSandboxEnvVars(settings);
+    const runtimeEnvVars = mergeSandboxEnvVars(
+      forwardedEnvVars,
+      configuredEnvVars.entries,
+      resolvedSpec.envVars,
+    );
+    const effectiveInstallCommand =
+      input.installCommand?.trim() || settings.sandboxInstallScript.trim() || undefined;
     const bakeScript = buildSandboxBaseSnapshotBakeScript({
       repoUrl: effectiveRepoUrl,
       branch: input.branch,
-      installCommand: input.installCommand,
+      installCommand: effectiveInstallCommand,
       envVars: runtimeEnvVars,
     });
 
@@ -826,6 +872,10 @@ const make = Effect.gen(function* () {
       t3Port: T3_SANDBOX_PORT,
       bootstrapScript: bakeScript,
       bootstrapToken,
+      secretValues: [
+        ...forwardedEnvVars.map((entry) => entry.value),
+        ...configuredEnvVars.sensitiveValues,
+      ],
       skipBootstrap: true,
     });
 
@@ -853,7 +903,7 @@ const make = Effect.gen(function* () {
       repoUrl: effectiveRepoUrl ?? null,
       branch: input.branch ?? null,
       snapshotId: captured.snapshotId,
-      installCommand: input.installCommand ?? null,
+      installCommand: effectiveInstallCommand ?? null,
       createdAt: now,
       updatedAt: now,
     };
