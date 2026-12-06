@@ -29,7 +29,7 @@ export function PullRequestComposer({
   onCommented,
   onReviewSubmitted,
   openReviewRequest,
-  triggerVariant = "floating",
+  placement = "floating",
 }: {
   environmentId: EnvironmentId;
   reference: PullRequestRef;
@@ -44,7 +44,7 @@ export function PullRequestComposer({
   onCommented: () => void;
   onReviewSubmitted: () => void;
   openReviewRequest?: number | undefined;
-  triggerVariant?: "floating" | "toolbar";
+  placement?: "floating" | "toolbar";
 }) {
   const gt = useGT();
   const term = changeRequestTermKind(sourceControlClients.get(detail.provider).changeRequest);
@@ -76,96 +76,98 @@ export function PullRequestComposer({
 
   const mode = canComment ? (verdicts.length === 0 ? "comment" : requestedMode) : "review";
 
-  const triggerAriaLabel =
-    pendingComments.length > 0
-      ? gt`${plural(
-          { count: pendingComments.length },
-          {
-            one: part`Review ${select(
-              { term },
-              {
-                mr: "merge request",
-                cr: "change request",
-                other: "pull request",
-              },
-            )}, ${{ count: pendingComments.length }} comment pending`,
-            other: part`Review ${select(
-              { term },
-              {
-                mr: "merge request",
-                cr: "change request",
-                other: "pull request",
-              },
-            )}, ${{ count: pendingComments.length }} comments pending`,
-          },
-        )}`
-      : reviewStarted || !canComment || verdicts.length > 0
-        ? gt`Review ${select(
-            { term },
-            {
-              mr: "merge request",
-              cr: "change request",
-              other: "pull request",
-            },
-          )}`
-        : gt`Comment on ${select(
-            { term },
-            {
-              mr: "merge request",
-              cr: "change request",
-              other: "pull request",
-            },
-          )}`;
-
   return (
     <Popover
       open={open}
       onOpenChange={(next) => {
-        if (next) setRequestedMode(reviewStarted || verdicts.length > 0 ? "review" : "comment");
+        if (next) setRequestedMode(reviewStarted ? "review" : "comment");
         setOpen(next);
       }}
     >
       {open ? <OpenPopupRegistration /> : null}
-      {triggerVariant === "toolbar" ? (
-        <PopoverTrigger
-          render={<Button size="xs" variant="outline" />}
-          aria-label={triggerAriaLabel}
-        >
-          <span>
-            {verdicts.length > 0 ? (
-              <T context="pull request action button">Review</T>
-            ) : (
-              <T context="pull request action button">Comment</T>
-            )}
-          </span>
-          {pendingComments.length > 0 ? (
-            <span
-              aria-hidden
-              className="flex h-4 min-w-4 items-center justify-center rounded-full bg-info px-1 text-3xs font-semibold tabular-nums text-white"
-            >
-              {pendingComments.length}
+      <PopoverTrigger
+        render={
+          placement === "toolbar" ? (
+            <Button size="xs" variant="outline" />
+          ) : (
+            <Button size="icon" variant="glass" />
+          )
+        }
+        aria-label={
+          pendingComments.length > 0
+            ? gt`${plural(
+                { count: pendingComments.length },
+                {
+                  one: part`Review ${select(
+                    { term },
+                    {
+                      mr: "merge request",
+                      cr: "change request",
+                      other: "pull request",
+                    },
+                  )}, ${{ count: pendingComments.length }} comment pending`,
+                  other: part`Review ${select(
+                    { term },
+                    {
+                      mr: "merge request",
+                      cr: "change request",
+                      other: "pull request",
+                    },
+                  )}, ${{ count: pendingComments.length }} comments pending`,
+                },
+              )}`
+            : reviewStarted || !canComment || verdicts.length > 0
+              ? gt`Review ${select(
+                  { term },
+                  {
+                    mr: "merge request",
+                    cr: "change request",
+                    other: "pull request",
+                  },
+                )}`
+              : gt`Comment on ${select(
+                  { term },
+                  {
+                    mr: "merge request",
+                    cr: "change request",
+                    other: "pull request",
+                  },
+                )}`
+        }
+      >
+        {placement === "toolbar" ? (
+          <>
+            <span>
+              {verdicts.length > 0
+                ? gt({ context: "noun, composer mode" })`Review`
+                : gt({ context: "noun, composer mode" })`Comment`}
             </span>
-          ) : null}
-        </PopoverTrigger>
-      ) : (
-        <PopoverTrigger
-          render={<Button size="icon" variant="glass" />}
-          aria-label={triggerAriaLabel}
-        >
-          <MessageSquareIcon className="size-4" />
-          {pendingComments.length > 0 ? (
-            <span
-              aria-hidden
-              className="absolute -top-1 -right-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-info px-1 text-3xs font-semibold tabular-nums text-white"
-            >
-              {pendingComments.length}
-            </span>
-          ) : null}
-        </PopoverTrigger>
-      )}
+            {pendingComments.length > 0 ? (
+              <span
+                aria-hidden
+                className="flex h-4 min-w-4 items-center justify-center rounded-full bg-info px-1 text-3xs font-semibold tabular-nums text-white"
+              >
+                {pendingComments.length}
+              </span>
+            ) : null}
+          </>
+        ) : (
+          <>
+            <MessageSquareIcon className="size-4" />
+            {pendingComments.length > 0 ? (
+              <span
+                aria-hidden
+                className="absolute -top-1 -right-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-info px-1 text-3xs font-semibold tabular-nums text-white"
+              >
+                {pendingComments.length}
+              </span>
+            ) : null}
+          </>
+        )}
+      </PopoverTrigger>
       <PopoverPopup
         keepMounted
-        side={triggerVariant === "toolbar" ? "bottom" : "top"}
+        side={placement === "toolbar" ? "bottom" : "top"}
         align="end"
         sideOffset={8}
         width="lg"

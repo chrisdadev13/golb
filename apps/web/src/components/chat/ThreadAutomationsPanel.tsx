@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
+import { useDismissThreadDetailsPanel } from "./threadDetailsDismiss";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages, Var } from "gt-react";
 import type { MessageResolver } from "~/i18n/messages";
@@ -92,6 +93,7 @@ export function ThreadAutomationsPanel(props: {
   });
   const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
   const navigate = useNavigate();
+  const dismissThreadDetailsPanel = useDismissThreadDetailsPanel();
   const gt = useGT();
   const m = useMessages();
   const [busyTaskId, setBusyTaskId] = useState<string | null>(null);
@@ -135,6 +137,7 @@ export function ThreadAutomationsPanel(props: {
       !readEnvironmentScope(props.environmentId, AuthOrchestrationOperateScope)
     )
       return;
+    dismissThreadDetailsPanel?.();
     setBusyTaskId(task.id);
     const result = await runTaskNow({
       environmentId: props.environmentId,
@@ -159,12 +162,13 @@ export function ThreadAutomationsPanel(props: {
               variant="ghost"
               part="icon"
               aria-label={gt`Manage scheduled tasks`}
-              onClick={() =>
+              onClick={() => {
+                dismissThreadDetailsPanel?.();
                 void navigate({
                   to: "/settings/scheduled-tasks",
                   search: { environmentId: props.environmentId },
-                })
-              }
+                });
+              }}
             >
               <Settings2Icon className="size-3.5" />
             </ThreadDetailsControl>
@@ -222,12 +226,13 @@ export function ThreadAutomationsPanel(props: {
                   variant="ghost"
                   part="icon"
                   aria-label={gt`Edit ${{ title: task.title }}`}
-                  onClick={() =>
+                  onClick={() => {
+                    dismissThreadDetailsPanel?.();
                     void navigate({
                       to: "/settings/scheduled-tasks",
                       search: { environmentId: props.environmentId, taskId: task.id },
-                    })
-                  }
+                    });
+                  }}
                 >
                   <PencilIcon className="size-3.5" />
                 </ThreadDetailsControl>

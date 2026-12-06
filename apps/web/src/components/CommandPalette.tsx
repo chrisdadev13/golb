@@ -413,8 +413,9 @@ function CommandPaletteDialog(props: {
         const returnFocus = getCommandPaletteReturnFocus();
         if (returnFocus === false) return false;
         const composer = composerHandleRef?.current;
-        // Behind the Settings modal the composer is inert and cannot take focus.
-        if (!composer || document.querySelector("[data-app-modal]")) return returnFocus;
+        // Behind Settings or Usage the composer is inert and cannot take focus.
+        if (!composer || document.querySelector("[data-app-modal], [data-settings-page]"))
+          return returnFocus;
         composer.focusAtEnd();
         return false;
       }}
@@ -1929,7 +1930,7 @@ function OpenCommandPaletteDialog(props: {
     title: gt`Open settings`,
     icon: <SettingsIcon className={ITEM_ICON_CLASS} />,
     run: async () => {
-      await navigate({ to: "/settings" });
+      await navigate({ to: "/settings/general" });
     },
   });
 

@@ -19,6 +19,7 @@ import {
 import type { DraftId } from "../../composerDraftStore";
 import { getProviderModelCapabilities, keepsUnavailableModelOptions } from "../../providerModels";
 import {
+  getFastTraitToggle,
   getReasoningTraitStep,
   type PromptUltrathink,
   type TraitsSelectionInput,
@@ -176,6 +177,33 @@ export function getComposerReasoningStep(input: {
     cursor: Math.max(0, cursor + step.prompt.length - prompt.length),
     modelOptions: step.modelOptions,
   };
+}
+
+export function getComposerFastToggle(input: {
+  provider: ProviderDriverKind;
+  instanceId: ProviderInstanceId;
+  model: string;
+  models: ReadonlyArray<ServerProviderModel>;
+  modelOptions: ReadonlyArray<ProviderOptionSelection> | null | undefined;
+  reportedModelSelection?: ModelSelection | null | undefined;
+  includePlanAgent?: boolean | undefined;
+}): ReadonlyArray<ProviderOptionSelection> | null {
+  const { selections } = resolveComposerOptionSelections(
+    input.models,
+    input.model,
+    input.provider,
+    input.modelOptions,
+    input.includePlanAgent,
+  );
+  return getFastTraitToggle({
+    provider: input.provider,
+    instanceId: input.instanceId,
+    model: input.model,
+    models: input.models,
+    modelOptions: selections,
+    reportedModelSelection: input.reportedModelSelection,
+    includePlanAgent: input.includePlanAgent,
+  });
 }
 
 /**

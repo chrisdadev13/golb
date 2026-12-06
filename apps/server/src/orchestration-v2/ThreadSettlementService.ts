@@ -48,6 +48,7 @@ import { makeNoPullRequestRechecks } from "./noPullRequestRechecks.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as PendingSettleScripts from "./PendingSettleScripts.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
+import * as ResourceCleanupService from "./ResourceCleanupService.ts";
 import { QUIET_AFTER_MS, QUIET_SYNC_INTERVAL_MS } from "./PullRequestSyncReactor.ts";
 
 export interface SettlementPullRequest {
@@ -801,6 +802,7 @@ export const make = Effect.gen(function* () {
   const settleScriptRuns = yield* FiberSet.make<void>();
   const settleScriptSlot = yield* Semaphore.make(1);
   const pendingSettleScripts = yield* PendingSettleScripts.PendingSettleScripts;
+  const resourceCleanup = yield* ResourceCleanupService.ResourceCleanupService;
 
   // Skip settle scripts in shared checkouts where other threads may still work.
   const runSettleScript = Effect.fn("ThreadSettlementServiceV2.runSettleScript")(
@@ -918,6 +920,14 @@ export const make = Effect.gen(function* () {
       // off the worktree while its terminals close.
       if (settledAt !== null) yield* pendingSettleScripts.enqueue(threadId, settledAt);
       yield* terminals.closeOnSettle({ threadId });
+      yield* resourceCleanup.cleanupSandboxes(threadId).pipe(
+        Effect.catchCause((cause) =>
+          Effect.logWarning("cleaning up settled thread cloud sandboxes failed", {
+            threadId,
+            cause: Cause.pretty(cause),
+          }),
+        ),
+      );
       if (settledAt === null) return;
       yield* runSettleScript(threadId, settledAt).pipe(FiberSet.run(settleScriptRuns));
     },

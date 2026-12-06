@@ -2,14 +2,16 @@ import type { PullRequestListEntry, PullRequestSummary, ScopedThreadRef } from "
 import {
   ArrowLeftIcon,
   ChevronRightIcon,
+  CircleCheckIcon,
+  CircleDashedIcon,
   EllipsisIcon,
-  ExternalLinkIcon,
+  GitBranchIcon,
+  MessageSquareIcon,
   PanelRightIcon,
   TagIcon,
-  UserPlusIcon,
-  UsersIcon,
+  UserRoundIcon,
 } from "lucide-react";
-import { msg, T, useGT, useMessages, Var, select, plural, part } from "gt-react";
+import { msg, T, useGT, useMessages, select, plural, part } from "gt-react";
 import type { ReactNode } from "react";
 import {
   sourceControlClients,
@@ -20,15 +22,10 @@ import { useOpenLink } from "~/browser/useOpenLink";
 import { cn } from "~/lib/utils";
 import { RelativeTime } from "~/components/RelativeTime";
 
-import { Button, InlineButton } from "../ui/button";
+import { Button } from "../ui/button";
 import { MiddleTruncate } from "../ui/middle-truncate";
-import { PullRequestCopyableCode } from "./PullRequestCopyableCode";
-import {
-  PullRequestChecksStatusLine,
-  PullRequestDetailHeaderBody,
-  PullRequestDetailTabBar,
-  PullRequestDetailTitleRow,
-} from "./PullRequestDetailLayout";
+import { PullRequestDetailTabBar } from "./PullRequestDetailLayout";
+import { PullRequestGlyph } from "./pullRequestIcons";
 import {
   PullRequestActorLabel,
   PullRequestDiffStat,
@@ -86,25 +83,21 @@ export function PullRequestDetailGhost({
   seed: entry,
   summary,
   actions,
-  checkoutCommand,
   tabs: requestedTabs,
   activeTab,
   number,
   onBack,
   onClose,
-  onCheckoutError,
   threadRef = null,
 }: {
   seed?: PullRequestListEntry | null;
   summary?: PullRequestSummary | null;
   actions?: ReactNode;
-  checkoutCommand?: string | null;
   tabs?: ReadonlyArray<{ value: string; label: string }>;
   activeTab?: string;
   number?: number;
   onBack?: (() => void) | undefined;
   onClose?: (() => void) | undefined;
-  onCheckoutError?: ((error: Error) => void) | undefined;
   threadRef?: ScopedThreadRef | null | undefined;
 }) {
   const gt = useGT();
@@ -133,10 +126,10 @@ export function PullRequestDetailGhost({
     seed?.checksState === "failing" || seed?.checksState === "pending"
       ? pullRequestChecksStatePresentation(seed.checksState, resolve)
       : null;
-  const checkout = checkoutCommand ?? null;
   const changedFiles = summary?.changedFiles ?? null;
   const selectedTab =
     tabs.find((item) => item.value === activeTab)?.value ?? tabs[0]?.value ?? "summary";
+  const shortRepository = seed ? (seed.repository.split("/").at(-1) ?? seed.repository) : null;
 
   return (
     <div
@@ -154,232 +147,81 @@ export function PullRequestDetailGhost({
         !seed && "motion-safe:animate-skeleton",
       )}
     >
-      <div className="@container/pr-header grid min-w-0 shrink-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 border-b border-border/60">
-        <div className="pl-4 grid h-7 min-w-0 items-center overflow-hidden">
-          <div className="flex min-w-0 items-center gap-1 text-sm text-muted-foreground sm:text-xs">
-            {onBack ? (
-              <Button
-                size="icon-micro"
-                variant="ghost-muted"
-                className="-ml-1.5"
-                onClick={onBack}
-                aria-label={gt`Back to this thread's pull requests`}
-              >
-                <ArrowLeftIcon aria-hidden className="size-3.5" />
-              </Button>
-            ) : null}
-            {seed ? (
-              <>
-                <span className="min-w-0 truncate font-medium">{seed.repository}</span>
-                <InlineButton
-                  onClick={(event) => void openLink(seed.url, { event }).catch(console.error)}
-                  onAuxClick={(event) => {
-                    if (event.button === 1) void openLink(seed.url, { event }).catch(console.error);
-                  }}
-                  aria-label={gt`Open ${select(
-                    { term: changeRequestTermKind(terminology) },
-                    {
-                      mr: "merge request",
-                      cr: "change request",
-                      other: "pull request",
-                    },
-                  )} #${{ number: seed.number }} on host`}
-                >
-                  <span className={statePresentation?.toneClassName}>#{seed.number}</span>
-                  <ExternalLinkIcon aria-hidden className="size-2.5" />
-                </InlineButton>
-              </>
+      <div className="@container/pr-header flex min-w-0 shrink-0 flex-col border-b border-border/60">
+        <div className="flex h-10 min-w-0 items-center gap-2 border-b border-border/60 px-4">
+          {onBack ? (
+            <Button
+              size="icon-micro"
+              variant="ghost-muted"
+              className="-ml-1.5 shrink-0"
+              onClick={onBack}
+              aria-label={gt`Back to this thread's pull requests`}
+            >
+              <ArrowLeftIcon aria-hidden className="size-3.5" />
+            </Button>
+          ) : null}
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            {statePresentation ? (
+              <statePresentation.Icon
+                aria-hidden
+                className={cn("size-4 shrink-0", statePresentation.toneClassName)}
+              />
             ) : (
-              <>
-                <GhostBar className="w-24" />
-                <span className="shrink-0 text-xs text-muted-foreground">#{number ?? "…"}</span>
-              </>
+              <GhostBar className="size-4 shrink-0 rounded-full" />
+            )}
+            {seed ? (
+              <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
+                {seed.title}
+              </span>
+            ) : (
+              <GhostBar className="h-4 w-56 max-w-full" />
             )}
           </div>
-        </div>
-        <div className="mr-4 flex h-7 shrink-0 items-center justify-end gap-1">
-          {actions ?? <GhostBar className="h-6 w-16 rounded-md" />}
-          <Button
-            size="icon-xs"
-            variant="ghost"
-            disabled
-            aria-label={gt`${select(
-              { term: changeRequestTermKind(terminology) },
-              {
-                mr: "Merge request",
-                cr: "Change request",
-                other: "Pull request",
-              },
-            )} actions loading`}
-          >
-            <EllipsisIcon aria-hidden className="size-4" />
-          </Button>
-          {onClose ? (
+          <div className="flex shrink-0 items-center justify-end gap-1">
             <Button
               size="icon-xs"
               variant="ghost"
-              aria-label={gt`Collapse ${select(
+              disabled
+              aria-label={gt`${select(
                 { term: changeRequestTermKind(terminology) },
                 {
-                  mr: "merge request",
-                  cr: "change request",
-                  other: "pull request",
+                  mr: "Merge request",
+                  cr: "Change request",
+                  other: "Pull request",
                 },
-              )} panel`}
-              onClick={onClose}
+              )} actions loading`}
             >
-              <PanelRightIcon aria-hidden className="size-3.5" />
+              <EllipsisIcon aria-hidden className="size-4" />
             </Button>
-          ) : null}
-        </div>
-
-        <div className="col-span-2 grid grid-rows-[1fr]">
-          <div className="min-h-0 overflow-hidden">
-            <PullRequestDetailHeaderBody
-              title={
-                <PullRequestDetailTitleRow>
-                  {seed ? (
-                    <h1 className="truncate text-base font-semibold leading-snug">{seed.title}</h1>
-                  ) : (
-                    <GhostBar className="h-5 w-4/5 max-w-md" />
-                  )}
-                </PullRequestDetailTitleRow>
-              }
-              author={
-                seed ? (
-                  <PullRequestActorLabel actor={seed.author ?? null} tooltip={false} />
-                ) : (
-                  <span className="flex items-center gap-1.5">
-                    <GhostBar className="size-4 rounded-full" />
-                    <GhostBar className="h-3 w-14" />
-                  </span>
-                )
-              }
-              updated={
-                seed ? (
-                  <span>
-                    <T context="followed by a relative time such as 5m ago or just now">
-                      updated{" "}
-                      <Var>
-                        <RelativeTime timestamp={seed.updatedAt} />
-                      </Var>
-                    </T>
-                  </span>
-                ) : (
-                  <GhostBar className="h-3 w-16" />
-                )
-              }
-              checkout={
-                checkout ? (
-                  <PullRequestCopyableCode
-                    key={checkout}
-                    value={checkout}
-                    target={{
-                      target: `${terminology.singular} checkout command`,
-                      unavailableMessage: msg`Clipboard API is unavailable while copying ${select(
-                        { term: changeRequestTermKind(terminology) },
-                        {
-                          mr: "merge request",
-                          cr: "change request",
-                          other: "pull request",
-                        },
-                      )} checkout command.`,
-                      failureMessage: msg`Failed to copy ${select(
-                        { term: changeRequestTermKind(terminology) },
-                        {
-                          mr: "merge request",
-                          cr: "change request",
-                          other: "pull request",
-                        },
-                      )} checkout command to the clipboard.`,
-                    }}
-                    copyLabel={gt`Copy checkout command`}
-                    copiedLabel={gt`Checkout command copied`}
-                    className="ml-auto font-mono"
-                    tooltipSide="bottom"
-                    {...(onCheckoutError ? { onError: onCheckoutError } : {})}
-                  />
-                ) : null
-              }
-              base={
-                <span className="inline-flex min-w-0 max-w-[40%] shrink-0 items-center gap-1">
-                  {seed ? (
-                    <code className="flex min-w-0">
-                      <MiddleTruncate value={seed.baseBranch} />
-                    </code>
-                  ) : (
-                    <GhostBar className="h-3 w-12" />
-                  )}
-                </span>
-              }
-              head={
-                seed ? (
-                  <PullRequestCopyableCode
-                    key={seed.headBranch}
-                    value={seed.headBranch}
-                    target={{
-                      target: "branch name",
-                      unavailableMessage: msg(
-                        "Clipboard API is unavailable while copying branch name.",
-                      ),
-                      failureMessage: msg("Failed to copy branch name to the clipboard."),
-                    }}
-                    copyLabel={gt`Copy ${select(
-                      { term: changeRequestTermKind(terminology) },
-                      {
-                        mr: "merge request",
-                        cr: "change request",
-                        other: "pull request",
-                      },
-                    )} branch`}
-                    copiedLabel={gt`Branch name copied`}
-                    className="min-w-0 font-mono"
-                  />
-                ) : (
-                  <GhostBar className="h-3 w-32 flex-1" />
-                )
-              }
-              files={
-                changedFiles === null ? (
-                  <GhostBar className="h-3 w-10" />
-                ) : (
-                  gt`${plural(
-                    { count: changedFiles },
-                    {
-                      one: part`${{ formatted: changedFiles.toLocaleString() }} file`,
-                      other: part`${{ formatted: changedFiles.toLocaleString() }} files`,
-                    },
-                  )}`
-                )
-              }
-              diffStat={
-                seed ? (
-                  <PullRequestDiffStat
-                    additions={seed.additions ?? 0}
-                    deletions={seed.deletions ?? 0}
-                    className="shrink-0 font-mono text-xs"
-                  />
-                ) : (
-                  <GhostBar className="h-3 w-20" />
-                )
-              }
-            />
+            {onClose ? (
+              <Button
+                size="icon-xs"
+                variant="ghost"
+                aria-label={gt`Collapse ${select(
+                  { term: changeRequestTermKind(terminology) },
+                  {
+                    mr: "merge request",
+                    cr: "change request",
+                    other: "pull request",
+                  },
+                )} panel`}
+                onClick={onClose}
+              >
+                <PanelRightIcon aria-hidden className="size-3.5" />
+              </Button>
+            ) : null}
           </div>
         </div>
 
         <PullRequestDetailTabBar tabs={tabs} value={selectedTab} inert>
-          {checksPresentation ? (
-            <PullRequestChecksStatusLine
-              className={checksPresentation.toneClassName}
-              icon={<checksPresentation.Icon aria-hidden className="size-3.5" />}
-              label={checksPresentation.label}
-            />
-          ) : (
-            <PullRequestChecksStatusLine
-              icon={<GhostBar className="my-px size-3.5 rounded-full" />}
-              label={<GhostBar className="w-28" />}
-            />
-          )}
+          <div className="ml-auto flex shrink-0 items-center gap-1.5">
+            {actions ?? (
+              <>
+                <GhostBar className="h-6 w-14 rounded-md" />
+                <GhostBar className="h-6 w-16 rounded-md" />
+              </>
+            )}
+          </div>
         </PullRequestDetailTabBar>
       </div>
 
@@ -388,23 +230,135 @@ export function PullRequestDetailGhost({
         data-workspace-focus-default
         className="min-h-0 flex-1 overflow-hidden outline-none"
       >
-        <section className="px-4 pt-2.5 pb-1">
-          <div className="space-y-2">
-            <div className="grid min-h-7 min-w-0 grid-cols-[6rem_minmax(0,1fr)] items-center gap-2 text-xs sm:min-h-6">
-              <span className="flex items-center gap-1.5 text-muted-foreground">
-                <UsersIcon aria-hidden className="size-3.5" />
-                <T>Reviewers</T>
+        <div className="mx-auto w-full max-w-2xl px-4 py-6 sm:px-6">
+          <header>
+            {seed ? (
+              <h1 className="text-xl font-semibold tracking-tight leading-snug text-foreground">
+                {seed.title}
+              </h1>
+            ) : (
+              <GhostBar className="h-6 w-4/5 max-w-md" />
+            )}
+            <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
+              {seed ? (
+                <>
+                  <PullRequestActorLabel actor={seed.author ?? null} tooltip={false} />
+                  <button
+                    type="button"
+                    onClick={(event) => void openLink(seed.url, { event }).catch(console.error)}
+                    className="cursor-pointer font-mono text-xs text-muted-foreground hover:text-foreground hover:underline"
+                  >
+                    {shortRepository}#{seed.number}
+                  </button>
+                  <RelativeTime timestamp={seed.updatedAt} />
+                </>
+              ) : (
+                <>
+                  <span className="flex items-center gap-1.5">
+                    <GhostBar className="size-4 rounded-full" />
+                    <GhostBar className="h-3 w-16" />
+                  </span>
+                  <span className="font-mono text-xs text-muted-foreground">#{number ?? "…"}</span>
+                  <GhostBar className="h-3 w-12" />
+                </>
+              )}
+            </div>
+          </header>
+
+          <section className="mt-6 space-y-2">
+            <div className="grid min-h-7 min-w-0 grid-cols-[6.75rem_minmax(0,1fr)] items-center gap-x-3 text-xs sm:min-h-6">
+              <span className="flex items-center gap-2 text-muted-foreground">
+                <PullRequestGlyph.pullRequest aria-hidden className="size-3.5 opacity-75" />
+                <T context="pull request property">Status</T>
               </span>
-              <span className="flex min-w-0 items-center gap-1.5 text-foreground">
-                <GhostBar className="h-3 w-10" />
-                <Button size="icon-xs" variant="ghost" disabled aria-label={gt`Reviewers loading`}>
-                  <UserPlusIcon aria-hidden className="size-3.5" />
-                </Button>
+              <span className="min-w-0 text-foreground">
+                {statePresentation ? (
+                  <span className="inline-flex items-center gap-1.5 font-medium">
+                    <statePresentation.Icon
+                      aria-hidden
+                      className={cn("size-3.5 shrink-0", statePresentation.toneClassName)}
+                    />
+                    {statePresentation.label}
+                  </span>
+                ) : (
+                  <GhostBar className="h-3.5 w-24" />
+                )}
               </span>
             </div>
-            <div className="grid min-h-7 min-w-0 grid-cols-[6rem_minmax(0,1fr)] items-center gap-2 text-xs sm:min-h-6">
-              <span className="flex items-center gap-1.5 text-muted-foreground">
-                <TagIcon aria-hidden className="size-3.5" />
+
+            <div className="grid min-h-7 min-w-0 grid-cols-[6.75rem_minmax(0,1fr)] items-center gap-x-3 text-xs sm:min-h-6">
+              <span className="flex items-center gap-2 text-muted-foreground">
+                <CircleCheckIcon aria-hidden className="size-3.5 opacity-75" />
+                <T context="CI checks section">Checks</T>
+              </span>
+              <span className="min-w-0 text-foreground">
+                {checksPresentation ? (
+                  <span
+                    className={cn(
+                      "inline-flex items-center gap-1.5 font-medium",
+                      checksPresentation.toneClassName,
+                    )}
+                  >
+                    <checksPresentation.Icon aria-hidden className="size-3.5" />
+                    {checksPresentation.label}
+                  </span>
+                ) : (
+                  <GhostBar className="h-3.5 w-20" />
+                )}
+              </span>
+            </div>
+
+            <div className="grid min-h-7 min-w-0 grid-cols-[6.75rem_minmax(0,1fr)] items-center gap-x-3 text-xs sm:min-h-6">
+              <span className="flex items-center gap-2 text-muted-foreground">
+                <GitBranchIcon aria-hidden className="size-3.5 opacity-75" />
+                <T context="pull request property">Branch</T>
+              </span>
+              <span className="flex min-w-0 flex-wrap items-center gap-1.5 font-mono text-foreground">
+                {seed ? (
+                  <>
+                    <MiddleTruncate value={seed.headBranch} />
+                    <ChevronRightIcon
+                      aria-hidden
+                      className="size-3 shrink-0 text-muted-foreground/60"
+                    />
+                    <span className="text-muted-foreground">
+                      <MiddleTruncate value={seed.baseBranch} />
+                    </span>
+                    <PullRequestDiffStat
+                      additions={seed.additions ?? 0}
+                      deletions={seed.deletions ?? 0}
+                      className="shrink-0 font-mono text-xs"
+                    />
+                    {changedFiles !== null ? (
+                      <span className="text-muted-foreground tabular-nums">
+                        ·{" "}
+                        {gt`${plural(
+                          { count: changedFiles },
+                          {
+                            one: part`${{ formatted: changedFiles.toLocaleString() }} file`,
+                            other: part`${{ formatted: changedFiles.toLocaleString() }} files`,
+                          },
+                        )}`}
+                      </span>
+                    ) : null}
+                  </>
+                ) : (
+                  <GhostBar className="h-3.5 w-52" />
+                )}
+              </span>
+            </div>
+
+            <div className="grid min-h-7 min-w-0 grid-cols-[6.75rem_minmax(0,1fr)] items-center gap-x-3 text-xs sm:min-h-6">
+              <span className="flex items-center gap-2 text-muted-foreground">
+                <UserRoundIcon aria-hidden className="size-3.5 opacity-75" />
+                <T>Reviewers</T>
+              </span>
+              <GhostBar className="h-3.5 w-24" />
+            </div>
+
+            <div className="grid min-h-7 min-w-0 grid-cols-[6.75rem_minmax(0,1fr)] items-center gap-x-3 text-xs sm:min-h-6">
+              <span className="flex items-center gap-2 text-muted-foreground">
+                <TagIcon aria-hidden className="size-3.5 opacity-75" />
                 <T>Labels</T>
               </span>
               <span className="flex min-w-0 flex-wrap items-center gap-1 text-foreground">
@@ -419,46 +373,41 @@ export function PullRequestDetailGhost({
                       />
                     ))
                   ) : (
-                    <span className="text-muted-foreground">
-                      <T context="no labels">None</T>
-                    </span>
+                    <GhostBar className="h-3.5 w-20" />
                   )
                 ) : (
-                  <>
-                    <GhostBar className="h-4.5 w-24" />
-                    <GhostBar className="h-4.5 w-20" />
-                  </>
+                  <GhostBar className="h-3.5 w-24" />
                 )}
-                <Button size="icon-xs" variant="ghost" disabled aria-label={gt`Labels loading`}>
-                  <TagIcon aria-hidden className="size-3.5" />
-                </Button>
               </span>
             </div>
-          </div>
-        </section>
 
-        <section>
-          <div className="sticky top-0 z-10 flex w-full items-center bg-background pr-4">
-            <div className="flex min-w-0 flex-1 items-center gap-1.5 px-4 py-3 text-left text-xs font-medium text-muted-foreground">
-              <span>
-                <T>Description</T>
+            <div className="grid min-h-7 min-w-0 grid-cols-[6.75rem_minmax(0,1fr)] items-center gap-x-3 text-xs sm:min-h-6">
+              <span className="flex items-center gap-2 text-muted-foreground">
+                <MessageSquareIcon aria-hidden className="size-3.5 opacity-75" />
+                <T context="pull request property">Thread</T>
               </span>
-              <ChevronRightIcon
-                aria-hidden
-                className="size-3.5 rotate-90 text-muted-foreground/60"
-              />
+              <GhostBar className="h-3.5 w-28" />
             </div>
-          </div>
-          <div className="space-y-3 px-4 pb-4">
-            <GhostBar className="h-5 w-40" />
+
+            <div className="grid min-h-7 min-w-0 grid-cols-[6.75rem_minmax(0,1fr)] items-center gap-x-3 text-xs sm:min-h-6">
+              <span className="flex items-center gap-2 text-muted-foreground">
+                <CircleDashedIcon aria-hidden className="size-3.5 opacity-75" />
+                <T context="pull request property">Issue</T>
+              </span>
+              <GhostBar className="h-3.5 w-16" />
+            </div>
+          </section>
+
+          <section className="mt-6 space-y-3">
+            <GhostBar className="h-5 w-36" />
             <div className="space-y-2">
               <GhostBar className="h-4 w-full" />
               <GhostBar className="h-4 w-11/12" />
               <GhostBar className="h-4 w-4/5" />
               <GhostBar className="h-4 w-2/3" />
             </div>
-          </div>
-        </section>
+          </section>
+        </div>
       </div>
     </div>
   );

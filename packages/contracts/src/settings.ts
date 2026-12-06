@@ -1,5 +1,13 @@
 import { EasDeviceHostConfigs, SimlockDeviceHostConfigs, SshDeviceHostConfigs } from "./device.ts";
 import {
+  DEFAULT_SANDBOX_CREDENTIAL_FORWARDING,
+  DEFAULT_SANDBOX_SPEC,
+  SandboxCredentialForwardingProfile,
+  SandboxProviderConfigs,
+  SandboxProviderId,
+  SandboxSpec,
+} from "./sandbox.ts";
+import {
   AuthOrchestrationOperateScope,
   AuthAccessWriteScope,
   AuthSettingsWriteScope,
@@ -381,6 +389,11 @@ export const ModelFavorite = Schema.Struct({
   model: TrimmedNonEmptyString,
 });
 export const ModelFavorites = Schema.Array(ModelFavorite);
+export const MAX_MODEL_LOADOUT_ENTRIES = 5;
+export const ModelLoadout = Schema.Array(ModelSelection).check(
+  Schema.isMaxLength(MAX_MODEL_LOADOUT_ENTRIES),
+);
+export type ModelLoadout = typeof ModelLoadout.Type;
 export const ProviderModelPreferences = Schema.Record(
   ProviderInstanceId,
   Schema.Struct({
@@ -1436,6 +1449,8 @@ export const CloudSpeechCredentials = Schema.Struct({
 export const ServerSettings = Schema.Struct({
   // Null means unmigrated; empty is authoritative and must not resurrect cleared preferences.
   favorites: Schema.NullOr(ModelFavorites).pipe(Schema.withDecodingDefault(Effect.succeed(null))),
+  // Null means automatic loadout derived from defaults/favorites/ready providers; an array is explicit.
+  modelLoadout: Schema.NullOr(ModelLoadout).pipe(Schema.withDecodingDefault(Effect.succeed(null))),
   providerModelPreferences: Schema.NullOr(ProviderModelPreferences).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
   ),
@@ -1531,6 +1546,18 @@ export const ServerSettings = Schema.Struct({
   simlockDeviceHosts: SimlockDeviceHostConfigs.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
   /** Alpha: Simlock device hosts. Off, the server ignores `simlockDeviceHosts`. */
   simlockDeviceHostsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  /** BYO cloud sandbox providers (Boat.dev, Vercel Sandbox, custom command). */
+  sandboxProviders: SandboxProviderConfigs.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
+  defaultSandboxProviderId: Schema.NullOr(SandboxProviderId).pipe(
+    Schema.withDecodingDefault(Effect.succeed(null)),
+  ),
+  defaultSandboxSpec: SandboxSpec.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_SANDBOX_SPEC)),
+  ),
+  /** Opt-in encrypted credentials forwarded into trusted cloud sandbox providers. */
+  sandboxCredentialForwarding: SandboxCredentialForwardingProfile.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_SANDBOX_CREDENTIAL_FORWARDING)),
+  ),
   sidebarAutoSettleAfterDays: Schema.NullOr(SidebarAutoSettleAfterDays).pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_SIDEBAR_AUTO_SETTLE_AFTER_DAYS)),
   ),
@@ -1906,6 +1933,7 @@ export const ServerSettingsPatch = Schema.Struct({
     Schema.Struct({ provider: ProviderInstanceId, modelOrder: Schema.Array(TrimmedString) }),
   ),
   favorites: Schema.optionalKey(ModelFavorites),
+  modelLoadout: Schema.optionalKey(Schema.NullOr(ModelLoadout)),
   providerModelPreferences: Schema.optionalKey(ProviderModelPreferences),
   // Applied under the settings service's write lock, only while still unset.
   migrateModelPreferences: Schema.optionalKey(
@@ -2002,6 +2030,10 @@ export const ServerSettingsPatch = Schema.Struct({
   easDeviceHosts: Schema.optionalKey(EasDeviceHostConfigs),
   simlockDeviceHosts: Schema.optionalKey(SimlockDeviceHostConfigs),
   simlockDeviceHostsEnabled: Schema.optionalKey(Schema.Boolean),
+  sandboxProviders: Schema.optionalKey(SandboxProviderConfigs),
+  defaultSandboxProviderId: Schema.optionalKey(Schema.NullOr(SandboxProviderId)),
+  defaultSandboxSpec: Schema.optionalKey(SandboxSpec),
+  sandboxCredentialForwarding: Schema.optionalKey(SandboxCredentialForwardingProfile),
   sidebarAutoSettleAfterDays: Schema.optionalKey(Schema.NullOr(SidebarAutoSettleAfterDays)),
   compactIdleThreads: Schema.optionalKey(LegacyCompactIdleThreads),
   idleCompaction: Schema.optionalKey(IdleCompactionMode),
@@ -2131,6 +2163,8 @@ export function requiredScopesForServerSettingsPatch(
       key === "usageLimitSources" ||
       key === "textGenerators" ||
       key === "secretProviders" ||
+      key === "sandboxProviders" ||
+      key === "sandboxCredentialForwarding" ||
       // A server is a command T3 runs for every agent, like a provider binary.
       key === "mcpServers"
     ) {
@@ -2139,6 +2173,9 @@ export function requiredScopesForServerSettingsPatch(
       changesSettings = true;
     }
   }
+  const hasCommandSandboxProvider = (patch.sandboxProviders ?? []).some(
+    (provider) => provider.kind === "command",
+  );
   // A reference can name any secret the store holds; choosing where one goes is provider authority.
   if (containsSecretReference(patch)) changesProviders = true;
   // Removing a secret provider also clears the settings fields that read from it.
@@ -2157,8 +2194,10 @@ export function requiredScopesForServerSettingsPatch(
     ...(changesSettings || (!changesProviders && !changesAccess) ? [AuthSettingsWriteScope] : []),
     ...(changesProviders ? [AuthProvidersManageScope] : []),
     ...(changesAccess ? [AuthAccessWriteScope] : []),
-    // Saving a script is choosing a command for the host to run, wherever the patch carries it.
-    ...(carriesProjectScripts(patch) ? [AuthOrchestrationOperateScope] : []),
+    // Saving a script or command sandbox driver chooses a command for the host to run.
+    ...(carriesProjectScripts(patch) || hasCommandSandboxProvider
+      ? [AuthOrchestrationOperateScope]
+      : []),
   ];
 }
 

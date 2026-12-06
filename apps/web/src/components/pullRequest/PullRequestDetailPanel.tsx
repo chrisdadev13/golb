@@ -29,21 +29,20 @@ import {
 } from "@t3tools/contracts";
 import {
   ArrowDownUpIcon,
-  CircleDotIcon,
+  ArrowLeftIcon,
   GitCommitHorizontalIcon,
   MessageSquareIcon,
   PanelRightIcon,
-  PlusIcon,
   TriangleAlertIcon,
 } from "lucide-react";
 import { lazy, Suspense, use, useEffect, useEffectEvent, useRef, useState } from "react";
-import * as Schema from "effect/Schema";
 import { msg, T, useGT, useMessages, select, plural, part, type Msg } from "gt-react";
 
 import { m } from "~/i18n/messages";
 
 import { type DraftId, useComposerDraftStore } from "~/composerDraftStore";
 import { type PullRequestDetailTab, useRightPanelStore } from "~/rightPanelStore";
+import * as Schema from "effect/Schema";
 import { useEnvironmentSettings } from "~/hooks/useSettings";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
 import { useNewThreadHandler } from "~/hooks/useHandleNewThread";
@@ -80,9 +79,8 @@ import { BackgroundThreadContext } from "../chat/backgroundThread";
 import { Alert, AlertAction, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
 import { toastManager } from "../ui/toast";
-import { PullRequestPrivateBadge, PullRequestDetailTabBar } from "./PullRequestDetailLayout";
+import { PullRequestDetailTabBar } from "./PullRequestDetailLayout";
 import { PullRequestDetailGhost, PullRequestTimelineGhost } from "./PullRequestGhosts";
-import { PullRequestCopyableCode } from "./PullRequestCopyableCode";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import {
@@ -93,13 +91,9 @@ import {
 import { PullRequestActionsMenu } from "./PullRequestActionsMenu";
 import {
   PullRequestApproveWorkflowsButton,
-  PullRequestCheckoutMenu,
   PullRequestPrimaryAction,
   PullRequestResolveConflictsButton,
 } from "./PullRequestDetailActions";
-import { PullRequestBaseBranch } from "./PullRequestBaseBranch";
-import { PullRequestDetailCrumbs } from "./PullRequestDetailCrumbs";
-import { PullRequestTitleEditor } from "./PullRequestTitleEditor";
 import { PullRequestActivityUnavailableState } from "./PullRequestActivityUnavailableState";
 import { SourceControlAppAccessNotice } from "../SourceControlAppAccessNotice";
 import { DiffPanelLoadingState } from "../DiffPanelShell";
@@ -122,11 +116,9 @@ import {
   buildPullRequestContext,
   buildResolveConflictsPrompt,
   latestPullRequestReviewOutcomes,
-  loadingPullRequestCheckoutCommand,
   isPullRequestNotFound,
   isStackedPullRequestBase,
   pullRequestActionNeedsHostRefresh,
-  pullRequestCheckoutCommand,
   pullRequestTimelineEventMatches,
   buildPullRequestTimeline,
   pullRequestFindingKey,
@@ -143,22 +135,18 @@ import {
   allowsSinglePullRequestMerge,
   canDeletePullRequestBranch,
   isPullRequestConflicting,
-  resolveBaseFreshness,
   resolvePullRequestMergeMethod,
   type PullRequestChatSubject,
   type PullRequestFinding,
   shouldRefreshPullRequestActivity,
 } from "./pullRequestDetail.logic";
 import { resolvePickableEnvironments } from "./pullRequestProjectAssignment.logic";
-import { PullRequestChecksPopover } from "./PullRequestChecksPopover";
 import {
   PullRequestMetaLine,
   PullRequestReviewOutcomeIcon,
   pullRequestChecksState,
-  pullRequestChecksStatePresentation,
   pullRequestReviewOutcomeToneClassName,
   resolvePullRequestState,
-  summarizePullRequestChecks,
 } from "./pullRequestPresentation";
 import { resolveFilterOptions } from "./pullRequestListOptions";
 import { PullRequestGuideTab } from "./PullRequestGuideTab";
@@ -284,19 +272,9 @@ const TABS: ReadonlyArray<{ value: PullRequestDetailTab; label: string | Msg }> 
   { value: "code", label: msg({ context: "pull request tab" })`Diff` },
 ];
 
-const OVERVIEW_SIDEBAR_STORAGE_KEY = "t3code.pullRequestOverviewSidebarOpen";
-
 // Defer the diff viewer's worker pool until Code is approached.
 const loadCodeTab = () => import("./PullRequestCodeTab");
 const PullRequestCodeTab = lazy(loadCodeTab);
-
-function reportCheckoutCommandError(error: Error) {
-  toastManager.add({
-    type: "error",
-    title: m(msg("Could not copy checkout command")),
-    description: error.message,
-  });
-}
 
 function resolvePullRequestReference(
   requestedReference: PullRequestRef,
@@ -359,6 +337,8 @@ function linkedTab(anchor: PullRequestAnchor | null): PullRequestDetailTab | nul
   }
 }
 
+const NOOP_SCROLLER_REF = () => {};
+
 export function PullRequestDetailPanel({
   environmentId,
   shortcutsEnabled,
@@ -375,6 +355,8 @@ export function PullRequestDetailPanel({
   onBack,
   onSelectPullRequest,
   onGuideShown,
+  maximized = false,
+  onRequestMaximize,
   revealUrl,
   onRevealSettled,
   initialTab = "summary",
@@ -403,6 +385,8 @@ export function PullRequestDetailPanel({
   composerDraftTarget?: ScopedThreadRef | DraftId;
   onBack?: (() => void) | undefined;
   onGuideShown?: (() => void) | undefined;
+  maximized?: boolean;
+  onRequestMaximize?: (() => void) | undefined;
   /** A clicked link into this pull request, waiting to be shown. */
   revealUrl?: string | undefined;
   /** Reports the link it was given shown or missing, so a newer link stays pending. */
@@ -423,7 +407,6 @@ export function PullRequestDetailPanel({
   const reference = internPullRequestReference(
     resolvePullRequestReference(requestedReference, repositoryIdentity, supportsThreadPullRequests),
   );
-  const loadingCheckoutCommand = loadingPullRequestCheckoutCommand(reference, repositoryIdentity);
   const referenceHost = pullRequestReferenceHostTarget(reference, repositoryIdentity);
   const unavailableHostUrl = referenceHost.url;
   const matchingListEntry =
@@ -485,6 +468,7 @@ export function PullRequestDetailPanel({
   const selectTab = (next: PullRequestDetailTab) => {
     if (tabOnPage) useGuideRunStore.getState().showPageDetailTab(guideKey, next);
     else setTab(next);
+    if (next === "code") onRequestMaximize?.();
     onTabChange?.(next);
   };
   const [timelineOrder, setTimelineOrder] = useState<"newest" | "oldest">("newest");
@@ -566,23 +550,10 @@ export function PullRequestDetailPanel({
     setCodeIntentKey(pullRequestKey);
   };
   const [overviewSidebarOpen, setOverviewSidebarOpen] = useLocalStorage(
-    OVERVIEW_SIDEBAR_STORAGE_KEY,
+    "t3code.pullRequestOverviewSidebarOpen",
     true,
     Schema.Boolean,
   );
-  const scrollerByTab = useRef<Partial<Record<PullRequestDetailTab, HTMLElement | null>>>({});
-  // Fresh ref callbacks would detach and reattach every scroller on each render.
-  const [scrollerRefs] = useState(() => ({
-    summary: (node: HTMLElement | null) => {
-      scrollerByTab.current.summary = node;
-    },
-    timeline: (node: HTMLElement | null) => {
-      scrollerByTab.current.timeline = node;
-    },
-    code: (node: HTMLElement | null) => {
-      scrollerByTab.current.code = node;
-    },
-  }));
   const lastSelectedMergeMethod = useUiStateStore((state) => state.pullRequestMergeMethod);
   const setLastSelectedMergeMethod = useUiStateStore((state) => state.setPullRequestMergeMethod);
   const resolveProjectDefaultMergeMethod = usePullRequestDefaultMergeMethodResolver(
@@ -675,10 +646,6 @@ export function PullRequestDetailPanel({
     setSeenAutoMergeKey(autoMergeKey);
     if (detail?.autoMergeMethod !== undefined) setMergeMethod(detail.autoMergeMethod);
   }
-  const repositoryUrl =
-    detail === null
-      ? null
-      : (sourceControlClients.parseChangeRequestUrl(detail.url)?.link.repositoryUrl ?? null);
   const hostClient = sourceControlClients.get(detail?.provider);
   const openOnHostText = openOnHostLabel(hostClient, resolve);
   const markdownContext = pullRequestMarkdownContext(
@@ -687,19 +654,6 @@ export function PullRequestDetailPanel({
     detail?.repository ?? null,
     threadRef,
   );
-  const authorProfileUrl =
-    detail?.author && repositoryUrl !== null
-      ? hostClient.authorProfileUrl(detail.author, repositoryUrl)
-      : null;
-  const checkoutCommand = handoffSummary
-    ? pullRequestCheckoutCommand(
-        handoffSummary.provider,
-        handoffSummary.number,
-        handoffSummary.headBranch,
-        detail?.headRepositoryNameWithOwner,
-        sourceControlClients.parseChangeRequestUrl(handoffSummary.url)?.link.repositoryUrl ?? null,
-      )
-    : loadingCheckoutCommand;
   const branchRefsQuery = useEnvironmentQuery(
     detail === null
       ? null
@@ -1462,7 +1416,6 @@ export function PullRequestDetailPanel({
     : gt`Auto-merge`;
   const workflowApprovalsRequired =
     detail?.state === "open" ? (detail.workflowApprovalsRequired ?? 0) : 0;
-  const freshness = detail === null ? null : resolveBaseFreshness(detail);
   const visibleTabs = resolveFilterOptions(
     TABS.filter((item) => isTabAvailable(item.value)),
     resolve,
@@ -1544,34 +1497,12 @@ export function PullRequestDetailPanel({
   };
   const showsApproveWorkflows =
     workflowApprovalsRequired > 0 && !checksStale && can("approve-workflows");
-  const checksSummary = checksStale
-    ? checksState === null
-      ? gt`No checks reported`
-      : pullRequestChecksStatePresentation(checksState, resolve).label
-    : detail
-      ? summarizePullRequestChecks(detail.checks, resolve)
-      : null;
   const approvalCount =
     detail && !detail.commentsTruncated
       ? latestPullRequestReviewOutcomes(detail.comments, detail.commits).filter(
           (entry) => entry.outcome === "approved" && !entry.stale,
         ).length
       : 0;
-
-  const checkoutControl =
-    context === "page" ? (
-      <PullRequestCheckoutMenu
-        term={changeRequestTermKind(terminology)}
-        handoff={handoff}
-        checkoutRoot={checkoutRoot}
-        canPrepareWorktree={canPrepareWorktree}
-        canCheckoutHere={prepareThread.isAllowed}
-        onCheckout={startCheckout}
-        pickableEnvironments={pickableEnvironments}
-        actingEnvironmentId={actingEnvironmentId}
-        onActingEnvironmentChange={selectActingEnvironment}
-      />
-    ) : null;
 
   const resolveConflictsControl = (
     <PullRequestResolveConflictsButton
@@ -1581,20 +1512,65 @@ export function PullRequestDetailPanel({
     />
   );
 
+  const approveWorkflowsControl = showsApproveWorkflows ? (
+    <PullRequestApproveWorkflowsButton
+      pullRequestKey={pullRequestKey}
+      pendingAction={pendingAction}
+      perform={perform}
+    />
+  ) : null;
+
+  const stackMenuControl = nativeStack ? (
+    <PullRequestStackMenu
+      hostLabel={hostClient.label}
+      terminology={terminology}
+      stack={nativeStack}
+      notice={nativeStackQuery.notice}
+      onRetry={nativeStackQuery.error ? nativeStackQuery.refresh : undefined}
+      reference={reference}
+      environmentId={environmentId}
+      shownHeadSha={shownHeadSha}
+      onSelect={onSelectPullRequest}
+      mergeMethod={selectedMergeMethod}
+      stale={!nativeStackQuery.isFresh}
+      canMerge={supportsStackActions && can("merge") && allowedMergeMethods.length > 0}
+      canRebase={supportsStackActions && detail?.viewerPermissions.stackRebase === true}
+      canAutoMerge={stackAutoMerge && can("enable-auto-merge") && allowedMergeMethods.length > 0}
+      preferAutoMerge={checksState !== null && checksState !== "passing"}
+      autoMergeArmed={stackAutoMerge && autoMergeArmed}
+      canCancelAutoMerge={stackAutoMerge && can("disable-auto-merge")}
+      onActed={() => {
+        refreshDetail();
+        onActed?.();
+      }}
+    />
+  ) : null;
+
   // The summary renders every comment; these change with every query state, and a new handler
   // would re-render that whole tree. They are only called from events.
   const settleRevealStable = useStableCallback(settleReveal);
   const startFixFindingStable = useStableCallback(startFixFinding);
   const addCommentToChatStable = useStableCallback(addCommentToChat);
   const refreshFromHostStable = useStableCallback(refreshFromHost);
+  const performStatusActionStable = useStableCallback((action: PullRequestAction) => {
+    void perform(action);
+  });
+  const updateBranchStable = useStableCallback((method: PullRequestUpdateMethod) => {
+    void perform("update-branch", undefined, method);
+  });
+  const startWorktreeCheckoutStable = useStableCallback(() => {
+    startCheckout("worktree");
+  });
+  const openThreadPickerStable = useStableCallback(() => {
+    setThreadPickerOpen(true);
+  });
+  const canActionStable = useStableCallback(can);
 
   if (detailQuery.isPending && !detail) {
     return (
       <PullRequestDetailGhost
         seed={matchingListEntry}
         summary={sharedSummary}
-        checkoutCommand={checkoutCommand}
-        onCheckoutError={reportCheckoutCommandError}
         number={reference.number}
         tabs={visibleTabs}
         activeTab={tab}
@@ -1602,14 +1578,11 @@ export function PullRequestDetailPanel({
         {...(onBack ? { onBack } : {})}
         {...(onClose ? { onClose } : {})}
         actions={
-          handoffSummary ? (
-            <>
-              {handoffSummary.state === "open" && handoffSummary.mergeability === "conflicting"
-                ? resolveConflictsControl
-                : null}
-              {checkoutControl}
-            </>
-          ) : undefined
+          handoffSummary &&
+          handoffSummary.state === "open" &&
+          handoffSummary.mergeability === "conflicting"
+            ? resolveConflictsControl
+            : undefined
         }
       />
     );
@@ -1630,151 +1603,162 @@ export function PullRequestDetailPanel({
       ) : null}
       <div
         className={cn(
-          "@container/pr-header grid min-w-0 shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2",
+          "@container/pr-header flex min-w-0 shrink-0 flex-col",
           detail && "border-b border-border/60",
           !detail && !onClose && "hidden",
         )}
       >
-        <PullRequestDetailCrumbs
-          detail={detail}
-          threadRef={threadRef}
-          toneClassName={statePresentation?.toneClassName ?? null}
-          condensed={false}
-          repositoryUrl={repositoryUrl}
-          openOnHostText={openOnHostText}
-          diffStat={
-            detail ? (
+        <div className="flex h-10 min-w-0 items-center gap-2 border-b border-border/60 px-4">
+          {onBack ? (
+            <SharedTooltipTrigger
+              render={
+                <Button
+                  size="icon-micro"
+                  variant="ghost-muted"
+                  onClick={onBack}
+                  className="-ml-1.5 shrink-0"
+                  aria-label={gt`Back to this thread's pull requests`}
+                >
+                  <ArrowLeftIcon aria-hidden className="size-3.5" />
+                </Button>
+              }
+              label={
+                <>
+                  <T>Back to pull requests</T>
+                </>
+              }
+            />
+          ) : null}
+          {detail && statePresentation ? (
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+              <statePresentation.Icon
+                aria-hidden
+                className={cn("size-4 shrink-0", statePresentation.toneClassName)}
+              />
+              <SharedTooltipTrigger
+                render={
+                  <span className="min-w-0 truncate text-sm font-medium text-foreground">
+                    {detail.title}
+                  </span>
+                }
+                label={detail.title}
+              />
               <PullRequestChangeBreakdownStat
                 environmentId={environmentId}
                 reference={reference}
                 additions={detail.additions}
                 deletions={detail.deletions}
-                className="font-mono text-2xs"
+                className="shrink-0 font-mono text-2xs @max-[32rem]/pr-header:hidden"
                 eager
               />
-            ) : null
-          }
-          onBack={onBack}
-        />
-        <div className="mr-3 flex h-10 shrink-0 select-none items-center justify-end gap-1">
-          {detail ? (
-            <>
-              {detail.visibility === "private" ? <PullRequestPrivateBadge /> : null}
-              <PullRequestActionsMenu
-                environmentId={environmentId}
-                reference={reference}
-                pullRequestKey={pullRequestKey}
-                detail={detail}
-                observedAt={observedAt}
-                terminology={terminology}
-                threadRef={threadRef}
-                linkThreadRef={
-                  threadRef ??
-                  (typeof composerDraftTarget === "object" ? composerDraftTarget : null)
-                }
-                onThreadPickerOpenChange={setThreadPickerOpen}
-                refreshing={refreshing}
-                refreshFromHost={refreshFromHost}
-                handoff={handoff}
-                attachesToComposer={attachTarget !== null}
-                askAboutPullRequest={askAboutPullRequest}
-                explainPullRequest={explainPullRequest}
-                canFixFindings={canFixFindings}
-                startFixFindings={startFixFindings}
-                handoffLabels={handoffLabels}
-                canWriteGuide={reviewGuidesEnabled && guideWriter.canWrite}
-                guideRunning={guideWriter.running}
-                guideWritten={guideWriter.data?.guide != null}
-                writeGuide={writeGuide}
-                pickableEnvironments={pickableEnvironments}
-                actingEnvironmentId={actingEnvironmentId}
-                onActingEnvironmentChange={selectActingEnvironment}
-                can={can}
-                autoMergeArmed={autoMergeArmed}
-                showsDraftToggle={showsDraftToggle}
-                showsMergeNow={showsMergeNow}
-                showsAutoMerge={showsAutoMerge}
-                showsMergeMethods={showsMergeMethods}
-                allowedMergeMethods={allowedMergeMethods}
-                selectedMergeMethod={selectedMergeMethod}
-                onSelectMergeMethod={selectMergeMethod}
-                showsDeleteBranch={showsDeleteBranch}
-                environmentConnected={environmentConnected}
-                canWriteSourceControl={canWriteSourceControl}
-                onMaintainerEditsSaved={refreshDetail}
-                confirmDeleteBranch={confirmDeleteBranch}
-                pendingAction={pendingAction}
-                perform={perform}
-                openOnHostText={openOnHostText}
-                copyReference={copyReference}
-              />
-              {tab === "summary" ? (
-                <SharedTooltipTrigger
-                  render={
-                    <Button
-                      size="icon-xs"
-                      variant={overviewSidebarOpen ? "secondary" : "ghost"}
-                      className="hidden @3xl/pr-header:inline-flex"
-                      aria-label={
-                        overviewSidebarOpen ? gt`Hide overview sidebar` : gt`Show overview sidebar`
-                      }
-                      aria-pressed={overviewSidebarOpen}
-                      onClick={() => setOverviewSidebarOpen(!overviewSidebarOpen)}
-                    />
+            </div>
+          ) : (
+            <div className="min-w-0 flex-1" />
+          )}
+          <div className="flex shrink-0 select-none items-center justify-end gap-1">
+            {detail ? (
+              <>
+                {!nativeStack && supportsStackActions && nativeStackQuery.error ? (
+                  <Button variant="ghost" size="xs" onClick={nativeStackQuery.refresh}>
+                    <T>Retry stack lookup</T>
+                  </Button>
+                ) : null}
+                <PullRequestActionsMenu
+                  environmentId={environmentId}
+                  reference={reference}
+                  pullRequestKey={pullRequestKey}
+                  detail={detail}
+                  observedAt={observedAt}
+                  terminology={terminology}
+                  threadRef={threadRef}
+                  linkThreadRef={
+                    threadRef ??
+                    (typeof composerDraftTarget === "object" ? composerDraftTarget : null)
                   }
-                  label={
-                    overviewSidebarOpen ? gt`Hide overview sidebar` : gt`Show overview sidebar`
-                  }
-                >
-                  <PanelRightIcon className="size-3.5" />
-                </SharedTooltipTrigger>
-              ) : null}
-            </>
-          ) : null}
-          {onClose ? (
-            <Button
-              size="icon-xs"
-              variant="ghost"
-              aria-label={gt`Collapse ${select(
-                { term: changeRequestTermKind(terminology) },
-                {
-                  mr: "merge request",
-                  cr: "change request",
-                  other: "pull request",
-                },
-              )} panel`}
-              onClick={onClose}
-            >
-              <PanelRightIcon className="size-3.5" />
-            </Button>
-          ) : null}
+                  onThreadPickerOpenChange={setThreadPickerOpen}
+                  refreshing={refreshing}
+                  refreshFromHost={refreshFromHost}
+                  handoff={handoff}
+                  attachesToComposer={attachTarget !== null}
+                  askAboutPullRequest={askAboutPullRequest}
+                  explainPullRequest={explainPullRequest}
+                  canFixFindings={canFixFindings}
+                  startFixFindings={startFixFindings}
+                  handoffLabels={handoffLabels}
+                  canWriteGuide={reviewGuidesEnabled && guideWriter.canWrite}
+                  guideRunning={guideWriter.running}
+                  guideWritten={guideWriter.data?.guide != null}
+                  writeGuide={writeGuide}
+                  canCheckoutWorktree={checkoutRoot !== null && canPrepareWorktree}
+                  canCheckoutLocal={checkoutRoot !== null && prepareThread.isAllowed}
+                  onCheckout={context === "page" ? startCheckout : undefined}
+                  pickableEnvironments={pickableEnvironments}
+                  actingEnvironmentId={actingEnvironmentId}
+                  onActingEnvironmentChange={selectActingEnvironment}
+                  can={can}
+                  autoMergeArmed={autoMergeArmed}
+                  showsDraftToggle={showsDraftToggle}
+                  showsMergeNow={showsMergeNow}
+                  showsAutoMerge={showsAutoMerge}
+                  showsMergeMethods={showsMergeMethods}
+                  allowedMergeMethods={allowedMergeMethods}
+                  selectedMergeMethod={selectedMergeMethod}
+                  onSelectMergeMethod={selectMergeMethod}
+                  showsDeleteBranch={showsDeleteBranch}
+                  environmentConnected={environmentConnected}
+                  canWriteSourceControl={canWriteSourceControl}
+                  onMaintainerEditsSaved={refreshDetail}
+                  confirmDeleteBranch={confirmDeleteBranch}
+                  pendingAction={pendingAction}
+                  perform={perform}
+                  openOnHostText={openOnHostText}
+                  copyReference={copyReference}
+                />
+                {tab === "summary" ? (
+                  <SharedTooltipTrigger
+                    render={
+                      <Button
+                        size="icon-xs"
+                        variant={overviewSidebarOpen ? "secondary" : "ghost"}
+                        className="hidden @3xl/pr-header:inline-flex"
+                        aria-label={
+                          overviewSidebarOpen
+                            ? gt`Hide overview sidebar`
+                            : gt`Show overview sidebar`
+                        }
+                        aria-pressed={overviewSidebarOpen}
+                        onClick={() => setOverviewSidebarOpen(!overviewSidebarOpen)}
+                      />
+                    }
+                    label={
+                      overviewSidebarOpen ? gt`Hide overview sidebar` : gt`Show overview sidebar`
+                    }
+                  >
+                    <PanelRightIcon className="size-3.5" />
+                  </SharedTooltipTrigger>
+                ) : null}
+              </>
+            ) : null}
+            {onClose ? (
+              <Button
+                size="icon-xs"
+                variant="ghost"
+                aria-label={gt`Collapse ${select(
+                  { term: changeRequestTermKind(terminology) },
+                  {
+                    mr: "merge request",
+                    cr: "change request",
+                    other: "pull request",
+                  },
+                )} panel`}
+                onClick={onClose}
+              >
+                <PanelRightIcon className="size-3.5" />
+              </Button>
+            ) : null}
+          </div>
         </div>
 
-        {unseenHeadSha !== undefined && shownHeadSha !== undefined ? (
-          <div className="col-span-2 px-4 pb-2">
-            <Alert variant="warning">
-              <TriangleAlertIcon />
-              <AlertDescription>
-                {gt`New commits were pushed. A merge or review still applies to ${{ sha: shownHeadSha.slice(0, 7) }}.`}
-              </AlertDescription>
-              <AlertAction>
-                <Button
-                  size="xs"
-                  variant="outline"
-                  disabled={isInvalidating}
-                  onClick={() => {
-                    // The pin moves once the host read that reloads the diff has been asked for.
-                    void refetchFromHost().then(() =>
-                      setSeenHead({ key: seenHeadKey, sha: unseenHeadSha }),
-                    );
-                  }}
-                >
-                  {gt`Load new commits`}
-                </Button>
-              </AlertAction>
-            </Alert>
-          </div>
-        ) : null}
         {detail ? (
           <PullRequestDetailTabBar
             tabs={visibleTabs}
@@ -1782,9 +1766,9 @@ export function PullRequestDetailPanel({
             onValueChange={selectTab}
             onTabIntent={handleTabIntent}
           >
-            <div className="ml-auto flex shrink-0 items-center gap-1.5">
+            <div className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-1.5">
               {tab === "timeline" ? (
-                <div className="mr-1 flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
+                <div className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
                   <PullRequestMetaLine
                     className={cn(
                       "whitespace-nowrap text-2xs transition-opacity",
@@ -1871,39 +1855,7 @@ export function PullRequestDetailPanel({
                   </Button>
                 </div>
               ) : null}
-              {!nativeStack && supportsStackActions && nativeStackQuery.error ? (
-                <Button variant="ghost" size="xs" onClick={nativeStackQuery.refresh}>
-                  <T>Retry stack lookup</T>
-                </Button>
-              ) : null}
-              {nativeStack ? (
-                <PullRequestStackMenu
-                  hostLabel={hostClient.label}
-                  terminology={terminology}
-                  stack={nativeStack}
-                  notice={nativeStackQuery.notice}
-                  onRetry={nativeStackQuery.error ? nativeStackQuery.refresh : undefined}
-                  reference={reference}
-                  environmentId={environmentId}
-                  shownHeadSha={shownHeadSha}
-                  onSelect={onSelectPullRequest}
-                  mergeMethod={selectedMergeMethod}
-                  stale={!nativeStackQuery.isFresh}
-                  canMerge={supportsStackActions && can("merge") && allowedMergeMethods.length > 0}
-                  canRebase={supportsStackActions && detail.viewerPermissions.stackRebase === true}
-                  canAutoMerge={
-                    stackAutoMerge && can("enable-auto-merge") && allowedMergeMethods.length > 0
-                  }
-                  preferAutoMerge={checksState !== null && checksState !== "passing"}
-                  autoMergeArmed={stackAutoMerge && autoMergeArmed}
-                  canCancelAutoMerge={stackAutoMerge && can("disable-auto-merge")}
-                  onActed={() => {
-                    refreshDetail();
-                    onActed?.();
-                  }}
-                />
-              ) : null}
-              {checkoutControl}
+              {tab !== "summary" ? approveWorkflowsControl : null}
               <PullRequestComposer
                 key={JSON.stringify([
                   environmentId,
@@ -1912,7 +1864,7 @@ export function PullRequestDetailPanel({
                   reference.repository,
                   reference.number,
                 ])}
-                triggerVariant="toolbar"
+                placement="toolbar"
                 environmentId={environmentId}
                 reference={reference}
                 detail={detail}
@@ -1923,6 +1875,7 @@ export function PullRequestDetailPanel({
                 onReviewSubmitted={refreshDetail}
                 openReviewRequest={openReviewRequest}
               />
+              {stackOwnsMerge ? stackMenuControl : null}
               <PullRequestPrimaryAction
                 mergeBlockedReason={mergeBlockedReason}
                 pullRequestKey={pullRequestKey}
@@ -1932,6 +1885,10 @@ export function PullRequestDetailPanel({
                 pendingAutoMergeLabel={pendingAutoMergeLabel}
                 selectedMergeMethod={selectedMergeMethod}
                 selectedMergeMethodLabel={selectedMergeMethodLabel}
+                allowedMergeMethods={allowedMergeMethods}
+                onSelectMergeMethod={selectMergeMethod}
+                showsAutoMerge={showsAutoMerge}
+                showsMergeNow={showsMergeNow}
                 statePresentation={statePresentation}
                 pendingAction={pendingAction}
                 perform={perform}
@@ -1939,6 +1896,32 @@ export function PullRequestDetailPanel({
               />
             </div>
           </PullRequestDetailTabBar>
+        ) : null}
+
+        {unseenHeadSha !== undefined && shownHeadSha !== undefined ? (
+          <div className="px-4 pb-2">
+            <Alert variant="warning">
+              <TriangleAlertIcon />
+              <AlertDescription>
+                {gt`New commits were pushed. A merge or review still applies to ${{ sha: shownHeadSha.slice(0, 7) }}.`}
+              </AlertDescription>
+              <AlertAction>
+                <Button
+                  size="xs"
+                  variant="outline"
+                  disabled={isInvalidating}
+                  onClick={() => {
+                    // The pin moves once the host read that reloads the diff has been asked for.
+                    void refetchFromHost().then(() =>
+                      setSeenHead({ key: seenHeadKey, sha: unseenHeadSha }),
+                    );
+                  }}
+                >
+                  {gt`Load new commits`}
+                </Button>
+              </AlertAction>
+            </Alert>
+          </div>
         ) : null}
       </div>
 
@@ -1992,14 +1975,33 @@ export function PullRequestDetailPanel({
             {mountedTabs.has("summary") ? (
               <div className={cn("absolute inset-0", tab !== "summary" && "invisible")}>
                 <PullRequestSummaryTab
-                  scrollerRef={scrollerRefs.summary}
+                  scrollerRef={NOOP_SCROLLER_REF}
                   revealUrl={tab === "summary" ? revealUrl : undefined}
                   onRevealSettled={settleRevealStable}
                   environmentId={environmentId}
                   threadRef={threadRef}
                   reference={reference}
+                  pullRequestKey={pullRequestKey}
                   detail={detail}
                   observedAt={observedAt}
+                  canWriteSourceControl={canWriteSourceControl}
+                  checksState={checksState}
+                  nativeStack={nativeStack}
+                  isStackedPullRequest={isStackedPullRequest}
+                  actionPending={actionPending}
+                  canAction={canActionStable}
+                  onAction={performStatusActionStable}
+                  onUpdateBranch={updateBranchStable}
+                  onSelectPullRequest={onSelectPullRequest}
+                  onNewThread={
+                    context === "page" && checkoutRoot !== null && canPrepareWorktree
+                      ? startWorktreeCheckoutStable
+                      : undefined
+                  }
+                  onLinkThread={context === "page" ? openThreadPickerStable : undefined}
+                  handoffPending={handoff !== null}
+                  stackActionsSlot={!stackOwnsMerge ? stackMenuControl : undefined}
+                  approveWorkflowsControl={approveWorkflowsControl}
                   activityPending={activityPending}
                   checksStale={checksStale}
                   activityError={activityError}
@@ -2010,154 +2012,16 @@ export function PullRequestDetailPanel({
                   {...(attachTarget === null ? {} : { onAddToChat: addCommentToChatStable })}
                   onRefresh={refreshDetail}
                   onRefreshChecks={refreshFromHostStable}
-                  overview={{
-                    title: (
-                      <PullRequestTitleEditor
-                        size="lg"
-                        environmentId={environmentId}
-                        reference={reference}
-                        pullRequestKey={pullRequestKey}
-                        detail={detail}
-                        canWriteSourceControl={canWriteSourceControl}
-                      />
-                    ),
-                    authorProfileUrl,
-                    checkout: checkoutCommand ? (
-                      <PullRequestCopyableCode
-                        key={checkoutCommand}
-                        value={checkoutCommand}
-                        target={{
-                          target: `${terminology.singular} checkout command`,
-                          unavailableMessage: msg`Clipboard API is unavailable while copying ${select(
-                            { term: changeRequestTermKind(terminology) },
-                            {
-                              mr: "merge request",
-                              cr: "change request",
-                              other: "pull request",
-                            },
-                          )} checkout command.`,
-                          failureMessage: msg`Failed to copy ${select(
-                            { term: changeRequestTermKind(terminology) },
-                            {
-                              mr: "merge request",
-                              cr: "change request",
-                              other: "pull request",
-                            },
-                          )} checkout command to the clipboard.`,
-                        }}
-                        copyLabel={gt`Copy checkout command`}
-                        copiedLabel={gt`Checkout command copied`}
-                        className="font-mono"
-                        tooltipSide="bottom"
-                        onError={reportCheckoutCommandError}
-                      />
-                    ) : null,
-                    baseBranch: (
-                      <PullRequestBaseBranch
-                        baseBranch={detail.baseBranch}
-                        freshness={freshness}
-                        stacked={isStackedPullRequest}
-                        pending={actionPending}
-                        onUpdate={(method) => void perform("update-branch", undefined, method)}
-                      />
-                    ),
-                    headBranch: (
-                      <PullRequestCopyableCode
-                        key={detail.headBranch}
-                        value={detail.headBranch}
-                        target={{
-                          target: "branch name",
-                          unavailableMessage: msg(
-                            "Clipboard API is unavailable while copying branch name.",
-                          ),
-                          failureMessage: msg("Failed to copy branch name to the clipboard."),
-                        }}
-                        copyLabel={gt`Copy ${select(
-                          { term: changeRequestTermKind(terminology) },
-                          {
-                            mr: "merge request",
-                            cr: "change request",
-                            other: "pull request",
-                          },
-                        )} branch`}
-                        copiedLabel={gt`Branch name copied`}
-                      />
-                    ),
-                    diffStat: (
-                      <PullRequestChangeBreakdownStat
-                        environmentId={environmentId}
-                        reference={reference}
-                        additions={detail.additions}
-                        deletions={detail.deletions}
-                        className="shrink-0 font-mono text-xs"
-                        eager
-                      />
-                    ),
-                    checksControl:
-                      checksState !== null ? (
-                        <PullRequestChecksPopover
-                          checks={detail.checks}
-                          stale={checksStale}
-                          checksState={checksState}
-                          threadRef={threadRef}
-                        />
-                      ) : (
-                        <CircleDotIcon aria-hidden className="size-3.5 text-muted-foreground" />
-                      ),
-                    checksSummary,
-                    approveWorkflows: showsApproveWorkflows ? (
-                      <PullRequestApproveWorkflowsButton
-                        pullRequestKey={pullRequestKey}
-                        pendingAction={pendingAction}
-                        perform={perform}
-                      />
-                    ) : null,
-                    threadControl: (
-                      <span className="flex flex-wrap items-center gap-1.5">
-                        {context === "page" ? (
-                          <PullRequestThreadLinks
-                            display="count"
-                            environmentId={environmentId}
-                            reference={reference}
-                            url={detail.url}
-                            threadRef={null}
-                          />
-                        ) : null}
-                        <Button
-                          size="xs"
-                          variant="ghost-muted"
-                          disabled={handoff !== null}
-                          onClick={askAboutPullRequest}
-                        >
-                          <PlusIcon aria-hidden className="size-3" />
-                          <span>
-                            {attachTarget !== null
-                              ? gt`Add to chat`
-                              : gt`New thread with ${select(
-                                  { term: changeRequestTermKind(terminology) },
-                                  {
-                                    mr: "MR",
-                                    cr: "CR",
-                                    other: "PR",
-                                  },
-                                )}`}
-                          </span>
-                        </Button>
-                      </span>
-                    ),
-                    stack: nativeStack,
-                    onSelectPullRequest,
-                    guide: {
-                      enabled: reviewGuidesEnabled,
-                      canWrite: guideWriter.canWrite,
-                      running: guideWriter.running,
-                      written: guideWriter.data?.guide != null,
-                      onWrite: writeGuide,
-                      onOpen: () => selectTab("guide"),
-                    },
-                    onOpenFile: openFileInCode,
-                    sidebarOpen: overviewSidebarOpen,
+                  guide={{
+                    enabled: reviewGuidesEnabled,
+                    canWrite: guideWriter.canWrite,
+                    running: guideWriter.running,
+                    written: guideWriter.data?.guide != null,
+                    onWrite: writeGuide,
+                    onOpen: () => selectTab("guide"),
                   }}
+                  onOpenFile={openFileInCode}
+                  sidebarOpen={overviewSidebarOpen}
                 />
               </div>
             ) : null}
@@ -2208,7 +2072,7 @@ export function PullRequestDetailPanel({
                   />
                 ) : (
                   <PullRequestTimelineTab
-                    scrollerRef={scrollerRefs.timeline}
+                    scrollerRef={NOOP_SCROLLER_REF}
                     revealUrl={tab === "timeline" ? revealUrl : undefined}
                     onRevealSettled={settleReveal}
                     detail={detail}
@@ -2228,22 +2092,28 @@ export function PullRequestDetailPanel({
                 <Suspense
                   fallback={
                     // Loading placeholders hold panel focus until the tab's scroller replaces them.
-                    <div tabIndex={-1} data-workspace-focus-default className="h-full outline-none">
-                      <DiffPanelLoadingState
-                        label={gt`Loading ${select(
-                          { term: changeRequestTermKind(terminology) },
-                          {
-                            mr: "merge request",
-                            cr: "change request",
-                            other: "pull request",
-                          },
-                        )} diff...`}
-                      />
+                    <div
+                      tabIndex={-1}
+                      data-workspace-focus-default
+                      className="scrollbar-gutter-both h-full overflow-auto px-4 sm:px-6 outline-none"
+                    >
+                      <div className="mx-auto w-full max-w-4xl py-3">
+                        <DiffPanelLoadingState
+                          label={gt`Loading ${select(
+                            { term: changeRequestTermKind(terminology) },
+                            {
+                              mr: "merge request",
+                              cr: "change request",
+                              other: "pull request",
+                            },
+                          )} diff...`}
+                        />
+                      </div>
                     </div>
                   }
                 >
                   <PullRequestCodeTab
-                    scrollerRef={scrollerRefs.code}
+                    scrollerRef={NOOP_SCROLLER_REF}
                     onAddToAgentSelection={addSelectionToAgent}
                     environmentId={environmentId}
                     threadRef={threadRef}
@@ -2261,6 +2131,8 @@ export function PullRequestDetailPanel({
                     revealRequest={codeRevealRequest}
                     revealUrl={tab === "code" ? revealUrl : undefined}
                     onRevealSettled={settleReveal}
+                    maximized={maximized}
+                    {...(onRequestMaximize ? { onRequestMaximize } : {})}
                   />
                 </Suspense>
               </div>

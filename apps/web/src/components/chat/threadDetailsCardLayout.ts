@@ -50,5 +50,5 @@ export function resolveThreadDetailsCardLayout({
     width,
     y,
     height,
-  } as const;
+  };
 }

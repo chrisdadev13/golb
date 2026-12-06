@@ -138,28 +138,6 @@ export function pullRequestCheckoutCommand(
     .checkoutCommand({ number, headBranch, headRepositoryNameWithOwner, repositoryUrl });
 }
 
-export function loadingPullRequestCheckoutCommand(
-  reference: PullRequestRef,
-  identity: RepositoryIdentity | null | undefined,
-): string | null {
-  const host = reference.host?.trim().toLowerCase();
-  const definition = identity?.provider
-    ? sourceControlClients.find(identity.provider)
-    : host
-      ? sourceControlClients.findByPublicHost(host)
-      : undefined;
-  const command = definition?.checkoutCommand({ number: reference.number, headBranch: "" });
-  if (!definition || !command) return null;
-  if (
-    identity?.provider !== undefined &&
-    host &&
-    sourceControlClients.changeRequestHost(identity, definition.kind) !== host
-  ) {
-    return null;
-  }
-  return command;
-}
-
 export function shouldRefreshPullRequestActivity(
   previous: { readonly key: string; readonly updatedAt: string } | null,
   next: { readonly key: string; readonly updatedAt: string },

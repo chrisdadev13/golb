@@ -2,7 +2,7 @@ import { Outlet, createFileRoute, redirect } from "@tanstack/react-router";
 
 import { ThreadRouteView } from "../components/ThreadRouteView";
 import { GlobalVoiceInputIndicator } from "../components/chat/GlobalVoiceInputIndicator";
-import { isAppModalPage } from "../components/sidebar/mainAppLocation";
+import { isAppModalPage, isSettingsPage } from "../components/sidebar/mainAppLocation";
 import { SidebarInset } from "../components/ui/sidebar";
 import { resolveThreadRouteTarget } from "../threadRoutes";
 import { retainThreadFindForRoute } from "../components/chat/threadFindStore";
@@ -11,20 +11,21 @@ import { useShownThreadRouteTarget } from "../hooks/useShownThreadRouteTarget";
 
 function ChatRouteLayout() {
   // Render both routes here so draft promotion keeps the same ChatView mounted.
-  const { shownTarget, modalOpen } = useShownThreadRouteTarget();
+  const { shownTarget, modalOpen, settingsOpen } = useShownThreadRouteTarget();
+  const overlayOpen = modalOpen || settingsOpen;
   return (
     <>
-      {shownTarget?.kind === "server" && !modalOpen ? (
+      {shownTarget?.kind === "server" && !overlayOpen ? (
         <ThreadLinkPrompt threadRef={shownTarget.threadRef} />
       ) : null}
       {shownTarget ? (
-        <ThreadRouteView target={shownTarget} background={modalOpen} />
-      ) : modalOpen ? (
+        <ThreadRouteView target={shownTarget} background={overlayOpen} hidden={settingsOpen} />
+      ) : overlayOpen ? (
         <SidebarInset className="h-dvh" />
       ) : (
         <Outlet />
       )}
-      {modalOpen ? <Outlet /> : null}
+      {overlayOpen ? <Outlet /> : null}
       <GlobalVoiceInputIndicator hidden={modalOpen} />
     </>
   );
@@ -38,7 +39,9 @@ export const Route = createFileRoute("/_chat")({
     ) {
       throw redirect({ to: "/pair", replace: true });
     }
-    return { appModalPage: isAppModalPage(location.pathname) };
+    return {
+      appModalPage: isAppModalPage(location.pathname) || isSettingsPage(location.pathname),
+    };
   },
   component: ChatRouteLayout,
   // Every match carries the whole location's params, so this layout sees the thread route's too.

@@ -470,6 +470,21 @@ const T3_MCP_TOOLS: Readonly<Record<string, T3McpToolDefinition>> = {
   html_preview: tool(["Preview", "Previewing", "Previewed", "an HTML page"], "html-preview"),
   html_render: tool(["Render", "Rendering", "Rendered", "an HTML page"], "html-render"),
   send_to_user: tool(["Send", "Sending", "Sent", "a message"], "send-to-user"),
+  t3_sandbox_list: tool(["List", "Listing", "Listed", "cloud sandboxes"], "environment-links"),
+  t3_sandbox_create: tool(["Create", "Creating", "Created", "a cloud sandbox"], "environment-link"),
+  t3_sandbox_pause: tool(["Pause", "Pausing", "Paused", "a cloud sandbox"], "environment-update"),
+  t3_sandbox_resume: tool(
+    ["Resume", "Resuming", "Resumed", "a cloud sandbox"],
+    "environment-update",
+  ),
+  t3_sandbox_snapshot: tool(
+    ["Snapshot", "Snapshotting", "Snapshotted", "a cloud sandbox"],
+    "environment-update",
+  ),
+  t3_sandbox_destroy: tool(
+    ["Destroy", "Destroying", "Destroyed", "a cloud sandbox"],
+    "environment-unlink",
+  ),
 };
 
 export const T3_MCP_TOOL_NAMES: ReadonlySet<string> = new Set(Object.keys(T3_MCP_TOOLS));

@@ -16,6 +16,7 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 export function PullRequestCandidatePicker<T>({
   icon,
   label,
+  triggerLabel,
   allowed,
   disabledReason,
   open,
@@ -37,6 +38,7 @@ export function PullRequestCandidatePicker<T>({
 }: {
   icon: ReactNode;
   label: string;
+  triggerLabel?: string | undefined;
   allowed: boolean;
   disabledReason: string;
   open: boolean;
@@ -56,18 +58,24 @@ export function PullRequestCandidatePicker<T>({
   onSelect: (candidate: T) => void;
   children: (candidate: T) => ReactNode;
 }) {
+  const triggerButton = triggerLabel ? (
+    <Button
+      size="xs"
+      variant="ghost-muted"
+      aria-disabled={!allowed || undefined}
+      aria-label={label}
+    >
+      {icon}
+      <span>{triggerLabel}</span>
+    </Button>
+  ) : (
+    <Button size="icon-xs" variant="ghost" aria-disabled={!allowed || undefined} aria-label={label}>
+      {icon}
+    </Button>
+  );
+
   if (!allowed) {
-    return (
-      <SharedTooltipTrigger
-        render={
-          <Button size="icon-xs" variant="ghost" aria-disabled="true" aria-label={label}>
-            {icon}
-          </Button>
-        }
-        label={disabledReason}
-        side="bottom"
-      />
-    );
+    return <SharedTooltipTrigger render={triggerButton} label={disabledReason} side="bottom" />;
   }
 
   const keys = candidates.map(candidateKey);
@@ -94,13 +102,7 @@ export function PullRequestCandidatePicker<T>({
         onOpenChange(nextOpen);
       }}
     >
-      <ComboboxTrigger
-        render={
-          <Button size="icon-xs" variant="ghost" aria-label={label}>
-            {icon}
-          </Button>
-        }
-      />
+      <ComboboxTrigger render={triggerButton} />
       <ComboboxPopup align="start" side="bottom" className="w-72">
         <ComboboxSearchInput
           aria-label={searchLabel}

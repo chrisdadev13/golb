@@ -4,6 +4,7 @@ import { msg, T, useGT, useMessages, Var, select } from "gt-react";
 import { m, type MessageResolver } from "../i18n/messages";
 import { changeRequestTermKind } from "./pullRequest/changeRequestTerm";
 import { ThreadDetailsControl } from "./chat/ThreadDetailsControl";
+import { useDismissThreadDetailsPanel } from "./chat/threadDetailsDismiss";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import {
   AuthOrchestrationOperateScope,
@@ -458,6 +459,7 @@ interface PublishRepositoryDialogProps {
 function PublishRepositoryDialog(props: PublishRepositoryDialogProps) {
   const gt = useGT();
   const messages = useMessages();
+  const dismissThreadDetailsPanel = useDismissThreadDetailsPanel();
   const openLink = useOpenLink(props.threadRef);
   const navigate = useNavigate();
   const sourceControlDiscovery = useEnvironmentQuery(
@@ -614,14 +616,17 @@ function PublishRepositoryDialog(props: PublishRepositoryDialogProps) {
   };
 
   const handleOpenChange = (open: boolean) => {
+    const published = publishResult !== null;
     props.onOpenChange(open);
     if (!open) {
       resetState();
+      if (published) dismissThreadDetailsPanel?.();
     }
   };
 
   const openSourceControlSettings = () => {
     handleOpenChange(false);
+    dismissThreadDetailsPanel?.();
     void navigate({ to: "/settings/source-control" });
   };
 
@@ -1015,6 +1020,7 @@ function CheckoutGitActionsControl({
 }: GitActionsControlProps) {
   const gt = useGT();
   const messages = useMessages();
+  const dismissThreadDetailsPanel = useDismissThreadDetailsPanel();
   const progressLabelId = useId();
   const gitCwd = target?.cwd ?? null;
   const panelAnchorRef = useRef<HTMLDivElement | null>(null);
@@ -1244,6 +1250,7 @@ function CheckoutGitActionsControl({
       return false;
     }
     onConfirmed?.();
+    dismissThreadDetailsPanel?.();
     setInlineSuccess(null);
 
     const scopedToastData = threadToastData ? { ...threadToastData } : undefined;
@@ -1365,6 +1372,7 @@ function CheckoutGitActionsControl({
       return;
     }
     if (quickAction.kind === "run_pull") {
+      dismissThreadDetailsPanel?.();
       void (async () => {
         setInlineSuccess(null);
         const result = await pullAction.run();
@@ -1403,6 +1411,7 @@ function CheckoutGitActionsControl({
       return;
     }
     if (quickAction.kind === "show_hint") {
+      dismissThreadDetailsPanel?.();
       toastManager.add({
         type: "info",
         title: quickAction.label,
@@ -1478,6 +1487,7 @@ function CheckoutGitActionsControl({
     requestVcsStatusRefresh(refreshVcsStatus, activeEnvironmentId, gitCwd);
 
   const initializeGit = () => {
+    dismissThreadDetailsPanel?.();
     void (async () => {
       const result = await initAction.run();
       if (result._tag === "Success" || isAtomCommandInterrupted(result)) {
@@ -1738,7 +1748,10 @@ function CheckoutGitActionsControl({
                 size="sm"
                 part="row"
                 disabled={!onOpenChanges}
-                onClick={onOpenChanges}
+                onClick={() => {
+                  onOpenChanges?.();
+                  dismissThreadDetailsPanel?.();
+                }}
               />
             }
           >

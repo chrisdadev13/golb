@@ -21,6 +21,7 @@ import {
   LayersIcon,
   ListFilterIcon,
   SearchIcon,
+  SlidersHorizontalIcon,
   TagIcon,
   UserRoundIcon,
 } from "lucide-react";
@@ -62,6 +63,7 @@ import {
   type PullRequestLabelFacet,
 } from "./pullRequestList.logic";
 import { resolveFilterOptions } from "./pullRequestListOptions";
+import type { PullRequestListGroupBy, PullRequestListSort } from "./pullRequestListPreferences";
 import { PullRequestActorAvatar } from "./pullRequestPresentation";
 import { PullRequestGlyph } from "./pullRequestIcons";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -595,7 +597,7 @@ export function PullRequestFiltersMenu({
   const resolve = useMessages();
   const selectedLabels = (filters.labels ?? []).flatMap((group) => group);
   const filterCount = [
-    state !== "open",
+    state === "closed",
     involvement !== "all",
     host,
     server,
@@ -640,11 +642,11 @@ export function PullRequestFiltersMenu({
   ];
   return (
     <Menu onOpenChange={onOpenChange}>
-      <MenuTrigger render={<Button variant="outline" />}>
-        <ListFilterIcon className="size-4" />
-        <span>
-          <T>Filters</T>
-        </span>
+      <MenuTrigger
+        aria-label={filterCount > 0 ? gt`Filters (${{ count: filterCount }})` : gt`Filters`}
+        render={<Button variant="outline" size={filterCount > 0 ? "default" : "icon"} />}
+      >
+        <ListFilterIcon aria-hidden className="size-4" />
         {filterCount > 0 ? (
           <span className="rounded-full bg-muted px-1.5 text-xs text-muted-foreground tabular-nums">
             {filterCount}
@@ -733,6 +735,49 @@ export function PullRequestFiltersMenu({
             if (project) onProject(project.id, project.environmentId);
             else if (projectId !== undefined) onProject(undefined, undefined);
           }}
+        />
+      </MenuPopup>
+    </Menu>
+  );
+}
+
+export function PullRequestDisplayMenu({
+  groupBy,
+  groupByOptions,
+  onGroupBy,
+  sort,
+  sortOptions,
+  onSort,
+}: {
+  groupBy: PullRequestListGroupBy;
+  groupByOptions: ReadonlyArray<PullRequestFilterOption<PullRequestListGroupBy>>;
+  onGroupBy: (groupBy: PullRequestListGroupBy) => void;
+  sort: PullRequestListSort;
+  sortOptions: ReadonlyArray<PullRequestFilterOption<PullRequestListSort>>;
+  onSort: (sort: PullRequestListSort) => void;
+}) {
+  const gt = useGT();
+  return (
+    <Menu>
+      <MenuTrigger
+        aria-label={gt`Display options`}
+        render={<Button variant="outline" size="icon" />}
+      >
+        <SlidersHorizontalIcon aria-hidden className="size-4" />
+      </MenuTrigger>
+      <MenuPopup align="end" side="bottom">
+        <PullRequestFilterRadioGroup
+          label={gt`Group by`}
+          value={groupBy}
+          options={groupByOptions}
+          onChange={onGroupBy}
+        />
+        <MenuSeparator />
+        <PullRequestFilterRadioGroup
+          label={gt`Sort by`}
+          value={sort}
+          options={sortOptions}
+          onChange={onSort}
         />
       </MenuPopup>
     </Menu>
