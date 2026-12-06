@@ -1690,7 +1690,9 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/sandboxes",
     targetId: "cloud-sandbox-providers",
     searchTerms: [
-      msg("cloud sandbox machine boat vercel microvm vm vcpu ram specs snapshot remote conductor"),
+      msg(
+        "cloud sandbox machine boat vercel microvm vm vcpu ram specs snapshot remote conductor configure agent ai setup",
+      ),
     ],
   },
   {
@@ -1713,6 +1715,20 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/sandboxes",
     targetId: "cloud-sandbox-credentials",
     searchTerms: [msg("cloud sandbox credentials github token api key anthropic openai gemini")],
+  },
+  {
+    id: "cloud-sandbox-install-script",
+    title: msg("Install software"),
+    to: "/settings/sandboxes",
+    targetId: "cloud-sandbox-install-script",
+    searchTerms: [msg("cloud sandbox install script setup commands snapshot preinstall")],
+  },
+  {
+    id: "cloud-sandbox-env-vars",
+    title: msg("Environment variables"),
+    to: "/settings/sandboxes",
+    targetId: "cloud-sandbox-env-vars",
+    searchTerms: [msg("cloud sandbox environment variables env dotenv import secrets")],
   },
   {
     id: "load-balancing",

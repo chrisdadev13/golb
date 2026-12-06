@@ -1,5 +1,6 @@
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
+import * as SchemaTransformation from "effect/SchemaTransformation";
 
 import {
   EnvironmentId,
@@ -9,6 +10,7 @@ import {
   TrimmedNonEmptyString,
   TrimmedString,
 } from "./baseSchemas.ts";
+import { SecretReference } from "./secretReference.ts";
 import { SettingsSecretValue } from "./settingsSecretValue.ts";
 
 export const SandboxProviderId = TrimmedNonEmptyString.check(
@@ -39,14 +41,68 @@ export const SANDBOX_PRESETS = {
   xl: { vcpus: 16, memoryMb: 32768, diskGb: 160 },
 } as const;
 
+export const SandboxEnvironmentVariableName = TrimmedNonEmptyString.check(
+  Schema.isMaxLength(128),
+  Schema.isPattern(/^[A-Za-z_][A-Za-z0-9_]*$/),
+);
+export type SandboxEnvironmentVariableName = typeof SandboxEnvironmentVariableName.Type;
+
 export const SandboxEnvEntry = Schema.Struct({
-  name: TrimmedNonEmptyString.check(
-    Schema.isMaxLength(128),
-    Schema.isPattern(/^[A-Za-z_][A-Za-z0-9_]*$/),
-  ),
+  name: SandboxEnvironmentVariableName,
   value: Schema.String.check(Schema.isMaxLength(4096)),
 });
 export type SandboxEnvEntry = typeof SandboxEnvEntry.Type;
+
+const SandboxEnvironmentVariableValue = Schema.Struct({
+  name: SandboxEnvironmentVariableName,
+  value: Schema.Union([Schema.String.check(Schema.isMaxLength(4096)), SecretReference]),
+  sensitive: Schema.Boolean,
+  valueRedacted: Schema.optionalKey(Schema.Boolean),
+});
+
+// Encode secret references beside an empty string so older clients/servers still decode the array.
+const StoredSandboxEnvironmentVariable = Schema.Struct({
+  name: SandboxEnvironmentVariableName,
+  value: Schema.String.check(Schema.isMaxLength(4096)).pipe(
+    Schema.withDecodingDefault(Effect.succeed("")),
+  ),
+  sensitive: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  valueRedacted: Schema.optionalKey(Schema.Boolean),
+  secret: Schema.optionalKey(SecretReference),
+});
+
+export const SandboxEnvironmentVariable = StoredSandboxEnvironmentVariable.pipe(
+  Schema.decodeTo(
+    Schema.toType(SandboxEnvironmentVariableValue),
+    SchemaTransformation.transform<
+      typeof SandboxEnvironmentVariableValue.Type,
+      typeof StoredSandboxEnvironmentVariable.Type
+    >({
+      decode: ({ secret, ...variable }) =>
+        secret === undefined ? variable : { ...variable, value: secret, sensitive: true },
+      encode: ({ value, ...variable }) =>
+        typeof value === "string"
+          ? { ...variable, value }
+          : { ...variable, value: "", secret: value },
+    }),
+  ),
+);
+export type SandboxEnvironmentVariable = typeof SandboxEnvironmentVariable.Type;
+
+const uniqueSandboxEnvVarNames = Schema.makeFilter(
+  (variables: ReadonlyArray<{ readonly name: string }>) =>
+    new Set(variables.map((variable) => variable.name)).size === variables.length ||
+    "Sandbox environment variable names must be unique.",
+);
+
+export const SandboxEnvironmentVariables = Schema.Array(SandboxEnvironmentVariable).check(
+  Schema.isMaxLength(64),
+  uniqueSandboxEnvVarNames,
+);
+export type SandboxEnvironmentVariables = typeof SandboxEnvironmentVariables.Type;
+
+export const SandboxInstallScript = Schema.String.check(Schema.isMaxLength(16_384));
+export type SandboxInstallScript = typeof SandboxInstallScript.Type;
 
 export const SandboxSpec = Schema.Struct({
   preset: SandboxPresetId.pipe(Schema.withDecodingDefaultKey(Effect.succeed("medium" as const))),
@@ -388,7 +444,7 @@ export const SandboxBakeBaseSnapshotInput = Schema.Struct({
   projectTitle: Schema.optionalKey(TrimmedNonEmptyString),
   repoUrl: Schema.optionalKey(TrimmedNonEmptyString),
   branch: Schema.optionalKey(TrimmedNonEmptyString),
-  installCommand: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(1024))),
+  installCommand: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(16_384))),
   spec: Schema.optionalKey(SandboxSpec),
 });
 export type SandboxBakeBaseSnapshotInput = typeof SandboxBakeBaseSnapshotInput.Type;

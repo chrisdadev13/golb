@@ -8,6 +8,7 @@ import {
   type ProviderInstanceConfig,
   type ProviderInstanceId,
   SandboxCredentialForwardingProfile,
+  type SandboxEnvironmentVariables,
   type SandboxProviderConfig,
   type ServerSettings,
   type SettingsSecretValue,
@@ -100,27 +101,49 @@ export function mapSettingsSecrets(
     return next;
   };
 
-  return mapSecretFieldGroups(settings, mapFields, (instanceId, environment) =>
-    environment.map((variable) => {
-      const { valueRedacted: _omit, ...rest } = variable;
-      // A secret reference is not itself secret; storage sees the value cleared.
-      const reference = typeof variable.value === "string" ? undefined : variable.value;
-      const result = map({
-        secretName: `provider-env-${encode(instanceId)}-${encode(variable.name)}`,
-        kind: "environment",
-        value: typeof variable.value === "string" ? variable.value : "",
-        redacted: reference === undefined && variable.valueRedacted === true,
-        sensitive: variable.sensitive,
-        providerInstanceId: instanceId,
-        environmentVariable: variable.name,
-      });
-      if (reference !== undefined) return { ...rest, value: reference };
-      return {
-        ...rest,
-        value: result.value,
-        ...(result.redacted ? { valueRedacted: true } : {}),
-      };
-    }),
+  return mapSecretFieldGroups(
+    settings,
+    mapFields,
+    (instanceId, environment) =>
+      environment.map((variable) => {
+        const { valueRedacted: _omit, ...rest } = variable;
+        // A secret reference is not itself secret; storage sees the value cleared.
+        const reference = typeof variable.value === "string" ? undefined : variable.value;
+        const result = map({
+          secretName: `provider-env-${encode(instanceId)}-${encode(variable.name)}`,
+          kind: "environment",
+          value: typeof variable.value === "string" ? variable.value : "",
+          redacted: reference === undefined && variable.valueRedacted === true,
+          sensitive: variable.sensitive,
+          providerInstanceId: instanceId,
+          environmentVariable: variable.name,
+        });
+        if (reference !== undefined) return { ...rest, value: reference };
+        return {
+          ...rest,
+          value: result.value,
+          ...(result.redacted ? { valueRedacted: true } : {}),
+        };
+      }),
+    (environment) =>
+      environment.map((variable) => {
+        const { valueRedacted: _omit, ...rest } = variable;
+        const reference = typeof variable.value === "string" ? undefined : variable.value;
+        const result = map({
+          secretName: `sandbox-env-${encode(variable.name)}`,
+          kind: "environment",
+          value: typeof variable.value === "string" ? variable.value : "",
+          redacted: reference === undefined && variable.valueRedacted === true,
+          sensitive: variable.sensitive,
+          environmentVariable: variable.name,
+        });
+        if (reference !== undefined) return { ...rest, value: reference };
+        return {
+          ...rest,
+          value: result.value,
+          ...(result.redacted ? { valueRedacted: true } : {}),
+        };
+      }),
   );
 }
 
@@ -163,6 +186,9 @@ function mapSecretFieldGroups(
     _instanceId,
     environment,
   ) => environment,
+  mapSandboxEnvironment: (
+    environment: SandboxEnvironmentVariables,
+  ) => SandboxEnvironmentVariables = (environment) => environment,
 ): ServerSettings {
   const providerInstances = Object.fromEntries(
     Object.entries(settings.providerInstances).map(([instanceId, instance]) => {
@@ -293,6 +319,7 @@ function mapSecretFieldGroups(
       sandboxCredentialForwardingSecretFields,
       (field) => `sandbox-credential-${encode(field)}`,
     ) as ServerSettings["sandboxCredentialForwarding"],
+    sandboxEnvVars: mapSandboxEnvironment(settings.sandboxEnvVars),
   };
 }
 
@@ -323,6 +350,9 @@ export function withoutRemovedSecretProviderReferences(
           : instance,
       ]),
     ),
+    sandboxEnvVars: fields.sandboxEnvVars.some((variable) => isRemoved(variable.value))
+      ? fields.sandboxEnvVars.filter((variable) => !isRemoved(variable.value))
+      : fields.sandboxEnvVars,
   };
 }
 

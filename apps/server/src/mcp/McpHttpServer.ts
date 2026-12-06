@@ -1554,7 +1554,9 @@ const layerWorkflowToolkit = toolkitRegistration(WorkflowToolkit, WorkflowHandle
 
 export const layerMessageToolkit = toolkitRegistration(MessageToolkit, MessageHandlers.layer);
 
-export const layerSandboxToolkit = toolkitRegistration(SandboxToolkit, SandboxHandlers.layer);
+export const layerSandboxToolkit = toolkitRegistration(SandboxToolkit, SandboxHandlers.layer).pipe(
+  Layer.provide(ThreadCommandExecutor.layer),
+);
 
 const layerCiToolkit = toolkitRegistration(CiToolkit, CiHandlers.layer);
 
