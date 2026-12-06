@@ -166,21 +166,19 @@ export function PullRequestPrimaryAction({
       </MenuTrigger>
       <MenuPopup align="end" side="bottom">
         {allowedMergeMethods.length > 1 && onSelectMergeMethod ? (
-          <>
+          <MenuRadioGroup
+            value={selectedMergeMethod}
+            onValueChange={(method) => onSelectMergeMethod(method as PullRequestMergeMethod)}
+          >
             <MenuGroupLabel>
               <T>Merge method</T>
             </MenuGroupLabel>
-            <MenuRadioGroup
-              value={selectedMergeMethod}
-              onValueChange={(method) => onSelectMergeMethod(method as PullRequestMergeMethod)}
-            >
-              {allowedMergeMethods.map((method) => (
-                <MenuRadioItem key={method} value={method}>
-                  {resolve(PULL_REQUEST_MERGE_METHOD_LABELS[method])}
-                </MenuRadioItem>
-              ))}
-            </MenuRadioGroup>
-          </>
+            {allowedMergeMethods.map((method) => (
+              <MenuRadioItem key={method} value={method}>
+                {resolve(PULL_REQUEST_MERGE_METHOD_LABELS[method])}
+              </MenuRadioItem>
+            ))}
+          </MenuRadioGroup>
         ) : null}
         {allowedMergeMethods.length > 1 && (showsAutoMerge || showsMergeNow) ? (
           <MenuSeparator />
