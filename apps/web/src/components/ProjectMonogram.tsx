@@ -27,8 +27,8 @@ export function ProjectMonogram({
           projectIconColorClassName(color),
         )}
         style={{
-          backgroundColor: "color-mix(in srgb, currentColor 11%, transparent)",
-          boxShadow: "inset 0 0 0 1px color-mix(in srgb, currentColor 18%, transparent)",
+          backgroundColor: "color-mix(in srgb, currentColor 9%, transparent)",
+          boxShadow: "inset 0 0 0 1px color-mix(in srgb, currentColor 14%, transparent)",
         }}
       >
         <text
@@ -37,8 +37,8 @@ export function ProjectMonogram({
           textAnchor="middle"
           fill="currentColor"
           className="font-mono"
-          fontSize="8.25"
-          fontWeight="600"
+          fontSize="8"
+          fontWeight="500"
           textLength={Array.from(monogramSegmenter.segment(text)).length === 1 ? 6 : 12}
           lengthAdjust="spacingAndGlyphs"
           textRendering="geometricPrecision"
