@@ -13,22 +13,12 @@ export function countGlyphs(text: string): number {
   return Array.from(text.replace(/\p{M}/gu, "")).length;
 }
 
-function projectMonogramColor(projectName: string): ProjectIconColor {
-  // Same mapping as en-US, but Hermes on Android routes the locale-aware call through Java (~5 ms each).
-  const seed = projectName.normalize("NFKC").trim().toLowerCase() || "project";
-  let index = 0;
-  for (const glyph of seed) {
-    index = (index * 31 + (glyph.codePointAt(0) ?? 0)) % ProjectIconColor.literals.length;
-  }
-  return ProjectIconColor.literals[index] ?? "blue";
-}
-
 export function projectAutoMonogram(projectTitle: string): ProjectIconGlyph | null {
   if (!projectTitle.trim()) return null;
   return {
     kind: "monogram",
     text: projectMonogram(projectTitle),
-    color: projectMonogramColor(projectTitle),
+    color: "gray",
   };
 }
 
