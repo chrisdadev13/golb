@@ -1,6 +1,7 @@
 import {
   type IsoDateTime,
   type ManagedSandbox,
+  type ProjectId,
   resolveSandboxSpec,
   type SandboxBakeBaseSnapshotInput,
   type SandboxBakeBaseSnapshotResult,
@@ -26,6 +27,7 @@ import {
   type SandboxResumeResult,
   type SandboxSnapshotInput,
   type SandboxSnapshotResult,
+  type SandboxSpec,
   type SandboxTestProviderInput,
   type SandboxTestProviderResult,
   type ServerSettings as ServerSettingsModel,
@@ -55,6 +57,7 @@ import { makeCommandSandboxDriver } from "./drivers/CommandSandboxDriver.ts";
 import { makeVercelSandboxDriver } from "./drivers/VercelSandboxDriver.ts";
 import * as ManagedSandboxStore from "./ManagedSandboxStore.ts";
 import {
+  buildCiRunnerWorkspaceInitScript,
   buildSandboxBaseSnapshotBakeScript,
   buildSandboxBootstrapScript,
   httpToWsBaseUrl,
@@ -63,7 +66,11 @@ import {
   T3_SANDBOX_PORT,
 } from "./sandboxBootstrap.ts";
 import { normalizeSandboxRepoUrl, resolveSandboxGithubToken } from "./sandboxGithubAuth.ts";
-import type { SandboxDriver } from "./SandboxDriver.ts";
+import type {
+  SandboxDriver,
+  SandboxDriverExecInput,
+  SandboxDriverExecResult,
+} from "./SandboxDriver.ts";
 
 function mergeRedactedSecret(
   candidate: SandboxProviderConfig,
@@ -153,6 +160,23 @@ export class SandboxOrchestratorService extends Context.Service<
     readonly testProvider: (
       input: SandboxTestProviderInput,
     ) => Effect.Effect<SandboxTestProviderResult, SandboxError>;
+    /** Provisions a lightweight headless CI runner VM (`skipBootstrap: true`, no `t3 serve`). */
+    readonly createCiRunner: (input: {
+      readonly threadId: ThreadId;
+      readonly providerId?: SandboxProviderId | undefined;
+      readonly projectId?: ProjectId | undefined;
+      readonly projectTitle?: string | undefined;
+      readonly repoUrl?: string | undefined;
+      readonly branch?: string | undefined;
+      readonly spec?: SandboxSpec | undefined;
+      readonly sourceCwd?: string | undefined;
+    }) => Effect.Effect<{ readonly sandbox: ManagedSandbox }, SandboxError>;
+    /** Executes a shell script inside an existing managed sandbox via its driver's `exec` method. */
+    readonly execInSandbox: (input: {
+      readonly sandboxId: SandboxId;
+      readonly script: string;
+      readonly timeoutMs?: number | undefined;
+    }) => Effect.Effect<SandboxDriverExecResult, SandboxError>;
   }
 >()("t3/sandbox/SandboxOrchestratorService") {}
 
@@ -678,6 +702,24 @@ const make = Effect.gen(function* () {
       });
     }
     const { provider, settings } = yield* resolveProvider("resume", existing.providerId);
+    const driver = yield* buildDriver(provider);
+
+    if (existing.role === "ci-runner") {
+      const resumed = yield* driver.resume(existing.externalId);
+      const updatedAt = yield* nowIso;
+      const next: ManagedSandbox = {
+        ...existing,
+        externalId: resumed.externalId,
+        status: resumed.status,
+        endpointUrl: resumed.endpointUrl ?? existing.endpointUrl,
+        snapshotId: resumed.snapshotId ?? existing.snapshotId,
+        errorMessage: null,
+        updatedAt,
+        lastActiveAt: resumed.status === "running" ? updatedAt : existing.lastActiveAt,
+      };
+      yield* store.upsert(next).pipe(Effect.mapError(mapStoreError("resume")));
+      return { sandbox: next, connection: null };
+    }
 
     const bootstrapToken = yield* generateBootstrapToken;
     const forwardedEnvVars = yield* resolveForwardedCredentials(
@@ -697,7 +739,6 @@ const make = Effect.gen(function* () {
       envVars: runtimeEnvVars,
       ingressMode: existing.spec.ingressMode ?? provider.defaultIngressMode,
     });
-    const driver = yield* buildDriver(provider);
     const resumed = yield* driver.resume(existing.externalId, {
       t3Port: T3_SANDBOX_PORT,
       bootstrapScript,
@@ -998,6 +1039,232 @@ const make = Effect.gen(function* () {
     };
   });
 
+  const createCiRunner = Effect.fn("SandboxOrchestratorService.createCiRunner")(function* (input: {
+    readonly threadId: ThreadId;
+    readonly providerId?: SandboxProviderId | undefined;
+    readonly projectId?: ProjectId | undefined;
+    readonly projectTitle?: string | undefined;
+    readonly repoUrl?: string | undefined;
+    readonly branch?: string | undefined;
+    readonly spec?: SandboxSpec | undefined;
+    readonly sourceCwd?: string | undefined;
+  }): Effect.fn.Return<{ readonly sandbox: ManagedSandbox }, SandboxError> {
+    const { provider, settings } = yield* resolveProvider("create", input.providerId);
+    const rawId = (yield* random.uuidV4()).replaceAll("-", "");
+    const sandboxId = `ci-${rawId.slice(0, 16)}` as SandboxId;
+    const createdAt = yield* nowIso;
+
+    const handoff = input.sourceCwd
+      ? yield* packLocalHandoff(sandboxId, input.sourceCwd).pipe(Effect.orElseSucceed(() => null))
+      : null;
+
+    const effectiveRepoUrl = normalizeSandboxRepoUrl(
+      input.repoUrl ?? handoff?.baseRemoteUrl ?? undefined,
+    );
+    const effectiveBranch = input.branch ?? handoff?.branch ?? undefined;
+
+    const baseSnapshotOpt =
+      input.spec?.snapshotId !== undefined
+        ? Option.none()
+        : yield* store
+            .findBaseSnapshot({
+              providerId: provider.id,
+              projectId: input.projectId,
+              repoUrl: effectiveRepoUrl,
+            })
+            .pipe(Effect.mapError(mapStoreError("create")));
+
+    const defaultSnapshotId = Option.match(baseSnapshotOpt, {
+      onNone: () => provider.defaultSnapshotId,
+      onSome: (snap) => snap.snapshotId,
+    });
+
+    const resolvedSpec = resolveSandboxSpec(input.spec ?? settings.defaultSandboxSpec, {
+      spec: provider.defaultSpec,
+      ...(provider.defaultRegion ? { region: provider.defaultRegion } : {}),
+      ...(defaultSnapshotId ? { snapshotId: defaultSnapshotId } : {}),
+      ...(provider.defaultIngressMode ? { ingressMode: provider.defaultIngressMode } : {}),
+      idleSleepMinutes: Math.min(provider.defaultIdleSleepMinutes, 5),
+      maxLifetimeMinutes: provider.maxLifetimeMinutes,
+    });
+
+    const effectiveSnapshotId =
+      input.spec?.snapshotId ??
+      (Option.isSome(baseSnapshotOpt) ? baseSnapshotOpt.value.snapshotId : resolvedSpec.snapshotId);
+    const finalSpec = {
+      ...resolvedSpec,
+      snapshotId: effectiveSnapshotId,
+    };
+
+    const initialRecord: ManagedSandbox = {
+      sandboxId,
+      providerId: provider.id,
+      providerKind: provider.kind,
+      providerLabel: provider.label,
+      externalId: null,
+      environmentId: null,
+      projectId: input.projectId ?? null,
+      projectTitle: input.projectTitle ?? null,
+      repoUrl: effectiveRepoUrl ?? null,
+      branch: effectiveBranch ?? null,
+      threadId: input.threadId,
+      role: "ci-runner",
+      status: "creating",
+      endpointUrl: null,
+      spec: {
+        preset: finalSpec.preset,
+        vcpus: finalSpec.vcpus,
+        memoryMb: finalSpec.memoryMb,
+        diskGb: finalSpec.diskGb,
+        ...(finalSpec.region ? { region: finalSpec.region } : {}),
+        ...(finalSpec.snapshotId ? { snapshotId: finalSpec.snapshotId } : {}),
+        persistent: finalSpec.persistent,
+        idleSleepMinutes: finalSpec.idleSleepMinutes,
+        maxLifetimeMinutes: finalSpec.maxLifetimeMinutes,
+        destroyOnSettle: finalSpec.destroyOnSettle,
+        ...(finalSpec.envVars.length > 0 ? { envVars: [...finalSpec.envVars] } : {}),
+      },
+      snapshotId: finalSpec.snapshotId ?? null,
+      errorMessage: null,
+      createdAt,
+      updatedAt: createdAt,
+      lastActiveAt: null,
+    };
+
+    yield* store.upsert(initialRecord).pipe(Effect.mapError(mapStoreError("create")));
+
+    const forwardedEnvVars = yield* resolveForwardedCredentials(
+      provider,
+      settings,
+      effectiveRepoUrl,
+    );
+    const runtimeEnvVars = mergeSandboxEnvVars(forwardedEnvVars, finalSpec.envVars);
+    const driver = yield* buildDriver(provider);
+    if (!driver.exec) {
+      return yield* new SandboxError({
+        operation: "create",
+        code: "unsupported",
+        detail: `Sandbox provider "${provider.label}" does not support CI command execution.`,
+      });
+    }
+
+    const label = `${input.projectTitle ?? provider.label} CI (${sandboxId.slice(0, 9)})`;
+    const created = yield* driver
+      .create({
+        sandboxId,
+        label,
+        spec: finalSpec,
+        repoUrl: effectiveRepoUrl,
+        branch: effectiveBranch,
+        t3Port: T3_SANDBOX_PORT,
+        bootstrapScript: "",
+        bootstrapToken: "",
+        skipBootstrap: true,
+        secretValues: forwardedEnvVars.map((entry) => entry.value),
+        handoff: handoff?.payload,
+      })
+      .pipe(
+        Effect.tapError((error) =>
+          nowIso.pipe(
+            Effect.flatMap((failedAt) =>
+              store.upsert({
+                ...initialRecord,
+                status: "error",
+                errorMessage: error.detail,
+                updatedAt: failedAt,
+              }),
+            ),
+            Effect.ignore,
+          ),
+        ),
+      );
+
+    const initScript = buildCiRunnerWorkspaceInitScript({
+      repoUrl: effectiveRepoUrl,
+      branch: effectiveBranch,
+      envVars: runtimeEnvVars,
+      handoff: handoff?.payload,
+    });
+
+    const initResult = yield* driver.exec(created.externalId, {
+      script: initScript,
+      timeoutMs: 180_000,
+    });
+    if (initResult.exitCode !== 0) {
+      const detail = (initResult.stderr || initResult.stdout || "Workspace init failed.")
+        .trim()
+        .slice(0, 300);
+      const failedAt = yield* nowIso;
+      yield* store
+        .upsert({
+          ...initialRecord,
+          externalId: created.externalId,
+          status: "error",
+          errorMessage: detail,
+          updatedAt: failedAt,
+        })
+        .pipe(Effect.ignore);
+      return yield* new SandboxError({
+        operation: "create",
+        code: "bootstrap_failed",
+        detail: `Failed to initialize CI runner workspace: ${detail}`,
+      });
+    }
+
+    const updatedAt = yield* nowIso;
+    const finalized: ManagedSandbox = {
+      ...initialRecord,
+      externalId: created.externalId,
+      status: "running",
+      endpointUrl: created.endpointUrl,
+      snapshotId: created.snapshotId ?? initialRecord.snapshotId,
+      errorMessage: null,
+      updatedAt,
+      lastActiveAt: updatedAt,
+    };
+    yield* store.upsert(finalized).pipe(Effect.mapError(mapStoreError("create")));
+    return { sandbox: finalized };
+  });
+
+  const execInSandbox = Effect.fn("SandboxOrchestratorService.execInSandbox")(function* (input: {
+    readonly sandboxId: SandboxId;
+    readonly script: string;
+    readonly timeoutMs?: number | undefined;
+  }): Effect.fn.Return<SandboxDriverExecResult, SandboxError> {
+    const existing = yield* requireSandbox("exec", input.sandboxId);
+    if (!existing.externalId) {
+      return yield* new SandboxError({
+        operation: "exec",
+        code: "invalid_state",
+        detail: `Cloud sandbox "${input.sandboxId}" has no provider instance to execute on.`,
+      });
+    }
+    const { provider } = yield* resolveProvider("exec", existing.providerId);
+    const driver = yield* buildDriver(provider);
+    if (!driver.exec) {
+      return yield* new SandboxError({
+        operation: "exec",
+        code: "unsupported",
+        detail: `Sandbox provider "${provider.label}" does not support remote exec.`,
+      });
+    }
+    const execInput: SandboxDriverExecInput = {
+      script: input.script,
+      ...(input.timeoutMs !== undefined ? { timeoutMs: input.timeoutMs } : {}),
+    };
+    const result = yield* driver.exec(existing.externalId, execInput);
+    const updatedAt = yield* nowIso;
+    yield* store
+      .upsert({
+        ...existing,
+        status: "running",
+        updatedAt,
+        lastActiveAt: updatedAt,
+      })
+      .pipe(Effect.ignore);
+    return result;
+  });
+
   return SandboxOrchestratorService.of({
     list,
     create,
@@ -1010,6 +1277,8 @@ const make = Effect.gen(function* () {
     bakeBaseSnapshot,
     reconcile,
     testProvider,
+    createCiRunner,
+    execInSandbox,
   });
 });
 

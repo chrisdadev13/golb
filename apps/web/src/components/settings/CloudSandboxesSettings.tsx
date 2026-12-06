@@ -607,6 +607,11 @@ export function CloudSandboxesSettings() {
                           <span className="truncate text-sm font-medium">
                             {sandbox.projectTitle ?? sandbox.sandboxId}
                           </span>
+                          {sandbox.role === "ci-runner" ? (
+                            <Badge variant="outline" size="sm">
+                              <T>CI runner</T>
+                            </Badge>
+                          ) : null}
                           <Badge variant={statusBadgeVariant(sandbox.status)} size="sm">
                             {sandbox.status}
                           </Badge>

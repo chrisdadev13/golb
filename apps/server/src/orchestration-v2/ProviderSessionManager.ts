@@ -56,6 +56,8 @@ import {
 import { ProviderWorkspaceMissingError } from "../provider/Errors.ts";
 import * as ProviderInstallationGate from "../provider/ProviderInstallationGate.ts";
 import * as ProjectService from "../project/ProjectService.ts";
+import { buildCiHookEnvironment } from "../sandbox/CiHookShim.ts";
+import * as CiRunnerService from "../sandbox/CiRunnerService.ts";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import {
   EMPTY_MCP_PROVIDER_SESSION_TOOLS,
@@ -701,6 +703,7 @@ export const layerWithOptions = (
       const isMcpCredentialReserved = (threadId: ThreadId, mcpCredentialId: string) =>
         (mcpCredentialReservations.get(mcpReservationKey(threadId, mcpCredentialId)) ?? 0) > 0;
       const mcpGateway = yield* Effect.serviceOption(McpGateway.McpGateway);
+      const ciRunner = yield* Effect.serviceOption(CiRunnerService.CiRunnerService);
       const mcpGatewayEnabled = Option.isNone(serverSettings)
         ? Effect.succeed(false)
         : serverSettings.value.getSettings.pipe(
@@ -757,11 +760,36 @@ export const layerWithOptions = (
                   device: deviceToolsAvailable,
                   tools,
                 } = yield* agentAccessSettings(threadId);
+                const ciPolicy = Option.isSome(ciRunner)
+                  ? yield* ciRunner.value.getCiModePolicy(threadId)
+                  : { enabled: false, strictLocalGuard: false };
                 const capabilities = new Set<
                   import("../mcp/McpInvocationContext.ts").McpCapability
                 >(["orchestration", "worktree", "pull-requests", "issues"]);
                 if (browserToolsAvailable) capabilities.add("preview");
                 if (deviceToolsAvailable) capabilities.add("device");
+                if (ciPolicy.enabled) capabilities.add("ci-runner");
+                // Shares the enclosing prepareMcpSession span.
+                const buildCiSessionExtras = Effect.fnUntraced(function* (credentialConfig: {
+                  readonly endpoint: string;
+                  readonly authorizationHeader: string;
+                }) {
+                  if (!ciPolicy.enabled || Option.isNone(ciRunner)) {
+                    return {};
+                  }
+                  const hooksDir = yield* ciRunner.value.ensureHookShimDir();
+                  const hookEndpoint = URL.canParse(credentialConfig.endpoint)
+                    ? new URL("/api/ci/run-hook", credentialConfig.endpoint).toString()
+                    : `${credentialConfig.endpoint.replace(/\/mcp\/?$/, "")}/api/ci/run-hook`;
+                  return {
+                    ciHookEnvironment: buildCiHookEnvironment({
+                      hooksDir,
+                      hookEndpoint,
+                      authorizationHeader: credentialConfig.authorizationHeader,
+                    }),
+                    ciStrictLocalGuard: ciPolicy.strictLocalGuard,
+                  };
+                });
                 const backgroundWait = yield* registry.get(providerInstanceId).pipe(
                   Effect.flatMap((adapter) => adapter.getCapabilities()),
                   Effect.map((adapter) => adapter.tools.supportsBackgroundWait === true),
@@ -795,6 +823,7 @@ export const layerWithOptions = (
                     resolved.thread.providerInstanceId === providerInstanceId &&
                     resolved.capabilities.has("preview") === browserToolsAvailable &&
                     resolved.capabilities.has("device") === deviceToolsAvailable &&
+                    resolved.capabilities.has("ci-runner") === ciPolicy.enabled &&
                     // A failed capability read cannot tell that the live credential is wrong.
                     (Option.isNone(backgroundWait) ||
                       resolved.capabilities.has("background-wait") === backgroundWait.value) &&
@@ -806,8 +835,15 @@ export const layerWithOptions = (
                     // secret store, so an interruption before the caller gets the credential
                     // releases the reservation, as during resolution.
                     yield* Effect.gen(function* () {
+                      const ciExtras = yield* buildCiSessionExtras(existing);
+                      const {
+                        ciHookEnvironment: _prevCiEnv,
+                        ciStrictLocalGuard: _prevCiGuard,
+                        ...existingBase
+                      } = existing;
                       yield* mcpSessions.set({
-                        ...existing,
+                        ...existingBase,
+                        ...ciExtras,
                         ...gatewaySignInRequiredFor(threadId),
                         tools: yield* routeThroughGateway(
                           threadId,
@@ -846,8 +882,10 @@ export const layerWithOptions = (
                   capabilities,
                   subagent,
                 });
+                const ciExtras = yield* buildCiSessionExtras(credential.config);
                 yield* mcpSessions.set({
                   ...credential.config,
+                  ...ciExtras,
                   ...gatewaySignInRequiredFor(threadId),
                   tools: yield* routeThroughGateway(
                     threadId,

@@ -457,6 +457,12 @@ import {
   SandboxSnapshotResult,
   SandboxTestProviderInput,
   SandboxTestProviderResult,
+  SandboxGetThreadCiModeInput,
+  SandboxGetThreadCiModeResult,
+  SandboxSetThreadCiModeInput,
+  SandboxSetThreadCiModeResult,
+  SandboxCiExecInput,
+  SandboxCiExecResult,
 } from "./sandbox.ts";
 import { UsagePricing, UsageReadError, UsageSummary, UsageSummaryInput } from "./usage.ts";
 import {
@@ -650,6 +656,9 @@ export const WS_METHODS = {
   sandboxBakeBaseSnapshot: "sandbox.bakeBaseSnapshot",
   sandboxReconcile: "sandbox.reconcile",
   sandboxTestProvider: "sandbox.testProvider",
+  sandboxGetThreadCiMode: "sandbox.getThreadCiMode",
+  sandboxSetThreadCiMode: "sandbox.setThreadCiMode",
+  sandboxCiExec: "sandbox.ciExec",
 
   serverProbe: "server.probe",
   serverGetConfig: "server.getConfig",
@@ -2381,6 +2390,24 @@ const WsSandboxTestProviderRpc = Rpc.make(WS_METHODS.sandboxTestProvider, {
   error: Schema.Union([SandboxError, EnvironmentAuthorizationError]),
 });
 
+const WsSandboxGetThreadCiModeRpc = Rpc.make(WS_METHODS.sandboxGetThreadCiMode, {
+  payload: SandboxGetThreadCiModeInput,
+  success: SandboxGetThreadCiModeResult,
+  error: Schema.Union([SandboxError, EnvironmentAuthorizationError]),
+});
+
+const WsSandboxSetThreadCiModeRpc = Rpc.make(WS_METHODS.sandboxSetThreadCiMode, {
+  payload: SandboxSetThreadCiModeInput,
+  success: SandboxSetThreadCiModeResult,
+  error: Schema.Union([SandboxError, EnvironmentAuthorizationError]),
+});
+
+const WsSandboxCiExecRpc = Rpc.make(WS_METHODS.sandboxCiExec, {
+  payload: SandboxCiExecInput,
+  success: SandboxCiExecResult,
+  error: Schema.Union([SandboxError, EnvironmentAuthorizationError]),
+});
+
 const WsOrchestrationV2DispatchCommandRpc = Rpc.make(ORCHESTRATION_V2_WS_METHODS.dispatchCommand, {
   payload: OrchestrationV2RpcSchemas.dispatchCommand.input,
   success: OrchestrationV2RpcSchemas.dispatchCommand.output,
@@ -3016,6 +3043,9 @@ export const WsRpcGroup = RpcGroup.make(
   WsSandboxBakeBaseSnapshotRpc,
   WsSandboxReconcileRpc,
   WsSandboxTestProviderRpc,
+  WsSandboxGetThreadCiModeRpc,
+  WsSandboxSetThreadCiModeRpc,
+  WsSandboxCiExecRpc,
   WsSubscribeServerConfigRpc,
   WsSubscribeServerLifecycleRpc,
   WsSubscribeAuthAccessRpc,

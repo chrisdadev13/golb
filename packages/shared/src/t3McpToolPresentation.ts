@@ -485,6 +485,8 @@ const T3_MCP_TOOLS: Readonly<Record<string, T3McpToolDefinition>> = {
     ["Destroy", "Destroying", "Destroyed", "a cloud sandbox"],
     "environment-unlink",
   ),
+  t3_ci_run: tool(["Run", "Running", "Ran", "in cloud CI"], "environment-update"),
+  t3_ci_status: tool(["Check", "Checking", "Checked", "cloud CI status"], "environment-links"),
 };
 
 export const T3_MCP_TOOL_NAMES: ReadonlySet<string> = new Set(Object.keys(T3_MCP_TOOLS));

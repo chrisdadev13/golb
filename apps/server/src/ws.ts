@@ -223,6 +223,7 @@ import { withSocketHeartbeat } from "./socketHeartbeat.ts";
 import * as ServerBrowser from "./preview/ServerBrowser.ts";
 import * as DeviceService from "./device/DeviceService.ts";
 import * as SandboxOrchestratorService from "./sandbox/SandboxOrchestratorService.ts";
+import * as CiRunnerService from "./sandbox/CiRunnerService.ts";
 import { remoteSshDeviceHosts } from "./device/localSshDeviceHost.ts";
 import * as PreviewManager from "./preview/Manager.ts";
 import { issueAssetUrl } from "./assets/AssetAccess.ts";
@@ -1619,6 +1620,7 @@ export const layerWsRpc = (
       const pullRequestSync = yield* PullRequestSyncReactor.PullRequestSyncReactor;
       const deviceService = yield* DeviceService.DeviceService;
       const sandboxOrchestrator = yield* SandboxOrchestratorService.SandboxOrchestratorService;
+      const ciRunner = yield* CiRunnerService.CiRunnerService;
       const deviceHostContext =
         yield* Effect.context<Effect.Services<ReturnType<typeof remoteSshDeviceHosts>>>();
       const orchestrationEngine = yield* Orchestrator.OrchestratorV2;
@@ -3766,6 +3768,9 @@ export const layerWsRpc = (
           sandboxOrchestrator.bakeBaseSnapshot(input),
         [WS_METHODS.sandboxReconcile]: (input) => sandboxOrchestrator.reconcile(input),
         [WS_METHODS.sandboxTestProvider]: (input) => sandboxOrchestrator.testProvider(input),
+        [WS_METHODS.sandboxGetThreadCiMode]: (input) => ciRunner.getThreadCiMode(input),
+        [WS_METHODS.sandboxSetThreadCiMode]: (input) => ciRunner.setThreadCiMode(input),
+        [WS_METHODS.sandboxCiExec]: (input) => ciRunner.execForThread(input),
         [WS_METHODS.previewStopLocalServer]: (input) => portDiscovery.stopServer(input),
         [WS_METHODS.subscribeDiscoveredLocalServers]: (input) =>
           Stream.callback<DiscoveredLocalServerList>((queue) =>

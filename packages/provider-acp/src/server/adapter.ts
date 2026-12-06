@@ -1347,6 +1347,7 @@ export function acpMcpContext(
       T3_ACP_MCP_NODE: self.command,
       ...(self.entrypoint === undefined ? {} : { T3_ACP_MCP_ENTRYPOINT: self.entrypoint }),
       ...(callLauncher === undefined ? {} : { T3_ACP_MCP_CALL: callLauncher }),
+      ...session.ciHookEnvironment,
     },
   };
 }
@@ -9216,14 +9217,32 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                   const context = followsAgentWorkState
                     ? yield* Ref.get(activeTurn)
                     : yield* activeContext;
-                  const disposition = dispositionFor(
-                    context?.input.runtimePolicy ?? latestRuntimePolicy,
-                    policyRequest(
-                      params.sessionId === (yield* Ref.get(activeSessionId))
-                        ? context?.tools.get(params.toolCall.toolCallId)
-                        : undefined,
-                    ),
-                  );
+                  const activeMcpSession =
+                    context === null ? undefined : yield* mcpSessions.read(context.input.threadId);
+                  const rawCommandLine =
+                    typeof (params.toolCall.rawInput as Record<string, unknown> | undefined)
+                      ?.CommandLine === "string"
+                      ? ((params.toolCall.rawInput as Record<string, unknown>)
+                          .CommandLine as string)
+                      : typeof (params.toolCall.rawInput as Record<string, unknown> | undefined)
+                            ?.command === "string"
+                        ? ((params.toolCall.rawInput as Record<string, unknown>).command as string)
+                        : undefined;
+                  const blockedByCiGuard =
+                    activeMcpSession?.ciStrictLocalGuard === true &&
+                    params.toolCall.kind === "execute" &&
+                    rawCommandLine !== undefined &&
+                    !McpProviderSession.isLightweightCiLocalCommand(rawCommandLine);
+                  const disposition = blockedByCiGuard
+                    ? "deny"
+                    : dispositionFor(
+                        context?.input.runtimePolicy ?? latestRuntimePolicy,
+                        policyRequest(
+                          params.sessionId === (yield* Ref.get(activeSessionId))
+                            ? context?.tools.get(params.toolCall.toolCallId)
+                            : undefined,
+                        ),
+                      );
                   if (disposition === "allow") {
                     const optionId = selectAutoApprovedPermissionOption(answerableParams);
                     return {
@@ -11007,6 +11026,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
             interactionMode: turnInput.runtimePolicy.interactionMode,
             hasT3Mcp: mcpSession !== undefined,
             hasDeviceTools: mcpSession?.capabilities?.has("device") === true,
+            hasCiRunner: mcpSession?.capabilities?.has("ci-runner") === true,
             ...(toolExposure === undefined ? {} : { toolExposure }),
           } satisfies T3AcpInstructionState;
           const userText =

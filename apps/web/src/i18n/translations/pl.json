@@ -7211,8 +7211,46 @@
     },
     "\""
   ],
+  "85d05a42214cd9bc": "Could not update CI Mode",
   "12e35e5a378df62f": "Could not bake base snapshot",
   "ee2c801d49dd6cdb": "Base snapshot ready",
+  "e60b9a846520b3fb": "Could not pause CI runner",
+  "a2f7d8ea467d46ba": "Could not destroy CI runner",
+  "2bdcfa82d3fdfb15": ["CI Mode on · ", ["provider"], " (", ["vcpus"], " vCPU)"],
+  "c346f094ccb9d7ae": "CI Mode on",
+  "61b94e6266a66a40": "CI Mode · Run builds, tests & git hooks in the cloud",
+  "0554094c75ff286e": "CI Mode",
+  "c062b5f804b60565": "CI · Running",
+  "526b69581e8b57aa": "CI · Sleeping",
+  "721db03607aeb4e8": "CI Mode",
+  "df70e90bdb3c2adc": "CI",
+  "d02d3885b7326a98": "On",
+  "bc002a7e685d2734": "Keep code and agent local; offload tests, builds, and git hooks to a cloud runner.",
+  "8a135e63b19b5636": "Settings",
+  "d032105f9712d6db": "Enable cloud CI runner",
+  "06057252f951c3da": "Runner provider",
+  "d7f5e0987d8601a8": "Redirect heavy local commands",
+  "d8388c64527fe504": "Allows local git/search commands while blocking heavy builds or test runners from running on your machine.",
+  "bade9a01462e73bb": [
+    "Base snapshot ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "3dd5fc82a3e357ed": "No base snapshot yet",
+  "83daddc7e1576253": "Baking…",
+  "a2a8d60f52d36f2b": "Re-bake",
+  "a01cd83603fff096": "Utwórz",
+  "a635c68774e2eaed": [
+    "Runner: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "a2bf1741b07701ca": "Runner boots lazily on first CI command",
+  "6848686ec40ee487": "Pause",
   "9c1c04101695bc36": [["provider"], " · ", ["vcpus"], " vCPU"],
   "bcd20dcd9b550324": "Opcje maszyny w chmurze",
   "24e09759011b3a12": [
@@ -7236,7 +7274,6 @@
   ],
   "46ae487e6550f268": "Nowa maszyna w chmurze",
   "73dcd7aba031d51e": "Uruchamia nową maszynę dla tego wątku przy wysłaniu.",
-  "8a135e63b19b5636": "Settings",
   "2c9f15303f6643dd": "Dostawca",
   "03c5955b422faf6a": "Credential forwarding off · public repos only",
   "df0b13d74a5eae90": "Enable",
@@ -7255,17 +7292,7 @@
   "ec321402cb96e178": "Clones from GitHub",
   "2af8a808247f2269": "Include unpushed local edits",
   "2961b39b200056b7": "Bundles local commits & edits up to 2 MiB on top of the clone. Push larger changes to GitHub instead.",
-  "bade9a01462e73bb": [
-    "Base snapshot ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "8f4a7e2ebc24bd47": "No project base snapshot yet",
-  "83daddc7e1576253": "Baking…",
-  "a2a8d60f52d36f2b": "Re-bake",
-  "a01cd83603fff096": "Utwórz",
   "d4b2f7ee5a355f8b": "Workspace",
   "52fe31800606ec22": "Dodaj na innym komputerze",
   "73aa44f35aa128cb": "Spostrzeżenie",
@@ -17993,6 +18020,7 @@
   "24ff6e2760fd26d8": "Sync",
   "989b65cb11eb5700": "Loading cloud machines…",
   "604ddb719730779e": "No active machines or saved snapshots yet.",
+  "57a5dbadaa504e80": "CI runner",
   "99327116722f324d": [
     {
       "i": 1,
@@ -18006,7 +18034,6 @@
     },
     " GB RAM"
   ],
-  "6848686ec40ee487": "Pause",
   "01b216e751886bce": "Snapshot",
   "5c3e33c17a1c7cf2": "Obudź",
   "43b533cf551955cc": "Choose a cloud provider to run agent sandboxes",

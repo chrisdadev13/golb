@@ -115,6 +115,7 @@ import {
   registerSandboxConnectionCommand,
   sandboxEnvironment,
   useCloudLaunchProgressStore,
+  useDraftCiModeStore,
   useDraftCloudTargetStore,
   waitForSandboxEnvironmentConnected,
 } from "../../state/sandbox";
@@ -428,6 +429,9 @@ export function useComposerSend(input: ComposerSendInput) {
   });
   const listSandboxes = useAtomCommand(sandboxEnvironment.list, { reportFailure: false });
   const createSandbox = useAtomCommand(sandboxEnvironment.create, { reportFailure: false });
+  const setThreadCiMode = useAtomCommand(sandboxEnvironment.setThreadCiMode, {
+    reportFailure: false,
+  });
   const resumeSandbox = useAtomCommand(sandboxEnvironment.resume, { reportFailure: false });
   const registerSandboxConnection = useAtomCommand(registerSandboxConnectionCommand, {
     reportFailure: false,
@@ -1929,6 +1933,28 @@ export function useComposerSend(input: ComposerSendInput) {
           )
         : null;
       if (backgroundThreadRef) beginBackgroundDraftSubmissionByRef(backgroundThreadRef);
+      if (isLocalDraftThread && validSandboxProviderIds !== null) {
+        const armedCiTarget = useDraftCiModeStore
+          .getState()
+          .resolveTarget(
+            draftCloudTargetKey,
+            cloudProjectDefaultKey(environmentId, activeProject.id),
+            validSandboxProviderIds,
+          );
+        if (armedCiTarget !== null) {
+          await setThreadCiMode({
+            environmentId,
+            input: {
+              threadId: threadIdForSend,
+              enabled: true,
+              providerId: armedCiTarget.providerId,
+              ...(armedCiTarget.spec ? { spec: armedCiTarget.spec } : {}),
+              strictLocalGuard: armedCiTarget.strictLocalGuard,
+            },
+          });
+          useDraftCiModeStore.getState().clearTarget(draftCloudTargetKey);
+        }
+      }
       const startPromise = startThreadTurn({
         environmentId,
         input: {
