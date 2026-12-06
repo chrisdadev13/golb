@@ -4113,7 +4113,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               data-chat-composer-controls="footer"
               data-chat-composer-footer-controls="true"
               className={cn(
-                "relative -ms-2 flex min-w-0 flex-1 items-center justify-start gap-1",
+                "relative flex min-w-0 flex-1 items-center justify-start gap-1",
                 dictationTakesFooter && "hidden",
               )}
             >
