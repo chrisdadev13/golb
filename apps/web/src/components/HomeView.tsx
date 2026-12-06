@@ -147,8 +147,8 @@ export function HomeView() {
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background">
         {isElectron ? <WorkspacePageHeader electron /> : null}
         <ScrollArea className="min-h-0 flex-1">
-          <div className="mx-auto w-full max-w-4xl px-6 py-10 sm:px-10 md:pt-16">
-            <div className="grid grid-cols-1 items-start gap-8 md:grid-cols-[200px_minmax(0,1fr)] md:gap-12">
+          <div className="mx-auto w-full max-w-7xl px-6 py-10 sm:px-10 md:pt-16">
+            <div className="grid grid-cols-1 items-start gap-8 md:grid-cols-[240px_minmax(0,1fr)] md:gap-12 lg:grid-cols-[280px_minmax(0,1fr)] lg:gap-14">
               <aside aria-label={gt`Projects and shortcuts`} className="min-w-0 md:pt-15">
                 <div className="mb-2 flex items-center justify-between px-2">
                   <h2 className="text-xs font-medium text-muted-foreground">
