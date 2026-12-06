@@ -92,9 +92,19 @@ export interface TerminalStatusIndicator {
 
 export type ThreadPr = VcsStatusResult["pr"];
 
+export interface LinkedThreadPullRequestReadiness {
+  readonly state: PullRequestSummary["state"];
+  readonly isDraft: boolean;
+  readonly mergeability?: PullRequestSummary["mergeability"] | undefined;
+  readonly rebaseRequired?: PullRequestSummary["rebaseRequired"] | undefined;
+  readonly checksState?: PullRequestSummary["checksState"] | undefined;
+  readonly reviewDecision?: PullRequestSummary["reviewDecision"] | undefined;
+}
+
 export interface LinkedThreadPullRequestStatus {
   readonly pr: NonNullable<ThreadPr>;
   readonly sourceControlProvider: NonNullable<VcsStatusResult["sourceControlProvider"]>;
+  readonly readiness?: LinkedThreadPullRequestReadiness | undefined;
 }
 
 export function useLinkedThreadPullRequestWithSupport(
@@ -149,6 +159,14 @@ function summaryStatus(detail: PullRequestSummary): LinkedThreadPullRequestStatu
       kind: detail.provider,
       name: sourceControlClients.get(detail.provider).label,
       baseUrl: "",
+    },
+    readiness: {
+      state: detail.state,
+      isDraft: detail.isDraft === true,
+      mergeability: detail.mergeability,
+      rebaseRequired: detail.rebaseRequired,
+      checksState: detail.checksState,
+      reviewDecision: detail.reviewDecision,
     },
   };
 }
@@ -239,6 +257,14 @@ function linkedPullRequestSnapshotStatus(
       ...(snapshot.updatedAt === null ? {} : { updatedAt: snapshot.updatedAt }),
     },
     sourceControlProvider: { kind, name: kind, baseUrl: "" },
+    readiness: {
+      state: snapshot.state,
+      isDraft: snapshot.isDraft,
+      mergeability: snapshot.mergeability,
+      rebaseRequired: snapshot.rebaseRequired,
+      checksState: snapshot.checksState,
+      reviewDecision: snapshot.reviewDecision,
+    },
   };
 }
 

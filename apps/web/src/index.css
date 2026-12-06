@@ -639,36 +639,30 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   0% {
     opacity: 1;
   }
-  42.8571% {
-    opacity: 0.23;
+  40% {
+    opacity: 0.24;
   }
   100% {
-    opacity: 0.23;
+    opacity: 0.24;
   }
 }
 
 @utility visible-animate-working-grid {
   & > path {
-    animation: working-grid-diagonal 1120ms step-end infinite;
+    animation: working-grid-diagonal 900ms step-end infinite;
     animation-play-state: var(--visible-animation-state, paused);
   }
   & > path:nth-child(2) {
-    animation-delay: -160ms;
+    animation-delay: -180ms;
   }
   & > path:nth-child(3) {
-    animation-delay: -320ms;
+    animation-delay: -360ms;
   }
   & > path:nth-child(4) {
-    animation-delay: -480ms;
+    animation-delay: -540ms;
   }
   & > path:nth-child(5) {
-    animation-delay: -640ms;
-  }
-  & > path:nth-child(6) {
-    animation-delay: -800ms;
-  }
-  & > path:nth-child(7) {
-    animation-delay: -960ms;
+    animation-delay: -720ms;
   }
 
   @media (prefers-reduced-motion: reduce) {

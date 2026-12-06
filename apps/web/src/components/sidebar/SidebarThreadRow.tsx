@@ -153,7 +153,10 @@ import { observeVisibleAnimation } from "~/lib/visibleAnimation";
 import { useThreadHasUnsentDraft } from "../../composerDraftStore";
 import { ThreadDetailsIssueRows } from "../chat/ThreadDetailsIssueRows";
 import { IssueGlyph, issueStatePresentation } from "../issue/issuePresentation";
-import { sidebarThreadStatusGrids } from "./sidebarThreadStatusGrids";
+import {
+  resolveParkedPullRequestStatus,
+  sidebarThreadStatusGrids,
+} from "./sidebarThreadStatusGrids";
 import { useThreadIntentPrefetch } from "./useThreadIntentPrefetch";
 
 // The fields thread rows show. Provider status pushes refresh `checkedAt`,
@@ -882,13 +885,20 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     wokeAtDate !== null &&
     (lastVisitedDate === null || lastVisitedDate < wokeAtDate) &&
     thread.settledOverride !== "settled";
-  const shouldRecede = shouldRecedeThreadListRow({
-    status,
-    isUnread,
-    isWoke,
-    isActive: props.isActive,
-    isSelected,
-  });
+  const parkedPrStatus =
+    variantAction === "settle" && !pendingSync && status === "ready" && !isUnread && !isWoke
+      ? resolveParkedPullRequestStatus(linkedPullRequestStatus?.readiness)
+      : null;
+  const shouldRecede =
+    parkedPrStatus !== "ready" &&
+    parkedPrStatus !== "blocked" &&
+    shouldRecedeThreadListRow({
+      status,
+      isUnread,
+      isWoke,
+      isActive: props.isActive,
+      isSelected,
+    });
   const isWokeStatus = status === "ready" && isWoke;
   const rowStatus = (() => {
     switch (status) {
@@ -950,9 +960,20 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     }
   })();
 
+  const parkedPrGrid =
+    parkedPrStatus === "ready"
+      ? sidebarThreadStatusGrids.prReady
+      : parkedPrStatus === "blocked"
+        ? sidebarThreadStatusGrids.prBlocked
+        : parkedPrStatus === "merged"
+          ? sidebarThreadStatusGrids.prMerged
+          : parkedPrStatus === "open"
+            ? sidebarThreadStatusGrids.prOpen
+            : null;
+
   const statusGrid = pendingSync
     ? sidebarThreadStatusGrids.attention
-    : (rowStatus?.grid ?? sidebarThreadStatusGrids.idle);
+    : (rowStatus?.grid ?? parkedPrGrid ?? sidebarThreadStatusGrids.idle);
 
   const branchMismatch = resolveLocalCheckoutBranchMismatch({
     effectiveEnvMode: thread.worktreePath === null ? "local" : "worktree",
