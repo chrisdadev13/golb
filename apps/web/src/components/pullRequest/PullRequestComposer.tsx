@@ -88,7 +88,7 @@ export function PullRequestComposer({
       <PopoverTrigger
         render={
           placement === "toolbar" ? (
-            <Button size="xs" variant="outline" />
+            <Button variant="secondary" />
           ) : (
             <Button size="icon" variant="glass" />
           )

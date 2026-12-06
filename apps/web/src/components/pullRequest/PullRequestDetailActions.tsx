@@ -160,7 +160,7 @@ export function PullRequestPrimaryAction({
       <MenuTrigger
         disabled={actionPending}
         aria-label={gt`Merge options`}
-        render={<Button size="icon-xs" variant="default" />}
+        render={<Button size="icon" variant="default" />}
       >
         <ChevronDownIcon aria-hidden className="size-3.5" />
       </MenuTrigger>
@@ -216,7 +216,6 @@ export function PullRequestPrimaryAction({
     <SharedTooltipTrigger
       render={
         <Button
-          size="xs"
           variant="default"
           disabled={actionPending}
           aria-disabled={mergeBlockedReason !== null || undefined}
@@ -268,7 +267,6 @@ export function PullRequestPrimaryAction({
     <SharedTooltipTrigger
       render={
         <Button
-          size="xs"
           variant="default"
           disabled={actionPending}
           aria-disabled={mergeBlockedReason !== null || undefined}
@@ -339,7 +337,6 @@ export function PullRequestPrimaryAction({
           render={
             <span className="inline-flex shrink-0">
               <Button
-                size="xs"
                 variant="default"
                 disabled={actionPending}
                 onClick={() => void perform("ready")}

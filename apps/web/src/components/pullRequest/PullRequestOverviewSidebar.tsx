@@ -6,7 +6,14 @@ import type {
   PullRequestRef,
 } from "@t3tools/contracts";
 import { isTestChangedFile } from "@t3tools/shared/changedFileKind";
-import { BookOpenIcon, CompassIcon, FolderIcon, SearchIcon } from "lucide-react";
+import {
+  BookOpenIcon,
+  ChevronRightIcon,
+  CompassIcon,
+  FolderIcon,
+  FolderOpenIcon,
+  SearchIcon,
+} from "lucide-react";
 import { mFallback, part, plural, T, useGT, useMessages } from "gt-react";
 import { useState } from "react";
 
@@ -25,6 +32,7 @@ import { PierreEntryIcon } from "../chat/PierreEntryIcon";
 import { useHideTestFiles } from "../diffs/useHideTestFiles";
 import { Button } from "../ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "../ui/input-group";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Spinner } from "../ui/spinner";
 
 interface OverviewFileItem {
@@ -153,6 +161,7 @@ function OverviewTreeBranch({
   nodes,
   depth,
   theme,
+  hiddenPaths,
   collapsedFolders,
   onToggleFolder,
   onOpenFile,
@@ -160,31 +169,39 @@ function OverviewTreeBranch({
   readonly nodes: ReadonlyArray<OverviewTreeNode>;
   readonly depth: number;
   readonly theme: "light" | "dark";
+  readonly hiddenPaths: ReadonlySet<string>;
   readonly collapsedFolders: ReadonlySet<string>;
   readonly onToggleFolder: (id: string) => void;
   readonly onOpenFile: (path: string) => void;
 }) {
   return (
-    <div className={cn(depth > 0 && "ml-2.5 border-l border-border/50 pl-2")}>
+    <div className={cn(depth > 0 && "ml-4 border-l border-border/60 pl-0.5")}>
       {nodes.map((node) => {
         if (node.kind === "folder") {
           const collapsed = collapsedFolders.has(node.id);
+          const Icon = collapsed ? FolderIcon : FolderOpenIcon;
           return (
             <div key={node.id}>
-              <button
-                type="button"
-                aria-expanded={!collapsed}
-                onClick={() => onToggleFolder(node.id)}
-                className="flex w-full cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-1 text-left text-xs text-muted-foreground transition-colors hover:bg-accent/50 hover:text-foreground"
+              <SharedTooltipTrigger
+                label={node.id}
+                render={
+                  <button
+                    type="button"
+                    aria-expanded={!collapsed}
+                    onClick={() => onToggleFolder(node.id)}
+                    className="flex h-7 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-left text-sm text-muted-foreground hover:bg-accent/50 hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                  />
+                }
               >
-                <FolderIcon aria-hidden className="size-3.5 shrink-0 opacity-70" />
+                <Icon aria-hidden className="size-3.5 shrink-0" />
                 <span className="min-w-0 flex-1 truncate">{node.label}</span>
-              </button>
+              </SharedTooltipTrigger>
               {collapsed ? null : (
                 <OverviewTreeBranch
                   nodes={node.children}
                   depth={depth + 1}
                   theme={theme}
+                  hiddenPaths={hiddenPaths}
                   collapsedFolders={collapsedFolders}
                   onToggleFolder={onToggleFolder}
                   onOpenFile={onOpenFile}
@@ -195,26 +212,35 @@ function OverviewTreeBranch({
         }
         const { file } = node;
         return (
-          <button
+          <SharedTooltipTrigger
             key={file.path}
-            type="button"
-            onClick={() => onOpenFile(file.path)}
-            className="flex w-full cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-1 text-left text-xs text-foreground/90 transition-colors hover:bg-accent/60 hover:text-foreground"
+            label={file.path}
+            render={
+              <button
+                type="button"
+                onClick={() => onOpenFile(file.path)}
+                className={cn(
+                  "flex h-7 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-left text-sm text-foreground hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                  file.status === "A" && "text-diff-addition",
+                  file.status === "D" && "text-diff-deletion",
+                  hiddenPaths.has(file.path) &&
+                    "text-muted-foreground opacity-70 hover:opacity-100 focus-visible:opacity-100 [&_span]:text-muted-foreground",
+                )}
+              />
+            }
           >
             <PierreEntryIcon pathValue={file.path} kind="file" theme={theme} className="size-3.5" />
             <span className="min-w-0 flex-1 truncate">{file.name}</span>
-            <span className="flex shrink-0 items-center gap-1 font-mono text-2xs tabular-nums">
+            <span className="flex shrink-0 items-center gap-1.5 tabular-nums">
               {file.additions > 0 ? (
                 <span className="text-diff-addition">+{file.additions}</span>
               ) : null}
               {file.deletions > 0 ? (
                 <span className="text-diff-deletion">-{file.deletions}</span>
               ) : null}
-              {file.status !== "M" ? (
-                <span className="w-2.5 text-center text-muted-foreground">{file.status}</span>
-              ) : null}
+              <span className="w-2.5 text-center">{file.status === "M" ? null : file.status}</span>
             </span>
-          </button>
+          </SharedTooltipTrigger>
         );
       })}
     </div>
@@ -225,7 +251,8 @@ export interface PullRequestOverviewGuideState {
   readonly enabled: boolean;
   readonly canWrite: boolean;
   readonly running: boolean;
-  readonly written: boolean;
+  readonly failure: string | null;
+  readonly model: string | null;
   readonly onWrite: () => void;
   readonly onOpen: () => void;
 }
@@ -257,19 +284,17 @@ export function PullRequestOverviewSidebar({
     messages,
   );
   const allFiles = diffQuery.data ? parseOverviewFiles(diffQuery.data) : [];
-  const hiddenTestCount = hideTestFiles
-    ? allFiles.filter((file) => isTestChangedFile(file.path)).length
-    : 0;
-  const visibleFiles = hideTestFiles
-    ? allFiles.filter((file) => !isTestChangedFile(file.path))
-    : allFiles;
+  const hiddenPaths = new Set(
+    hideTestFiles
+      ? allFiles.filter((file) => isTestChangedFile(file.path)).map((file) => file.path)
+      : [],
+  );
+  const hiddenTestCount = hiddenPaths.size;
   const query = filterText.trim().toLowerCase();
   const filteredFiles =
-    query === ""
-      ? visibleFiles
-      : visibleFiles.filter((file) => file.path.toLowerCase().includes(query));
+    query === "" ? allFiles : allFiles.filter((file) => file.path.toLowerCase().includes(query));
   const tree = buildOverviewTree(filteredFiles);
-  const totalFileCount = Math.max(detail.changedFiles, allFiles.length);
+  const visibleFileCount = Math.max(detail.changedFiles, allFiles.length) - hiddenTestCount;
 
   const toggleFolder = (id: string) => {
     setCollapsedFolders((current) => {
@@ -283,33 +308,32 @@ export function PullRequestOverviewSidebar({
   return (
     <aside
       aria-label={gt`Pull request sidebar`}
-      className="hidden w-72 shrink-0 flex-col gap-5 overflow-y-auto border-l border-border/60 px-4 py-5 @3xl/pr-overview:flex"
+      className="hidden w-80 shrink-0 flex-col gap-7 overflow-y-auto border-l border-border/60 bg-muted/35 px-4 py-5 @3xl/pr-overview:flex @5xl/pr-overview:w-88"
     >
       {guide?.enabled ? (
-        <section className="space-y-2.5 border-b border-border/60 pb-4">
-          <div className="flex items-center gap-1.5 text-xs font-medium text-foreground">
-            <CompassIcon aria-hidden className="size-3.5 text-muted-foreground" />
-            <span>
-              <T>Review Guide</T>
-            </span>
-          </div>
-          <p className="text-xs leading-relaxed text-muted-foreground">
+        <details open className="group/guide space-y-3">
+          <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-sm text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+            <T>Review Guide</T>
+            <ChevronRightIcon aria-hidden className="size-3 group-open/guide:rotate-90" />
+          </summary>
+          <p className="max-h-28 overflow-y-auto text-sm leading-snug wrap-anywhere text-muted-foreground">
             {guide.running ? (
               <T>Writing a guided walkthrough of the changes in this pull request.</T>
-            ) : guide.written ? (
+            ) : guide.failure ? (
+              guide.failure
+            ) : guide.model ? (
               <T>A walkthrough of the key changes is ready to read.</T>
             ) : (
               <T>Generate a guided tour that walks through the key changes in order.</T>
             )}
           </p>
-          {guide.written ? (
-            <Button size="sm" variant="secondary" className="w-full" onClick={guide.onOpen}>
+          {guide.model ? (
+            <Button variant="secondary" className="w-full" onClick={guide.onOpen}>
               <BookOpenIcon aria-hidden className="size-3.5" />
               <T>Open review guide</T>
             </Button>
           ) : (
             <Button
-              size="sm"
               variant="secondary"
               className="w-full"
               disabled={guide.running || !guide.canWrite}
@@ -320,19 +344,28 @@ export function PullRequestOverviewSidebar({
               ) : (
                 <CompassIcon aria-hidden className="size-3.5" />
               )}
-              {guide.running ? <T>Writing review guide...</T> : <T>Write review guide</T>}
+              {guide.running ? (
+                <T>Writing review guide...</T>
+              ) : guide.failure ? (
+                gt`Try again`
+              ) : (
+                <T>Write review guide</T>
+              )}
             </Button>
           )}
-        </section>
+          {guide.model ? (
+            <p className="text-center text-xs wrap-anywhere text-muted-foreground">{guide.model}</p>
+          ) : null}
+        </details>
       ) : null}
 
       {detail.capabilities.diff && onOpenFile !== undefined ? (
-        <section className="flex min-h-0 flex-1 flex-col gap-2.5">
-          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <span className="font-medium text-foreground">
+        <section className="flex flex-col gap-2.5">
+          <div className="flex items-baseline gap-1.5 text-sm text-muted-foreground">
+            <span className="font-medium">
               <T>Files</T>
             </span>
-            <span className="tabular-nums">{totalFileCount}</span>
+            <span className="tabular-nums">{visibleFileCount}</span>
             {hiddenTestCount > 0 ? (
               <>
                 <span aria-hidden className="opacity-50">
@@ -357,7 +390,6 @@ export function PullRequestOverviewSidebar({
             <InputGroupInput
               type="text"
               role="searchbox"
-              size="sm"
               value={filterText}
               onChange={(event) => setFilterText(event.target.value)}
               placeholder={gt`Filter files`}
@@ -379,6 +411,7 @@ export function PullRequestOverviewSidebar({
                 nodes={tree}
                 depth={0}
                 theme={theme}
+                hiddenPaths={hiddenPaths}
                 collapsedFolders={collapsedFolders}
                 onToggleFolder={toggleFolder}
                 onOpenFile={onOpenFile}

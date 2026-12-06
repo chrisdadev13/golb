@@ -968,6 +968,7 @@ export function PullRequestDetailPanel({
     reference,
     title: detail?.title ?? null,
   });
+  const guideRun = guideWriter.data?.run;
   const writeGuide = () => {
     void guideWriter.write();
     if (guideWriter.data?.guide == null) selectTab("guide");
@@ -1856,6 +1857,18 @@ export function PullRequestDetailPanel({
                 </div>
               ) : null}
               {tab !== "summary" ? approveWorkflowsControl : null}
+              {tab === "summary" ? (
+                <div className="hidden @3xl/pr-header:block">
+                  <Button
+                    variant="secondary"
+                    disabled={handoff !== null}
+                    onClick={askAboutPullRequest}
+                  >
+                    <MessageSquareIcon aria-hidden />
+                    {handoff === "ask" ? gt`Opening...` : gt`Ask a question`}
+                  </Button>
+                </div>
+              ) : null}
               <PullRequestComposer
                 key={JSON.stringify([
                   environmentId,
@@ -2016,7 +2029,12 @@ export function PullRequestDetailPanel({
                     enabled: reviewGuidesEnabled,
                     canWrite: guideWriter.canWrite,
                     running: guideWriter.running,
-                    written: guideWriter.data?.guide != null,
+                    failure:
+                      guideRun?._tag === "Failed" &&
+                      guideRun.headSha === guideWriter.data?.currentHeadSha
+                        ? guideRun.detail
+                        : null,
+                    model: guideWriter.data?.guide?.modelSelection.model ?? null,
                     onWrite: writeGuide,
                     onOpen: () => selectTab("guide"),
                   }}
