@@ -41,12 +41,25 @@ const BoatCommandResponse = Schema.Struct({
   pid: Schema.optionalKey(Schema.NullOr(BoatCommandId)),
   id: Schema.optionalKey(Schema.NullOr(BoatCommandId)),
   commandId: Schema.optionalKey(Schema.NullOr(BoatCommandId)),
+  status: Schema.optionalKey(Schema.NullOr(Schema.String)),
   running: Schema.optionalKey(Schema.NullOr(Schema.Boolean)),
   exitCode: Schema.optionalKey(Schema.NullOr(Schema.Number)),
   stdout: Schema.optionalKey(Schema.NullOr(Schema.String)),
   stderr: Schema.optionalKey(Schema.NullOr(Schema.String)),
 });
 const decodeBoatCommandResponse = Schema.decodeUnknownOption(BoatCommandResponse);
+
+const BoatErrorBody = Schema.Struct({
+  error: Schema.optionalKey(
+    Schema.Union([Schema.String, Schema.Struct({ message: Schema.String })]),
+  ),
+  message: Schema.optionalKey(Schema.String),
+  detail: Schema.optionalKey(Schema.String),
+});
+const decodeBoatErrorBody = Schema.decodeUnknownOption(Schema.fromJsonString(BoatErrorBody));
+
+const BOAT_READY_TIMEOUT_MS = 90_000;
+const BOAT_READY_POLL_MS = 500;
 
 const BoatSandboxObject = Schema.Struct({
   id: Schema.String,
@@ -202,13 +215,27 @@ export const makeBoatSandboxDriver = Effect.fn("BoatSandboxDriver.make")(functio
       ),
     );
     if (response.status >= 400) {
+      const rawText = yield* response.text.pipe(Effect.orElseSucceed(() => ""));
+      let bodyDetail = "";
+      if (rawText.trim().length > 0) {
+        const decodedErr = Option.getOrUndefined(decodeBoatErrorBody(rawText));
+        const msg =
+          (typeof decodedErr?.error === "string" ? decodedErr.error : decodedErr?.error?.message) ??
+          decodedErr?.message ??
+          decodedErr?.detail ??
+          rawText;
+        const compact = msg.replace(/\s+/g, " ").trim();
+        if (compact.length > 0) {
+          bodyDetail = `: ${compact.slice(0, 240)}`;
+        }
+      }
       return yield* new SandboxError({
         operation,
         code:
           response.status === 401 || response.status === 403
             ? "missing_credentials"
             : "provider_request_failed",
-        detail: `Boat.dev API returned HTTP ${response.status} during ${operation}.`,
+        detail: `Boat.dev API returned HTTP ${response.status} during ${operation}${bodyDetail}.`,
       });
     }
     if (response.status === 204) {
@@ -378,6 +405,41 @@ export const makeBoatSandboxDriver = Effect.fn("BoatSandboxDriver.make")(functio
     }).pipe(Effect.provideService(HttpClient.HttpClient, http));
   });
 
+  const waitUntilReady = Effect.fnUntraced(function* (
+    operation: "create" | "resume" | "exec",
+    externalId: string,
+    timeoutMs = BOAT_READY_TIMEOUT_MS,
+  ): Effect.fn.Return<SandboxStatus, SandboxError> {
+    const deadline = (yield* Clock.currentTimeMillis) + timeoutMs;
+    while (true) {
+      const res = yield* requestJson(
+        operation,
+        "GET",
+        `/sandboxes/${encodeURIComponent(externalId)}`,
+        BoatSandboxEnvelope,
+      );
+      const box = res.sandbox ?? res;
+      const mapped = mapBoatStatus(box.state ?? box.status);
+      if (mapped === "running") return mapped;
+      if (mapped === "error" || mapped === "destroyed") {
+        return yield* new SandboxError({
+          operation,
+          code: "bootstrap_failed",
+          detail: `Boat.dev sandbox entered "${mapped}" state while waiting to become ready.`,
+        });
+      }
+      const now = yield* Clock.currentTimeMillis;
+      if (now >= deadline) {
+        return yield* new SandboxError({
+          operation,
+          code: "bootstrap_failed",
+          detail: `Timed out waiting for Boat.dev sandbox to become ready (still ${mapped}).`,
+        });
+      }
+      yield* Effect.sleep(`${BOAT_READY_POLL_MS} millis`);
+    }
+  });
+
   const create = Effect.fn("BoatSandboxDriver.create")(function* (input: SandboxDriverCreateInput) {
     const created = yield* requestJson("create", "POST", "/sandboxes", BoatSandboxEnvelope, {
       name: input.sandboxId,
@@ -389,8 +451,11 @@ export const makeBoatSandboxDriver = Effect.fn("BoatSandboxDriver.make")(functio
     });
     const box = created.sandbox ?? created;
     const externalId = box.id ?? input.sandboxId;
+    let initialStatus = mapBoatStatus(box.state ?? box.status);
 
-    const hostRes = yield* exposeHost("create", externalId, input.t3Port);
+    const hostRes = input.skipBootstrap
+      ? Option.none()
+      : yield* exposeHost("create", externalId, input.t3Port);
 
     const endpointUrl = Option.match(hostRes, {
       onNone: () => box.hostUrl ?? box.url ?? null,
@@ -398,9 +463,12 @@ export const makeBoatSandboxDriver = Effect.fn("BoatSandboxDriver.make")(functio
     });
 
     if (input.skipBootstrap) {
+      if (initialStatus === "creating") {
+        initialStatus = yield* waitUntilReady("create", externalId);
+      }
       return {
         externalId,
-        status: mapBoatStatus(box.state ?? box.status),
+        status: initialStatus,
         endpointUrl,
         snapshotId: box.snapshotId ?? input.spec.snapshotId ?? null,
       };
@@ -473,6 +541,10 @@ export const makeBoatSandboxDriver = Effect.fn("BoatSandboxDriver.make")(functio
     );
     const box = res.sandbox ?? res;
     const resumedId = box.id ?? externalId;
+    let resumedStatus = mapBoatStatus(box.state ?? box.status);
+    if (resumedStatus === "creating") {
+      resumedStatus = yield* waitUntilReady("resume", resumedId);
+    }
     let endpointUrl = box.hostUrl ?? box.url ?? null;
     if ((endpointUrl === null || isTokenGatedHostUrl(endpointUrl)) && input?.t3Port !== undefined) {
       const hostRes = yield* exposeHost("resume", resumedId, input.t3Port);
@@ -501,7 +573,7 @@ export const makeBoatSandboxDriver = Effect.fn("BoatSandboxDriver.make")(functio
           : { environmentId: null, sessionToken: null };
     return {
       externalId: resumedId,
-      status: mapBoatStatus(box.state ?? box.status),
+      status: resumedStatus,
       endpointUrl,
       snapshotId: box.snapshotId ?? null,
       environmentId: paired.environmentId,
@@ -526,27 +598,38 @@ export const makeBoatSandboxDriver = Effect.fn("BoatSandboxDriver.make")(functio
     );
   });
 
+  const isBoatCommandFinished = (status: typeof BoatCommandResponse.Type | undefined): boolean => {
+    if (!status) return false;
+    if (status.running === false || typeof status.exitCode === "number") return true;
+    const state = status.status?.toLowerCase();
+    return state === "completed" || state === "failed" || state === "exited" || state === "killed";
+  };
+
   const exec = Effect.fn("BoatSandboxDriver.exec")(function* (
     externalId: string,
     input: SandboxDriverExecInput,
   ): Effect.fn.Return<SandboxDriverExecResult, SandboxError> {
     const encodedId = encodeURIComponent(externalId);
     const timeoutMs = input.timeoutMs ?? DEFAULT_BOAT_EXEC_TIMEOUT_MS;
-    const started = yield* requestJson(
-      "exec",
-      "POST",
-      `/sandboxes/${encodedId}/commands`,
-      Schema.Unknown,
-      {
+    const launchCommand = () =>
+      requestJson("exec", "POST", `/sandboxes/${encodedId}/commands`, Schema.Unknown, {
         command: input.script,
         detached: true,
-      },
+      });
+    const started = yield* launchCommand().pipe(
+      Effect.catchIf(
+        (error) =>
+          error.code === "provider_request_failed" &&
+          /HTTP (?:400|409|503)/i.test(error.detail) &&
+          /not ready|provision|starting|creating|resuming/i.test(error.detail),
+        () => waitUntilReady("exec", externalId).pipe(Effect.andThen(launchCommand())),
+      ),
     );
     const initial = Option.getOrUndefined(decodeBoatCommandResponse(started));
     const rawProcessId = initial?.processId ?? initial?.id ?? initial?.commandId ?? initial?.pid;
     const processId = rawProcessId != null ? String(rawProcessId) : null;
 
-    if (processId === null || initial?.running === false || typeof initial?.exitCode === "number") {
+    if (processId === null || isBoatCommandFinished(initial)) {
       return {
         exitCode: initial?.exitCode ?? 0,
         stdout: initial?.stdout ?? "",
@@ -579,11 +662,11 @@ export const makeBoatSandboxDriver = Effect.fn("BoatSandboxDriver.make")(functio
           Schema.Unknown,
         );
         const status = Option.getOrUndefined(decodeBoatCommandResponse(rawStatus));
-        if (status && (status.running === false || typeof status.exitCode === "number")) {
+        if (isBoatCommandFinished(status)) {
           return {
-            exitCode: status.exitCode ?? 0,
-            stdout: status.stdout ?? "",
-            stderr: status.stderr ?? "",
+            exitCode: status?.exitCode ?? 0,
+            stdout: status?.stdout ?? "",
+            stderr: status?.stderr ?? "",
             timedOut: false,
           };
         }
