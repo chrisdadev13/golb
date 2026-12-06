@@ -399,7 +399,7 @@ function SidebarControl({
       className={cn(
         "pointer-events-none fixed left-[var(--workspace-controls-left)] top-[var(--workspace-controls-top)] z-50 ml-px flex h-[var(--workspace-topbar-height)] items-center",
         !hasTrafficLights &&
-          "md:in-data-[sidebar-state=collapsed]:left-[calc(var(--workspace-controls-left)+var(--spacing)*1.5)] md:in-data-[sidebar-state=collapsed]:top-[calc(var(--workspace-controls-top)+var(--spacing)*1.5+1px)] md:in-data-[sidebar-state=collapsed]:h-[max(40px,calc(var(--workspace-shell-topbar-height)-var(--spacing)*1.5-1px))]",
+          "md:[[data-slot=sidebar-wrapper][data-sidebar-state=collapsed]:not(:has([data-chat-header]))_&]:left-[calc(var(--workspace-controls-left)+var(--spacing)*1.5)] md:[[data-slot=sidebar-wrapper][data-sidebar-state=collapsed]:not(:has([data-chat-header]))_&]:top-[calc(var(--workspace-controls-top)+var(--spacing)*1.5+1px)] md:[[data-slot=sidebar-wrapper][data-sidebar-state=collapsed]:not(:has([data-chat-header]))_&]:h-[max(40px,calc(var(--workspace-shell-topbar-height)-var(--spacing)*1.5-1px))]",
         mobileSidebarSheetMounted && "hidden",
       )}
       data-sidebar-control=""

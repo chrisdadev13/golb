@@ -3979,10 +3979,16 @@ export default function ChatView(props: ChatViewProps) {
     />
   );
 
+  const hideChatHeader = isDraftHeroState && !rightPanelOpen;
   const content = (
     <div
       ref={setWorkspaceLayoutElement}
-      className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden bg-background"
+      className={cn(
+        "relative flex min-h-0 min-w-0 flex-1 overflow-hidden bg-background",
+        !embedded &&
+          !hideChatHeader &&
+          "md:me-1.5 md:mb-1.5 md:ms-0 md:rounded-xl md:border md:border-sidebar-border md:surface-grain md:in-data-[sidebar-state=collapsed]:ms-1.5 md:in-data-[sidebar-drag-state=collapsed]:ms-1.5 md:in-data-[sidebar-drag-state=expanded]:ms-0",
+      )}
     >
       {embedded ? null : (
         <DeviceSetupDialogHost
@@ -4646,7 +4652,6 @@ export default function ChatView(props: ChatViewProps) {
       />
     </div>
   );
-  const hideChatHeader = isDraftHeroState && !rightPanelOpen;
   return (
     <FileMetadataThreadProvider
       threadRef={activeThreadRef}
@@ -4657,7 +4662,12 @@ export default function ChatView(props: ChatViewProps) {
       {embedded ? (
         content
       ) : (
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
+        <div
+          className={cn(
+            "flex min-h-0 min-w-0 flex-1 flex-col bg-background",
+            !hideChatHeader && "md:bg-transparent",
+          )}
+        >
           {hideChatHeader ? (
             isElectron ? (
               <WorkspacePageHeader electron reserveNativeControls={reserveTitleBarControlInset} />
@@ -4667,7 +4677,7 @@ export default function ChatView(props: ChatViewProps) {
               ref={threadPanelPopoverAnchorRef}
               data-chat-header
               className={cn(
-                "flex h-[var(--workspace-topbar-height)] shrink-0 items-center border-b border-border bg-background pl-(--workspace-tabs-gutter-start) pr-(--workspace-gutter-end)",
+                "flex h-[var(--workspace-topbar-height)] shrink-0 items-center border-b border-border bg-background pl-(--workspace-tabs-gutter-start) pr-(--workspace-gutter-end) md:border-b-0 md:bg-transparent md:pl-0 md:pr-2",
                 isElectron && "drag-region",
                 isElectron &&
                   reserveTitleBarControlInset &&

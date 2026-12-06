@@ -729,7 +729,7 @@ function SidebarRail({
       aria-label={railLabel}
       className={cn(
         /* A collapsed offcanvas rail overlaps the native scrollbar on Windows and Linux. */
-        "-translate-x-1/2 group-data-[side=left]:-right-4 absolute inset-y-0 z-20 hidden w-4 after:absolute after:inset-y-0 after:left-1/2 after:w-[2px] hover:after:bg-sidebar-border group-data-[variant=inset]:after:inset-y-3 group-data-[side=right]:left-0 sm:flex [[data-collapsible=offcanvas][data-state=collapsed]_&]:pointer-events-none",
+        "-translate-x-1/2 group-data-[side=left]:-right-4 absolute inset-y-0 z-20 hidden w-4 after:absolute after:inset-y-0 after:left-1/2 after:w-[2px] hover:after:bg-sidebar-border group-data-[variant=inset]:after:inset-y-3 group-data-[variant=inset]:[[data-slot=sidebar-wrapper]:has([data-chat-header])_&]:after:top-[calc(var(--workspace-topbar-height)+0.75rem)] group-data-[side=right]:left-0 sm:flex [[data-collapsible=offcanvas][data-state=collapsed]_&]:pointer-events-none",
         "[[data-panel-animations=true]_&]:transition-all [[data-panel-animations=true]_&]:[transition-duration:var(--panel-animation-duration)] [[data-panel-animations=true]_&]:ease-out",
         "touch-none",
         canResize
@@ -792,7 +792,9 @@ function SidebarInset({ className, ...props }: React.ComponentProps<"main">) {
     <main
       className={cn(
         "relative flex min-w-0 w-full flex-1 flex-col bg-background surface-grain",
-        "md:peer-data-[variant=inset]:m-1.5 md:peer-data-[variant=inset]:ms-0 md:peer-data-[variant=inset]:h-auto md:peer-data-[variant=inset]:min-h-0 md:peer-data-[variant=inset]:overflow-hidden md:peer-data-[variant=inset]:rounded-xl md:peer-data-[variant=inset]:border md:peer-data-[variant=inset]:border-sidebar-border md:peer-data-[variant=inset]:peer-data-[state=collapsed]:ms-1.5 md:peer-data-[variant=inset]:in-data-[sidebar-drag-state=collapsed]:ms-1.5 md:peer-data-[variant=inset]:in-data-[sidebar-drag-state=expanded]:ms-0 md:peer-data-[variant=inset]:[--workspace-topbar-height:max(40px,calc(var(--workspace-shell-topbar-height)-var(--spacing)*1.5-1px))]",
+        "md:peer-data-[variant=inset]:h-auto md:peer-data-[variant=inset]:min-h-0 md:peer-data-[variant=inset]:overflow-hidden",
+        "md:peer-data-[variant=inset]:not-has-[[data-chat-header]]:m-1.5 md:peer-data-[variant=inset]:not-has-[[data-chat-header]]:ms-0 md:peer-data-[variant=inset]:not-has-[[data-chat-header]]:rounded-xl md:peer-data-[variant=inset]:not-has-[[data-chat-header]]:border md:peer-data-[variant=inset]:not-has-[[data-chat-header]]:border-sidebar-border md:peer-data-[variant=inset]:peer-data-[state=collapsed]:not-has-[[data-chat-header]]:ms-1.5 md:peer-data-[variant=inset]:in-data-[sidebar-drag-state=collapsed]:not-has-[[data-chat-header]]:ms-1.5 md:peer-data-[variant=inset]:in-data-[sidebar-drag-state=expanded]:not-has-[[data-chat-header]]:ms-0 md:peer-data-[variant=inset]:not-has-[[data-chat-header]]:[--workspace-topbar-height:max(40px,calc(var(--workspace-shell-topbar-height)-var(--spacing)*1.5-1px))]",
+        "md:peer-data-[variant=inset]:has-[[data-chat-header]]:bg-transparent md:peer-data-[variant=inset]:has-[[data-chat-header]]:bg-none",
         className,
       )}
       data-slot="sidebar-inset"
