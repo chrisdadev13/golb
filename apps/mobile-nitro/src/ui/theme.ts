@@ -280,21 +280,11 @@ const PROJECT_ICON_COLORS: Record<ProjectIconColor, string> = {
   rose: "#ae7582",
 };
 
-/** apps/mobile's projectMonogramColor: a stable hue from the project's name. */
-function projectMonogramColor(title: string): ProjectIconColor {
-  const seed = title.normalize("NFKC").trim().toLocaleLowerCase("en-US") || "project";
-  let index = 0;
-  for (const glyph of seed) {
-    index = (index * 31 + (glyph.codePointAt(0) ?? 0)) % ProjectIconColor.literals.length;
-  }
-  return ProjectIconColor.literals[index] ?? "blue";
-}
-
 export function projectChipColors(
-  title: string,
+  _title: string,
   color?: ProjectIconColor,
 ): { background: string; foreground: string } {
-  const foreground = PROJECT_ICON_COLORS[color ?? projectMonogramColor(title)];
+  const foreground = PROJECT_ICON_COLORS[color ?? "gray"];
   return { background: `${foreground}1a`, foreground };
 }
 

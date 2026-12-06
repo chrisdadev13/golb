@@ -10,8 +10,8 @@ export const PROJECT_ICON_COLORS: ReadonlyArray<{
   {
     value: "gray",
     label: msg({ context: "colour name, project icon colour" })`Gray`,
-    className: "text-[#525866] dark:text-[#9a9fa8]",
-    swatchClassName: "bg-[#7b828e]",
+    className: "text-zinc-800 dark:text-zinc-100",
+    swatchClassName: "bg-zinc-500",
   },
   {
     value: "red",
