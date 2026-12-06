@@ -1104,14 +1104,10 @@ const make = Effect.gen(function* () {
     const sandboxId = `ci-${rawId.slice(0, 16)}` as SandboxId;
     const createdAt = yield* nowIso;
 
-    const handoff = input.sourceCwd
-      ? yield* packLocalHandoff(sandboxId, input.sourceCwd).pipe(Effect.orElseSucceed(() => null))
-      : null;
-
-    const effectiveRepoUrl = normalizeSandboxRepoUrl(
-      input.repoUrl ?? handoff?.baseRemoteUrl ?? undefined,
-    );
-    const effectiveBranch = input.branch ?? handoff?.branch ?? undefined;
+    // CI runners skip inline HandoffGit bundling (which can exceed remote command payload limits)
+    // and instead let CiRunnerService sync unpushed commits + dirty files in small safe chunks.
+    const effectiveRepoUrl = normalizeSandboxRepoUrl(input.repoUrl);
+    const effectiveBranch = input.branch;
 
     const baseSnapshotOpt =
       input.spec?.snapshotId !== undefined
@@ -1188,7 +1184,12 @@ const make = Effect.gen(function* () {
       settings,
       effectiveRepoUrl,
     );
-    const runtimeEnvVars = mergeSandboxEnvVars(forwardedEnvVars, finalSpec.envVars);
+    const configuredEnvVars = yield* resolveConfiguredSandboxEnvVars(settings);
+    const runtimeEnvVars = mergeSandboxEnvVars(
+      forwardedEnvVars,
+      configuredEnvVars.entries,
+      finalSpec.envVars,
+    );
     const driver = yield* buildDriver(provider);
     if (!driver.exec) {
       return yield* new SandboxError({
@@ -1210,8 +1211,10 @@ const make = Effect.gen(function* () {
         bootstrapScript: "",
         bootstrapToken: "",
         skipBootstrap: true,
-        secretValues: forwardedEnvVars.map((entry) => entry.value),
-        handoff: handoff?.payload,
+        secretValues: [
+          ...forwardedEnvVars.map((entry) => entry.value),
+          ...configuredEnvVars.sensitiveValues,
+        ],
       })
       .pipe(
         Effect.tapError((error) =>
@@ -1229,31 +1232,50 @@ const make = Effect.gen(function* () {
         ),
       );
 
+    // Persist externalId immediately so any downstream failure can still reconcile or clean up the VM.
+    const createdRecord: ManagedSandbox = {
+      ...initialRecord,
+      externalId: created.externalId,
+      endpointUrl: created.endpointUrl,
+      snapshotId: created.snapshotId ?? initialRecord.snapshotId,
+      updatedAt: yield* nowIso,
+    };
+    yield* store.upsert(createdRecord).pipe(Effect.mapError(mapStoreError("create")));
+
+    const effectiveInstallCommand = settings.sandboxInstallScript.trim() || undefined;
     const initScript = buildCiRunnerWorkspaceInitScript({
       repoUrl: effectiveRepoUrl,
       branch: effectiveBranch,
       envVars: runtimeEnvVars,
-      handoff: handoff?.payload,
+      installCommand: effectiveInstallCommand,
+      skipDependencyInstall: Boolean(finalSpec.snapshotId),
     });
 
-    const initResult = yield* driver.exec(created.externalId, {
-      script: initScript,
-      timeoutMs: 180_000,
-    });
-    if (initResult.exitCode !== 0) {
-      const detail = (initResult.stderr || initResult.stdout || "Workspace init failed.")
-        .trim()
-        .slice(0, 300);
+    // Shares the enclosing createCiRunner span.
+    const failAndCleanupRunner = Effect.fnUntraced(function* (detail: string) {
+      yield* driver.destroy(created.externalId).pipe(Effect.ignore);
       const failedAt = yield* nowIso;
       yield* store
         .upsert({
-          ...initialRecord,
-          externalId: created.externalId,
+          ...createdRecord,
           status: "error",
           errorMessage: detail,
           updatedAt: failedAt,
         })
         .pipe(Effect.ignore);
+    });
+
+    const initResult = yield* driver
+      .exec(created.externalId, {
+        script: initScript,
+        timeoutMs: 180_000,
+      })
+      .pipe(Effect.tapError((error) => failAndCleanupRunner(error.detail)));
+    if (initResult.exitCode !== 0) {
+      const detail = (initResult.stderr || initResult.stdout || "Workspace init failed.")
+        .trim()
+        .slice(0, 300);
+      yield* failAndCleanupRunner(detail);
       return yield* new SandboxError({
         operation: "create",
         code: "bootstrap_failed",
@@ -1263,11 +1285,8 @@ const make = Effect.gen(function* () {
 
     const updatedAt = yield* nowIso;
     const finalized: ManagedSandbox = {
-      ...initialRecord,
-      externalId: created.externalId,
+      ...createdRecord,
       status: "running",
-      endpointUrl: created.endpointUrl,
-      snapshotId: created.snapshotId ?? initialRecord.snapshotId,
       errorMessage: null,
       updatedAt,
       lastActiveAt: updatedAt,

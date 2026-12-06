@@ -37,7 +37,7 @@ import * as ManagedSandboxStore from "./ManagedSandboxStore.ts";
 import * as SandboxOrchestratorService from "./SandboxOrchestratorService.ts";
 
 const MAX_SYNC_ARCHIVE_BYTES = 10 * 1024 * 1024;
-const MAX_INLINE_CHUNK_CHARS = 240_000;
+const MAX_INLINE_CHUNK_CHARS = 48_000;
 const DEFAULT_CI_EXEC_TIMEOUT_MS = 10 * 60 * 1000;
 const DEFAULT_CI_HOOK_TIMEOUT_MS = 5 * 60 * 1000;
 
@@ -481,7 +481,7 @@ const make = Effect.gen(function* () {
         const resumed = yield* orchestrator.resume({ sandboxId: existing.sandboxId });
         return { sandbox: resumed.sandbox, runnerBooted: false, runnerResumed: true };
       }
-      if (existing.status === "error") {
+      if (existing.status === "error" || existing.status === "creating") {
         yield* orchestrator
           .destroy({ sandboxId: existing.sandboxId, force: true })
           .pipe(Effect.ignore);
@@ -767,14 +767,38 @@ const make = Effect.gen(function* () {
         else toUpload.add(rel);
       }
     }
-    // Note: when `runnerBooted` is true, `createCiRunner` already applied the HandoffGit bundle
-    // containing HEAD + working tree, so `currentDirtyHashes` simply seeds our manifest!
-    // Still sync dirty files if `createCiRunner` had no repo/handoff (e.g. local-only git repo).
-    if (input.runnerBooted && toUpload.size === 0 && toDelete.size === 0) {
-      // Nothing extra needed when HandoffGit succeeded; if local has dirty files, sync is cheap and idempotent.
+    // When a fresh runner boots from `origin` (or a base snapshot), sync any unpushed local
+    // commits relative to `origin` plus all dirty/untracked non-ignored files in safe chunks.
+    if (input.runnerBooted) {
+      if (currentHeadSha !== null) {
+        const remoteBaseRes = yield* runLocalGit(
+          input.localCwd,
+          ["rev-list", "--max-count=1", "--remotes=origin", "HEAD"],
+          { allowNonZeroExit: true },
+        );
+        const remoteBaseSha =
+          remoteBaseRes.exitCode === 0 ? remoteBaseRes.stdout.trim() || null : null;
+        if (remoteBaseSha !== null && remoteBaseSha !== currentHeadSha) {
+          const unpushedDiffRes = yield* runLocalGit(
+            input.localCwd,
+            ["diff", "--name-status", "-z", remoteBaseSha, currentHeadSha],
+            { allowNonZeroExit: true },
+          );
+          if (unpushedDiffRes.exitCode === 0) {
+            const unpushed = parseNameStatusZ(unpushedDiffRes.stdout);
+            for (const rel of unpushed.modifiedOrAdded) toUpload.add(rel);
+            for (const rel of unpushed.deleted) toDelete.add(rel);
+          }
+        }
+      }
       for (const [rel, hash] of currentDirtyHashes) {
-        if (hash === null) toDelete.add(rel);
-        else toUpload.add(rel);
+        if (hash === null) {
+          toUpload.delete(rel);
+          toDelete.add(rel);
+        } else {
+          toDelete.delete(rel);
+          toUpload.add(rel);
+        }
       }
     }
 
@@ -909,7 +933,8 @@ const make = Effect.gen(function* () {
 
     const lines: string[] = [
       "set -u",
-      'export PATH="$HOME/.local/bin:$HOME/.t3/bin:/usr/local/bin:$PATH"',
+      'export PATH="$HOME/.bun/bin:$HOME/.local/bin:$HOME/.t3/bin:/usr/local/bin:$PATH"',
+      "[ -f /tmp/t3-ci-env.sh ] && . /tmp/t3-ci-env.sh",
       'WORKSPACE_DIR="${T3_WORKSPACE_DIR:-$HOME/workspace}"',
       'cd "$WORKSPACE_DIR"',
       'TMP_IDX="/tmp/t3-ci-idx-$$"',
@@ -1171,7 +1196,8 @@ const make = Effect.gen(function* () {
 
         const hookLines: string[] = [
           "set -u",
-          'export PATH="$HOME/.local/bin:$HOME/.t3/bin:/usr/local/bin:$PATH"',
+          'export PATH="$HOME/.bun/bin:$HOME/.local/bin:$HOME/.t3/bin:/usr/local/bin:$PATH"',
+          "[ -f /tmp/t3-ci-env.sh ] && . /tmp/t3-ci-env.sh",
           'WORKSPACE_DIR="${T3_WORKSPACE_DIR:-$HOME/workspace}"',
           'cd "$WORKSPACE_DIR"',
           "git reset --quiet 2>/dev/null || true",

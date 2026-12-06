@@ -413,15 +413,25 @@ export function buildCiRunnerWorkspaceInitScript(input: {
   readonly branch?: string | undefined;
   readonly envVars?: ReadonlyArray<SandboxEnvEntry> | undefined;
   readonly handoff?: SandboxHandoffPayload | undefined;
+  readonly installCommand?: string | undefined;
+  readonly skipDependencyInstall?: boolean | undefined;
 }): string {
   const lines: string[] = [
     "set -eu",
-    'export PATH="$HOME/.local/bin:$HOME/.t3/bin:/usr/local/bin:$PATH"',
+    'export PATH="$HOME/.bun/bin:$HOME/.local/bin:$HOME/.t3/bin:/usr/local/bin:$PATH"',
     'WORKSPACE_DIR="${T3_WORKSPACE_DIR:-$HOME/workspace}"',
     'mkdir -p "$WORKSPACE_DIR"',
   ];
 
   const hasGitAskpass = appendEnvAndGitAuthLines(lines, input.envVars);
+  if ((input.envVars?.length ?? 0) > 0) {
+    lines.push(": > /tmp/t3-ci-env.sh", "chmod 600 /tmp/t3-ci-env.sh");
+    for (const entry of input.envVars ?? []) {
+      lines.push(
+        `printf 'export %s=%s\\n' ${shellQuote(entry.name)} ${shellQuote(shellQuote(entry.value))} >> /tmp/t3-ci-env.sh`,
+      );
+    }
+  }
   appendCloneLines(lines, {
     repoUrl: input.repoUrl,
     branch: input.branch,
@@ -437,6 +447,35 @@ export function buildCiRunnerWorkspaceInitScript(input: {
     '  git -C "$WORKSPACE_DIR" init --quiet',
     "fi",
   );
+
+  if (!input.skipDependencyInstall) {
+    lines.push('cd "$WORKSPACE_DIR"');
+    if (input.installCommand) {
+      lines.push(input.installCommand);
+    } else {
+      lines.push(
+        'if [ ! -d "node_modules" ]; then',
+        '  if [ -f "bun.lock" ] || [ -f "bun.lockb" ]; then',
+        "    command -v bun >/dev/null 2>&1 && bun install || true",
+        '  elif [ -f "pnpm-lock.yaml" ]; then',
+        "    corepack enable >/dev/null 2>&1 || true",
+        "    if command -v vp >/dev/null 2>&1; then",
+        "      vp i",
+        "    elif command -v pnpm >/dev/null 2>&1; then",
+        "      pnpm install --frozen-lockfile || pnpm install",
+        "    fi",
+        '  elif [ -f "yarn.lock" ]; then',
+        "    corepack enable >/dev/null 2>&1 || true",
+        "    command -v yarn >/dev/null 2>&1 && (yarn install --frozen-lockfile || yarn install) || true",
+        '  elif [ -f "package-lock.json" ]; then',
+        "    command -v npm >/dev/null 2>&1 && (npm ci || npm install) || true",
+        '  elif [ -f "package.json" ]; then',
+        "    command -v npm >/dev/null 2>&1 && npm install || true",
+        "  fi",
+        "fi",
+      );
+    }
+  }
 
   if (hasGitAskpass) {
     lines.push("rm -f /tmp/t3-git-askpass.sh");
