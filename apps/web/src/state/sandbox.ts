@@ -13,6 +13,7 @@ import {
   type SandboxId,
   type SandboxProviderId,
   type SandboxSpec,
+  type ThreadId,
 } from "@t3tools/contracts";
 import {
   cloneUrlForProtocol,
@@ -246,6 +247,120 @@ export const useDraftCloudTargetStore = create<DraftCloudTargetStoreState>((set,
     if (!candidate || !validProviderIds.has(candidate.providerId)) return null;
     return candidate;
   },
+}));
+
+export type CloudLaunchStepId = "provision" | "connect" | "workspace" | "start";
+export type CloudLaunchStepStatus = "pending" | "running" | "done" | "failed";
+
+export interface CloudLaunchStep {
+  readonly id: CloudLaunchStepId;
+  readonly status: CloudLaunchStepStatus;
+  readonly startedAt: string | null;
+  readonly endedAt: string | null;
+}
+
+export interface CloudLaunchProgress {
+  readonly routeThreadKey: string;
+  readonly draftId: string | null;
+  readonly environmentId: EnvironmentId;
+  readonly threadId: ThreadId;
+  readonly mode: "new" | "existing";
+  readonly providerLabel: string;
+  readonly projectTitle: string;
+  readonly branch: string | null;
+  readonly title: string;
+  readonly promptPreview: string;
+  readonly startedAt: string;
+  readonly steps: ReadonlyArray<CloudLaunchStep>;
+}
+
+const CLOUD_LAUNCH_STEP_ORDER: ReadonlyArray<CloudLaunchStepId> = [
+  "provision",
+  "connect",
+  "workspace",
+  "start",
+];
+
+interface CloudLaunchProgressStoreState {
+  readonly launchesByKey: Readonly<Record<string, CloudLaunchProgress>>;
+  readonly startLaunch: (input: {
+    readonly routeThreadKey: string;
+    readonly draftId: string | null;
+    readonly environmentId: EnvironmentId;
+    readonly threadId: ThreadId;
+    readonly mode: "new" | "existing";
+    readonly providerLabel: string;
+    readonly projectTitle: string;
+    readonly branch: string | null;
+    readonly title: string;
+    readonly promptPreview: string;
+  }) => void;
+  readonly advanceStep: (routeThreadKey: string, nextStep: CloudLaunchStepId) => void;
+  readonly clearLaunch: (routeThreadKey: string) => void;
+}
+
+export const useCloudLaunchProgressStore = create<CloudLaunchProgressStoreState>((set) => ({
+  launchesByKey: {},
+  startLaunch: (input) =>
+    set((state) => {
+      const now = new Date().toISOString();
+      return {
+        launchesByKey: {
+          ...state.launchesByKey,
+          [input.routeThreadKey]: {
+            ...input,
+            startedAt: now,
+            steps: CLOUD_LAUNCH_STEP_ORDER.map((id, index) => ({
+              id,
+              status: index === 0 ? "running" : "pending",
+              startedAt: index === 0 ? now : null,
+              endedAt: null,
+            })),
+          },
+        },
+      };
+    }),
+  advanceStep: (routeThreadKey, nextStep) =>
+    set((state) => {
+      const current = state.launchesByKey[routeThreadKey];
+      if (!current) return state;
+      const now = new Date().toISOString();
+      const targetIndex = CLOUD_LAUNCH_STEP_ORDER.indexOf(nextStep);
+      if (targetIndex < 0) return state;
+      return {
+        launchesByKey: {
+          ...state.launchesByKey,
+          [routeThreadKey]: {
+            ...current,
+            steps: current.steps.map((step, index) => {
+              if (index < targetIndex) {
+                return {
+                  ...step,
+                  status: "done",
+                  startedAt: step.startedAt ?? now,
+                  endedAt: step.endedAt ?? now,
+                };
+              }
+              if (index === targetIndex) {
+                return {
+                  ...step,
+                  status: "running",
+                  startedAt: step.startedAt ?? now,
+                  endedAt: null,
+                };
+              }
+              return step;
+            }),
+          },
+        },
+      };
+    }),
+  clearLaunch: (routeThreadKey) =>
+    set((state) => {
+      if (!(routeThreadKey in state.launchesByKey)) return state;
+      const { [routeThreadKey]: _omit, ...rest } = state.launchesByKey;
+      return { launchesByKey: rest };
+    }),
 }));
 
 export function isSleepingManagedSandboxStatus(status: ManagedSandbox["status"]): boolean {

@@ -74,6 +74,8 @@ import {
   type ThreadId,
 } from "@t3tools/contracts";
 import { resolveListedAncestorThreadRef } from "@t3tools/client-runtime/state/threads";
+import { useCloudLaunchProgressStore } from "../state/sandbox";
+import { SidebarCloudLaunchRow } from "./sidebar/SidebarCloudLaunchRow";
 
 import {
   CheckIcon,
@@ -1269,6 +1271,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       : { environmentLabels: searchEnvironmentLabels }),
   });
   const routeDraftIdForRows = routeTarget?.kind === "draft" ? routeTarget.draftId : null;
+  const cloudLaunchesByKey = useCloudLaunchProgressStore((store) => store.launchesByKey);
+  const activeCloudLaunches = Object.values(cloudLaunchesByKey);
   const draftTerminalLabels = useDraftTerminalLabels();
   const visibleDraftSessionCount = useComposerDraftStore((store) => {
     let count = 0;
@@ -2128,6 +2132,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       pinnedThreads.length +
         activeThreads.length +
         workingThreads.length +
+        activeCloudLaunches.length +
         snoozedThreads.length +
         settledCount ===
         0
@@ -2141,7 +2146,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     const activeRows = rowsOf(activeThreads, "active");
     items.push({ kind: "marker", marker: "active-placeholder" });
     items.push(...activeRows);
-    if (workingThreads.length > 0) {
+    if (workingThreads.length + activeCloudLaunches.length > 0) {
       items.push({ kind: "marker", marker: "working-header" });
       items.push(...rowsOf(visibleWorkingThreads, "working"));
     }
@@ -3619,6 +3624,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           pinnedThreads.length +
             activeThreads.length +
             workingThreads.length +
+            activeCloudLaunches.length +
             snoozedThreads.length ===
             0 &&
           (settledCount === 0 || scopedProjectGroups.length > 0) ? (
@@ -3926,20 +3932,42 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               marker="working-header"
                               className="mt-auto"
                               label={gt({ context: "sidebar section" })`Working`}
-                              count={workingThreads.length}
+                              count={workingThreads.length + activeCloudLaunches.length}
                               toggle={{
-                                expanded: workingShelfExpanded,
+                                expanded: workingShelfExpanded || activeCloudLaunches.length > 0,
                                 onToggle: toggleWorkingShelf,
                               }}
                             />,
                           );
+                          for (const launch of activeCloudLaunches) {
+                            items.push(
+                              <SidebarCloudLaunchRow
+                                key={`cloud-launch:${launch.routeThreadKey}`}
+                                launch={launch}
+                                active={
+                                  launch.draftId !== null && routeDraftIdForRows === launch.draftId
+                                }
+                                onSelect={() => {
+                                  if (launch.draftId !== null) {
+                                    void router.navigate({
+                                      to: "/draft/$draftId",
+                                      params: { draftId: launch.draftId },
+                                    });
+                                  }
+                                }}
+                              />,
+                            );
+                          }
                           break;
                         case "snoozed-header":
                           items.push(
                             <SidebarSectionHeader
                               key="snoozed-shelf-header"
                               marker="snoozed-header"
-                              className={cn(workingThreads.length === 0 && "mt-auto")}
+                              className={cn(
+                                workingThreads.length + activeCloudLaunches.length === 0 &&
+                                  "mt-auto",
+                              )}
                               label={gt({ context: "sidebar section" })`Snoozed`}
                               count={snoozedThreads.length}
                               toggle={{
@@ -3955,7 +3983,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               key="settled-shelf-header"
                               marker="settled-header"
                               className={cn(
-                                workingThreads.length + snoozedThreads.length === 0 && "mt-auto",
+                                workingThreads.length +
+                                  activeCloudLaunches.length +
+                                  snoozedThreads.length ===
+                                  0 && "mt-auto",
                               )}
                               label={gt({ context: "sidebar section" })`Settled`}
                               count={settledCount}

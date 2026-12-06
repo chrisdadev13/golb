@@ -114,6 +114,7 @@ import {
   projectEnvironment,
   registerSandboxConnectionCommand,
   sandboxEnvironment,
+  useCloudLaunchProgressStore,
   useDraftCloudTargetStore,
   waitForSandboxEnvironmentConnected,
 } from "../../state/sandbox";
@@ -1137,11 +1138,30 @@ export function useComposerSend(input: ComposerSendInput) {
         ctxSelectedModelSelection.options,
       );
 
+      const cloudProviderLabel =
+        armedCloudTarget.existingLabel ??
+        appAtomRegistry
+          .get(serverEnvironment.configValueAtom(environmentId))
+          ?.settings.sandboxProviders.find((p) => p.id === armedCloudTarget.providerId)?.label ??
+        "";
+
       sendInFlightRef.current = true;
+      useCloudLaunchProgressStore.getState().startLaunch({
+        routeThreadKey,
+        draftId,
+        environmentId,
+        threadId: threadIdForSend,
+        mode: armedCloudTarget.mode,
+        providerLabel: cloudProviderLabel,
+        projectTitle: activeProject.title,
+        branch: activeThreadBranch,
+        title: cloudTitle,
+        promptPreview: messageTextForSend.trim(),
+      });
       if (isCurrentRouteThread()) {
         beginLocalDispatch({
           providerInstanceId: ctxSelectedModelSelection.instanceId,
-          preparingWorktree: true,
+          preparingWorktree: false,
           submissionIntent: "foreground",
         });
       }
@@ -1150,16 +1170,6 @@ export function useComposerSend(input: ComposerSendInput) {
         promptRef.current = "";
         composerRef.current?.resetCursorState();
       }
-      toastManager.add(
-        stackedThreadToast({
-          type: "info",
-          title:
-            armedCloudTarget.mode === "existing"
-              ? m(msg("Connecting to cloud machine…"))
-              : m(msg("Provisioning cloud machine…")),
-          description: m(msg("Your prompt will start automatically once the machine connects.")),
-        }),
-      );
 
       let remoteEnvironmentId: EnvironmentId | null = null;
       let cloudFailureMessage: string | null = null;
@@ -1230,6 +1240,7 @@ export function useComposerSend(input: ComposerSendInput) {
       }
 
       if (cloudFailureMessage === null && remoteEnvironmentId !== null) {
+        useCloudLaunchProgressStore.getState().advanceStep(routeThreadKey, "connect");
         const connected = await waitForSandboxEnvironmentConnected(remoteEnvironmentId, 45_000);
         if (!connected) {
           cloudFailureMessage = m(msg("Timed out waiting for the cloud machine to connect."));
@@ -1238,6 +1249,7 @@ export function useComposerSend(input: ComposerSendInput) {
 
       let remoteProjectId: typeof activeProject.id | null = null;
       if (cloudFailureMessage === null && remoteEnvironmentId !== null) {
+        useCloudLaunchProgressStore.getState().advanceStep(routeThreadKey, "workspace");
         remoteProjectId = await ensureSandboxProjectReady({
           environmentId: remoteEnvironmentId,
           projectTitle: activeProject.title,
@@ -1253,6 +1265,7 @@ export function useComposerSend(input: ComposerSendInput) {
         remoteEnvironmentId !== null &&
         remoteProjectId !== null
       ) {
+        useCloudLaunchProgressStore.getState().advanceStep(routeThreadKey, "start");
         const remoteStart = await startThreadTurn({
           environmentId: remoteEnvironmentId,
           input: {
@@ -1290,13 +1303,22 @@ export function useComposerSend(input: ComposerSendInput) {
               ? (thrownErrorMessage(error, m) ?? error.message)
               : m(msg("Could not start thread on the cloud machine."));
         } else {
+          const remoteThreadRef = scopeThreadRef(remoteEnvironmentId, threadIdForSend);
           useDraftCloudTargetStore.getState().clearTarget(draftCloudTargetKey);
-          finalizePromotedDraftThreadByRef(scopeThreadRef(environmentId, threadIdForSend));
+          useCloudLaunchProgressStore.getState().clearLaunch(routeThreadKey);
+          if (draftId !== null) {
+            const draftStore = useComposerDraftStore.getState();
+            draftStore.markDraftThreadPromoting(draftId, remoteThreadRef);
+            draftStore.finalizePromotedDraftThread(draftId);
+          } else {
+            finalizePromotedDraftThreadByRef(scopeThreadRef(environmentId, threadIdForSend));
+          }
           sendInFlightRef.current = false;
           if (isCurrentRouteThread()) resetLocalDispatch();
           void navigate({
             to: "/$environmentId/$threadId",
-            params: buildThreadRouteParams(scopeThreadRef(remoteEnvironmentId, threadIdForSend)),
+            params: buildThreadRouteParams(remoteThreadRef),
+            replace: true,
           });
           void recordPromptSent(remoteEnvironmentId);
           return;
@@ -1304,6 +1326,7 @@ export function useComposerSend(input: ComposerSendInput) {
       }
 
       // Restore the user's draft so nothing is lost when cloud launch fails.
+      useCloudLaunchProgressStore.getState().clearLaunch(routeThreadKey);
       const retryImages = restoreComposerDraft(composerDraftTarget, sendSnapshot);
       if (currentRouteThreadKeyRef.current === routeThreadKey) {
         promptRef.current = sendSnapshot.draftText;
