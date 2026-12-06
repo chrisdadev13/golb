@@ -308,7 +308,7 @@ export function PullRequestOverviewSidebar({
   return (
     <aside
       aria-label={gt`Pull request sidebar`}
-      className="hidden w-80 shrink-0 flex-col gap-7 overflow-y-auto border-l border-border/60 bg-muted/35 px-4 py-5 @3xl/pr-overview:flex @5xl/pr-overview:w-88"
+      className="hidden w-80 shrink-0 flex-col gap-7 overflow-y-auto border-l border-border/60 bg-muted/35 px-4 py-5 [scrollbar-width:none] @3xl/pr-overview:flex @5xl/pr-overview:w-88 [&::-webkit-scrollbar]:hidden"
     >
       {guide?.enabled ? (
         <details open className="group/guide space-y-3">
@@ -316,7 +316,7 @@ export function PullRequestOverviewSidebar({
             <T>Review Guide</T>
             <ChevronRightIcon aria-hidden className="size-3 group-open/guide:rotate-90" />
           </summary>
-          <p className="max-h-28 overflow-y-auto text-sm leading-snug wrap-anywhere text-muted-foreground">
+          <p className="max-h-28 overflow-y-auto text-sm leading-snug wrap-anywhere text-muted-foreground [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {guide.running ? (
               <T>Writing a guided walkthrough of the changes in this pull request.</T>
             ) : guide.failure ? (

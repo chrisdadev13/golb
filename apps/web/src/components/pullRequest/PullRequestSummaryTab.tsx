@@ -1311,7 +1311,7 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
         }}
         tabIndex={-1}
         data-workspace-focus-default
-        className="scrollbar-gutter-both min-w-0 flex-1 overflow-y-auto outline-none"
+        className="min-w-0 flex-1 overflow-y-auto [scrollbar-width:none] outline-none [&::-webkit-scrollbar]:hidden"
         data-pull-request-summary-scroll
       >
         <div className="mx-auto w-full max-w-2xl px-4 py-6 sm:px-6">
