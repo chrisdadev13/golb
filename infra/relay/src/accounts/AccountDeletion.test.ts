@@ -230,6 +230,8 @@ describe("AccountDeletion", () => {
           "delete relay_mobile_devices user_1",
           "delete relay_delivery_attempts user_1",
           "delete relay_managed_tunnel_limits user_1",
+          "delete relay_managed_sandboxes user_1",
+          "delete relay_sandbox_providers user_1",
           "unlink-t3chat user_1",
         ]);
 

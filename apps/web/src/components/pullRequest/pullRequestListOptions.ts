@@ -2,21 +2,24 @@ import type { PullRequestInvolvement, PullRequestListState } from "@t3tools/cont
 import {
   CalendarArrowDownIcon,
   CalendarArrowUpIcon,
+  CircleCheckIcon,
   ClockIcon,
   EyeIcon,
   LayersIcon,
   ListChecksIcon,
+  ListIcon,
   Maximize2Icon,
   Minimize2Icon,
   PenLineIcon,
   UserLockIcon,
+  UsersIcon,
 } from "lucide-react";
 import { msg, type Msg } from "gt-react";
 
 import type { MessageResolver, Unresolved } from "~/i18n/messages";
 
 import type { PullRequestFilterOption } from "./PullRequestListFilters";
-import type { PullRequestListSort } from "./pullRequestListPreferences";
+import type { PullRequestListGroupBy, PullRequestListSort } from "./pullRequestListPreferences";
 import { PullRequestGlyph } from "./pullRequestIcons";
 
 export const INVOLVEMENT_TABS = [
@@ -61,6 +64,32 @@ export const SORT_OPTIONS = [
   { value: "largest", label: msg("Largest shown"), Icon: Maximize2Icon },
   { value: "smallest", label: msg("Smallest shown"), Icon: Minimize2Icon },
 ] as const satisfies ReadonlyArray<Unresolved<PullRequestFilterOption<PullRequestListSort>>>;
+
+export const GROUP_BY_OPTIONS = [
+  {
+    value: "status",
+    label: msg({ context: "group pull requests by" })`Status`,
+    Icon: CircleCheckIcon,
+  },
+  {
+    value: "involvement",
+    label: msg({ context: "group pull requests by" })`Involvement`,
+    Icon: UsersIcon,
+  },
+  { value: "none", label: msg({ context: "group pull requests by" })`None`, Icon: ListIcon },
+] as const satisfies ReadonlyArray<Unresolved<PullRequestFilterOption<PullRequestListGroupBy>>>;
+
+export type PullRequestQuickViewTab = "open" | "ready" | "merged" | "all";
+
+export const QUICK_VIEW_TABS = [
+  { value: "open", label: msg({ context: "pull request state" })`Open` },
+  { value: "ready", label: msg("Ready to merge") },
+  { value: "merged", label: msg({ context: "pull request state" })`Merged` },
+  { value: "all", label: msg({ context: "pull request filter" })`All` },
+] as const satisfies ReadonlyArray<{
+  readonly value: PullRequestQuickViewTab;
+  readonly label: string | Msg;
+}>;
 
 /** Static option tables hold `msg()` labels; components resolve them with `useMessages()`. */
 export function resolveFilterOptions<Option extends { readonly label: string | Msg }>(

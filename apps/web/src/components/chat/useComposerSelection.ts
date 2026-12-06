@@ -9,10 +9,12 @@ import {
   type EnvironmentId,
   type ModelSelection,
   ProviderInstanceId,
+  type ProviderOptionSelection,
   type ServerProvider,
   type ThreadId,
   RuntimeMode,
 } from "@t3tools/contracts";
+import * as Equal from "effect/Equal";
 import type { deriveThreadStructureRuntime } from "@t3tools/client-runtime/state/thread-execution";
 import { type SetStateAction } from "react";
 import { useNavigate } from "@tanstack/react-router";
@@ -134,7 +136,10 @@ export function useComposerSelection(input: ComposerSelectionInput) {
   const onProviderModelSelect = (
     instanceId: ProviderInstanceId,
     model: string,
-    options?: { focusComposer?: boolean },
+    options?: {
+      focusComposer?: boolean;
+      modelOptions?: ReadonlyArray<ProviderOptionSelection>;
+    },
   ) => {
     if (!activeThread) return;
     cancelHeldComposerSend(composerTargetKey(composerDraftTarget));
@@ -184,12 +189,16 @@ export function useComposerSelection(input: ComposerSelectionInput) {
       activeThread.modelSelection.instanceId;
     const shownSelection =
       draft?.modelSelectionByProvider[shownInstanceId] ?? activeThread.modelSelection;
-    if (
-      !resolvedModel ||
-      (instanceId === shownInstanceId &&
-        shownSelection.instanceId === instanceId &&
-        shownSelection.model === resolvedModel)
-    ) {
+    const sameShownModel =
+      resolvedModel &&
+      instanceId === shownInstanceId &&
+      shownSelection.instanceId === instanceId &&
+      shownSelection.model === resolvedModel;
+    const explicitLoadoutOptions = options?.modelOptions;
+    const sameShownOptions =
+      explicitLoadoutOptions === undefined ||
+      Equal.equals(shownSelection.options ?? [], explicitLoadoutOptions);
+    if (!resolvedModel || (sameShownModel && sameShownOptions)) {
       // Re-picking the shown model keeps its options and saves it again if that save failed.
       if (resolvedModel && !isLocalDraftThread) applyThreadModelPick(composerDraftTarget);
       if (options?.focusComposer !== false) scheduleComposerFocus();
@@ -198,19 +207,21 @@ export function useComposerSelection(input: ComposerSelectionInput) {
     const rememberedOptions =
       useComposerDraftStore.getState().stickyOptionsByModelByProvider[instanceId]?.[resolvedModel];
     const threadSelection = activeThread.modelSelection;
-    // This pick replaces the stored options, so the thread's own model carries them over.
+    // A loadout pick carries its own options; otherwise preserve sticky or thread options.
     const pickOptions =
-      rememberedOptions !== undefined && rememberedOptions.length > 0
-        ? rememberedOptions
-        : threadSelection.instanceId === instanceId &&
-            entry !== undefined &&
-            isSameModel(
-              { providers: providerStatuses, selectedProvider: entry.driver, settings },
-              threadSelection,
-              { instanceId, model: resolvedModel },
-            )
-          ? threadSelection.options
-          : undefined;
+      explicitLoadoutOptions !== undefined
+        ? explicitLoadoutOptions
+        : rememberedOptions !== undefined && rememberedOptions.length > 0
+          ? rememberedOptions
+          : threadSelection.instanceId === instanceId &&
+              entry !== undefined &&
+              isSameModel(
+                { providers: providerStatuses, selectedProvider: entry.driver, settings },
+                threadSelection,
+                { instanceId, model: resolvedModel },
+              )
+            ? threadSelection.options
+            : undefined;
     const nextModelSelection: ModelSelection =
       pickOptions !== undefined && pickOptions.length > 0
         ? { instanceId, model: resolvedModel, options: [...pickOptions] }

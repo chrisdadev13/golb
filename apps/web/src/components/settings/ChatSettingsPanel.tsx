@@ -11,6 +11,7 @@ import { isMacPlatform } from "../../lib/utils";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
 import { AdvancedSettings } from "./AdvancedSettings";
+import { FoldedSettingsSection } from "./FoldedSettingsSection";
 import {
   SettingResetButton,
   SettingsPageContainer,
@@ -110,36 +111,6 @@ export function ChatSettingsPanel() {
             </Select>
           }
         />
-        <AdvancedSettings targetIds={[setting("skills-in-slash-menu").id]}>
-          <SettingsRow
-            {...setting("skills-in-slash-menu")}
-            description={gt`Also include skills in the / command menu. Skills always appear when you type $.`}
-            resetAction={
-              settings.showSkillsInSlashMenu !== DEFAULT_UNIFIED_SETTINGS.showSkillsInSlashMenu ? (
-                <SettingResetButton
-                  ariaLabel={gt`Reset skills in slash menu to default`}
-                  onClick={() =>
-                    updateSettings({
-                      showSkillsInSlashMenu: DEFAULT_UNIFIED_SETTINGS.showSkillsInSlashMenu,
-                    })
-                  }
-                />
-              ) : null
-            }
-            control={
-              <Switch
-                checked={settings.showSkillsInSlashMenu}
-                onCheckedChange={(checked) =>
-                  updateSettings({ showSkillsInSlashMenu: Boolean(checked) })
-                }
-                aria-label={gt`Show skills in slash menu`}
-              />
-            }
-          />
-        </AdvancedSettings>
-      </SettingsSection>
-
-      <SettingsSection id="follow-ups" title={gt`Follow-ups`}>
         <SettingsRow
           {...setting("follow-up-behavior")}
           description={
@@ -190,9 +161,37 @@ export function ChatSettingsPanel() {
             </Select>
           }
         />
+        <AdvancedSettings targetIds={[setting("skills-in-slash-menu").id]}>
+          <SettingsRow
+            {...setting("skills-in-slash-menu")}
+            description={gt`Also include skills in the / command menu. Skills always appear when you type $.`}
+            resetAction={
+              settings.showSkillsInSlashMenu !== DEFAULT_UNIFIED_SETTINGS.showSkillsInSlashMenu ? (
+                <SettingResetButton
+                  ariaLabel={gt`Reset skills in slash menu to default`}
+                  onClick={() =>
+                    updateSettings({
+                      showSkillsInSlashMenu: DEFAULT_UNIFIED_SETTINGS.showSkillsInSlashMenu,
+                    })
+                  }
+                />
+              ) : null
+            }
+            control={
+              <Switch
+                checked={settings.showSkillsInSlashMenu}
+                onCheckedChange={(checked) =>
+                  updateSettings({ showSkillsInSlashMenu: Boolean(checked) })
+                }
+                aria-label={gt`Show skills in slash menu`}
+              />
+            }
+          />
+        </AdvancedSettings>
       </SettingsSection>
 
-      <SettingsSection id="side-threads" title={gt`Subagents and side chats`}>
+      <SettingsSection id="activity" title={gt`Activity`}>
+        <ToolCallVisibilityRow />
         <SettingsRow
           {...setting("side-thread-open-target")}
           description={
@@ -243,14 +242,17 @@ export function ChatSettingsPanel() {
         />
       </SettingsSection>
 
-      <SettingsSection id="activity" title={gt`Activity`}>
-        <ToolCallVisibilityRow />
-      </SettingsSection>
-
-      <SettingsSection id="screen-reader" title={gt`Screen reader`}>
+      <FoldedSettingsSection
+        id="screen-reader"
+        targetIds={[
+          setting("screen-reader-announcements").id,
+          setting("screen-reader-window-title").id,
+        ]}
+        title={gt`Screen reader`}
+      >
         <ScreenReaderAnnouncementsRow />
         <ScreenReaderWindowTitleRow />
-      </SettingsSection>
+      </FoldedSettingsSection>
     </SettingsPageContainer>
   );
 }

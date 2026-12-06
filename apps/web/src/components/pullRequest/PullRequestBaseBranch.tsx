@@ -104,6 +104,7 @@ export function PullRequestBaseBranch({
   onUpdate,
   hidden = false,
   iconClassName,
+  className = "max-w-[40%]",
 }: {
   readonly baseBranch: string;
   readonly freshness: BaseFreshness | null;
@@ -112,6 +113,7 @@ export function PullRequestBaseBranch({
   readonly onUpdate: (method: PullRequestUpdateMethod) => void;
   readonly hidden?: boolean;
   readonly iconClassName?: string;
+  readonly className?: string;
 }) {
   const gt = useGT();
   const label = (
@@ -133,7 +135,7 @@ export function PullRequestBaseBranch({
         onUpdate={onUpdate}
         hidden={hidden}
         iconClassName={iconClassName}
-        className="max-w-[40%]"
+        className={className}
       >
         {label}
       </PullRequestBaseFreshnessWarning>
@@ -142,7 +144,9 @@ export function PullRequestBaseBranch({
   return (
     <SharedTooltipTrigger
       render={
-        <span className="inline-flex min-w-0 max-w-[40%] shrink-0 items-center gap-1">{label}</span>
+        <span className={cn("inline-flex min-w-0 shrink-0 items-center gap-1", className)}>
+          {label}
+        </span>
       }
       label={stacked ? gt`Stacked on ${{ baseBranch }}` : baseBranch}
     />

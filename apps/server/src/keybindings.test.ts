@@ -220,6 +220,7 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
         const { keybindingsConfigPath } = yield* ServerConfig.ServerConfig;
         yield* writeKeybindingsConfig(keybindingsConfigPath, [
           { key: "mod+shift+y", command: "terminal.toggle" },
+          { key: "mod+t", command: "rightPanel.new", when: "rightPanelOpen && !terminalFocus" },
           { key: "mod+shift+r", command: "script.run-tests.run" },
           { key: "mod+shift+b", command: "script.custom-panel.run" },
           {
@@ -235,6 +236,10 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
         const persisted = yield* readKeybindingsConfig(keybindingsConfigPath);
         const byCommand = new Map(persisted.map((entry) => [entry.command, entry]));
 
+        assert.deepEqual(
+          persisted.filter((rule) => rule.command === "rightPanel.new"),
+          [{ key: "mod+t", command: "rightPanel.new", when: "isMac || !terminalFocus" }],
+        );
         const persistedToggle = byCommand.get("terminal.toggle");
         assert.isNotNull(persistedToggle);
         assert.equal(persistedToggle?.key, "mod+shift+y");

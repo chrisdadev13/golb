@@ -39,7 +39,18 @@ export interface EnvironmentPullRequestError extends PullRequestListProjectError
   readonly environmentId: EnvironmentId;
 }
 
-export type PullRequestGroupKey = "reviewRequested" | "authored" | "others";
+export type PullRequestStatusGroupKey =
+  | "readyToMerge"
+  | "needsAttention"
+  | "draft"
+  | "recentlyMerged"
+  | "recentlyClosed";
+
+export type PullRequestGroupKey =
+  | "reviewRequested"
+  | "authored"
+  | "others"
+  | PullRequestStatusGroupKey;
 
 export interface PullRequestGroup<Entry extends PullRequestListEntry = PullRequestListEntry> {
   readonly key: PullRequestGroupKey;
@@ -68,6 +79,11 @@ const GROUP_LABELS: Record<PullRequestGroupKey, string> = {
   reviewRequested: msg("Review requested"),
   authored: msg("Authored"),
   others: msg("Others"),
+  readyToMerge: msg("Ready to merge"),
+  needsAttention: msg("Needs attention"),
+  draft: msg("Draft"),
+  recentlyMerged: msg("Recently merged"),
+  recentlyClosed: msg("Recently closed"),
 };
 
 function normalize(value: string | null | undefined): string | null {
@@ -356,11 +372,70 @@ export function matchesPullRequestFilters(
   );
 }
 
+export function isPullRequestReadyToMerge(
+  entry: Pick<
+    PullRequestListEntry,
+    "state" | "isDraft" | "mergeability" | "rebaseRequired" | "checksState" | "reviewDecision"
+  >,
+): boolean {
+  if (entry.state !== "open" || entry.isDraft) return false;
+  if (entry.mergeability === "conflicting" || entry.rebaseRequired === true) return false;
+  if (entry.checksState === "failing" || entry.checksState === "pending") return false;
+  if (entry.reviewDecision === "changes-requested" || entry.reviewDecision === "review-required") {
+    return false;
+  }
+  return (
+    entry.reviewDecision === "approved" ||
+    entry.checksState === "passing" ||
+    entry.mergeability === "mergeable"
+  );
+}
+
+function pullRequestStatusGroup(
+  entry: Pick<
+    PullRequestListEntry,
+    "state" | "isDraft" | "mergeability" | "rebaseRequired" | "checksState" | "reviewDecision"
+  >,
+): PullRequestStatusGroupKey {
+  if (entry.state === "merged") return "recentlyMerged";
+  if (entry.state === "closed") return "recentlyClosed";
+  if (entry.isDraft) return "draft";
+  return isPullRequestReadyToMerge(entry) ? "readyToMerge" : "needsAttention";
+}
+
+const STATUS_GROUP_ORDER: ReadonlyArray<PullRequestStatusGroupKey> = [
+  "readyToMerge",
+  "needsAttention",
+  "draft",
+  "recentlyMerged",
+  "recentlyClosed",
+];
+
+export function groupPullRequestsByStatus<Entry extends PullRequestListEntry>(
+  entries: ReadonlyArray<Entry>,
+): ReadonlyArray<PullRequestGroup<Entry>> {
+  const buckets: Record<PullRequestStatusGroupKey, Entry[]> = {
+    readyToMerge: [],
+    needsAttention: [],
+    draft: [],
+    recentlyMerged: [],
+    recentlyClosed: [],
+  };
+  for (const entry of entries) {
+    buckets[pullRequestStatusGroup(entry)].push(entry);
+  }
+  return STATUS_GROUP_ORDER.filter((key) => buckets[key].length > 0).map((key) => ({
+    key,
+    label: GROUP_LABELS[key],
+    entries: buckets[key],
+  }));
+}
+
 export function groupPullRequestsByInvolvement<Entry extends ScopedEntry>(
   entries: ReadonlyArray<Entry>,
   viewers: PullRequestViewers,
 ): ReadonlyArray<PullRequestGroup<Entry>> {
-  const buckets: Record<PullRequestGroupKey, Entry[]> = {
+  const buckets: Record<"reviewRequested" | "authored" | "others", Entry[]> = {
     reviewRequested: [],
     authored: [],
     others: [],
@@ -894,7 +969,7 @@ export function sortPullRequestGroups<Entry extends PullRequestListEntry>(
   if (sort === "blocked") {
     if (searchText.trim().length > 0) return groups;
     const role = (key: PullRequestGroupKey) =>
-      key === "others" ? involvement : key === "authored" ? "authored" : "reviewing";
+      key === "authored" ? "authored" : key === "reviewRequested" ? "reviewing" : involvement;
     return groups.map((group) => {
       const groupRole = role(group.key);
       if (groupRole === "all") return group;

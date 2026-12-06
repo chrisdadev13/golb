@@ -29,6 +29,7 @@ export function PullRequestComposer({
   onCommented,
   onReviewSubmitted,
   openReviewRequest,
+  placement = "floating",
 }: {
   environmentId: EnvironmentId;
   reference: PullRequestRef;
@@ -43,6 +44,7 @@ export function PullRequestComposer({
   onCommented: () => void;
   onReviewSubmitted: () => void;
   openReviewRequest?: number | undefined;
+  placement?: "floating" | "toolbar";
 }) {
   const gt = useGT();
   const term = changeRequestTermKind(sourceControlClients.get(detail.provider).changeRequest);
@@ -84,7 +86,13 @@ export function PullRequestComposer({
     >
       {open ? <OpenPopupRegistration /> : null}
       <PopoverTrigger
-        render={<Button size="icon" variant="glass" />}
+        render={
+          placement === "toolbar" ? (
+            <Button size="xs" variant="outline" />
+          ) : (
+            <Button size="icon" variant="glass" />
+          )
+        }
         aria-label={
           pendingComments.length > 0
             ? gt`${plural(
@@ -108,7 +116,7 @@ export function PullRequestComposer({
                   )}, ${{ count: pendingComments.length }} comments pending`,
                 },
               )}`
-            : reviewStarted || !canComment
+            : reviewStarted || !canComment || verdicts.length > 0
               ? gt`Review ${select(
                   { term },
                   {
@@ -127,19 +135,39 @@ export function PullRequestComposer({
                 )}`
         }
       >
-        <MessageSquareIcon className="size-4" />
-        {pendingComments.length > 0 ? (
-          <span
-            aria-hidden
-            className="absolute -top-1 -right-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-info px-1 text-3xs font-semibold tabular-nums text-white"
-          >
-            {pendingComments.length}
-          </span>
-        ) : null}
+        {placement === "toolbar" ? (
+          <>
+            <span>
+              {verdicts.length > 0
+                ? gt({ context: "noun, composer mode" })`Review`
+                : gt({ context: "noun, composer mode" })`Comment`}
+            </span>
+            {pendingComments.length > 0 ? (
+              <span
+                aria-hidden
+                className="flex h-4 min-w-4 items-center justify-center rounded-full bg-info px-1 text-3xs font-semibold tabular-nums text-white"
+              >
+                {pendingComments.length}
+              </span>
+            ) : null}
+          </>
+        ) : (
+          <>
+            <MessageSquareIcon className="size-4" />
+            {pendingComments.length > 0 ? (
+              <span
+                aria-hidden
+                className="absolute -top-1 -right-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-info px-1 text-3xs font-semibold tabular-nums text-white"
+              >
+                {pendingComments.length}
+              </span>
+            ) : null}
+          </>
+        )}
       </PopoverTrigger>
       <PopoverPopup
         keepMounted
-        side="top"
+        side={placement === "toolbar" ? "bottom" : "top"}
         align="end"
         sideOffset={8}
         width="lg"

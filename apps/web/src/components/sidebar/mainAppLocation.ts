@@ -4,9 +4,14 @@ import { GUEST_PAGE_PATH } from "../../guestPage";
 import { withoutAssistantCitationHash } from "../../lib/assistantCitationNavigation";
 import { resolveThreadRouteTarget, type ThreadRouteTarget } from "../../threadRoutes";
 
-/** Settings and Usage open as modals over the last main-app view. */
+/** Settings opens as a full-page view that remembers the page it came from. */
+export function isSettingsPage(pathname: string) {
+  return pathname === "/settings" || pathname.startsWith("/settings/");
+}
+
+/** Usage opens as a modal over the last main-app view. */
 export function isAppModalPage(pathname: string) {
-  return pathname === "/settings" || pathname.startsWith("/settings/") || pathname === "/usage";
+  return pathname === "/usage";
 }
 
 export function isSidebarUtilityPage(pathname: string) {
@@ -56,7 +61,7 @@ export function startMainAppLocationTracking(router: AnyRouter): () => void {
   initialHistoryIndex = router.state.location.state.__TSR_index;
   const record = () => {
     const { pathname } = router.state.location;
-    if (isAppModalPage(pathname)) {
+    if (isAppModalPage(pathname) || isSettingsPage(pathname)) {
       const key = router.state.location.state.__TSR_key;
       if (key) appModalEntryKeys.push(key);
       return;
@@ -110,18 +115,9 @@ export function useCloseAppModal() {
     // client navigation.
     if (!(returnIndex >= initialHistoryIndex && steps > 0))
       return navigate({ href, replace: true });
-    // Stepping back past this document's first entry reloads the page, so return to that entry
-    // itself: the modal stays a forward stop rather than becoming a duplicate back stop.
-    if (returnIndex === initialHistoryIndex) {
-      dismissAppModalEntries(appModalEntryKeys);
-      return router.history.go(-steps);
-    }
-    // Go back to the entry before the return page and push it again: only a push drops the
-    // modal's entries from forward history, and reusing the old entry avoids a duplicate stop.
-    const unsubscribe = router.history.subscribe(() => {
-      unsubscribe();
-      void navigate({ href });
-    });
-    router.history.go(-(steps + 1));
+    // Step straight back to the return entry in one hop so the mounted background thread never
+    // swaps through an earlier history entry; dismissed forward entries bounce back on Forward.
+    if (appModalEntryKeys.length > 0) dismissAppModalEntries(appModalEntryKeys);
+    return router.history.go(-steps);
   };
 }

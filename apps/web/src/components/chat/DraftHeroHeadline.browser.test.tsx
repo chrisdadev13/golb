@@ -66,7 +66,7 @@ it("starting without a project moves focus to the newly mounted No project trigg
     router: false,
   });
 
-  const startScratchButton = page.getByRole("button", { name: "or start without a project" });
+  const startScratchButton = page.getByRole("button", { name: "Start without a project" });
   await expect.element(startScratchButton).toBeVisible();
   startScratchButton.element().focus();
   await userEvent.keyboard("{Enter}");

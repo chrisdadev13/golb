@@ -27,6 +27,7 @@ import { Input } from "../ui/input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { toastManager } from "../ui/toast";
 import { AdvancedSettings } from "./AdvancedSettings";
+import { FoldedSettingsSection } from "./FoldedSettingsSection";
 import { ProjectDefaultsSettings } from "./ProjectDefaultsSettings";
 import { ScopedSwitch } from "./ScopedSwitch";
 import {
@@ -181,7 +182,48 @@ export function ThreadsSettingsPanel() {
 
   return (
     <SettingsPageContainer>
-      <SettingsSection id="new-projects" title={gt`New projects`}>
+      <ProjectDefaultsSettings category="general" />
+
+      <SettingsSection id="usage-limits" title={gt`Usage limits`}>
+        <SettingsRow
+          serverScoped
+          {...setting("auto-resume-limited-threads")}
+          description={gt`Automatically resume threads when their usage limits reset. You can cancel auto-resume in each thread.`}
+          settingKeys={["autoResumeLimitedThreads"]}
+          control={
+            <ScopedSwitch
+              settingKeys={["autoResumeLimitedThreads"]}
+              checked={settings.autoResumeLimitedThreads}
+              onCheckedChange={(checked) =>
+                updateSettings({ autoResumeLimitedThreads: Boolean(checked) })
+              }
+              aria-label={gt`Resume after usage limits`}
+            />
+          }
+        />
+        <SettingsRow
+          serverScoped
+          {...setting("snooze-limited-threads")}
+          description={gt`Snooze threads until their usage limits reset. Enable auto-resume to continue the agent after the reset.`}
+          settingKeys={["snoozeLimitedThreads"]}
+          control={
+            <ScopedSwitch
+              settingKeys={["snoozeLimitedThreads"]}
+              checked={settings.snoozeLimitedThreads}
+              onCheckedChange={(checked) =>
+                updateSettings({ snoozeLimitedThreads: Boolean(checked) })
+              }
+              aria-label={gt`Snooze until limits reset`}
+            />
+          }
+        />
+      </SettingsSection>
+
+      <FoldedSettingsSection
+        id="new-projects"
+        targetIds={[setting("add-project-starts-in").id, setting("ghq-clone-layout").id]}
+        title={gt`New projects`}
+      >
         <SettingsRow
           serverScoped
           settingKeys={["addProjectBaseDirectory"]}
@@ -237,53 +279,28 @@ export function ThreadsSettingsPanel() {
             />
           }
         />
-      </SettingsSection>
-
-      <ProjectDefaultsSettings category="general" />
+      </FoldedSettingsSection>
 
       {!isProjectScope ? (
-        <SettingsSection id="snooze" title={gt`Snooze`}>
+        <FoldedSettingsSection
+          id="snooze"
+          targetIds={[setting("snooze-options").id]}
+          title={gt`Snooze`}
+        >
           <SnoozePresetsRow />
-        </SettingsSection>
+        </FoldedSettingsSection>
       ) : null}
 
-      <SettingsSection id="usage-limits" title={gt`Usage limits`}>
-        <SettingsRow
-          serverScoped
-          {...setting("auto-resume-limited-threads")}
-          description={gt`Automatically resume threads when their usage limits reset. You can cancel auto-resume in each thread.`}
-          settingKeys={["autoResumeLimitedThreads"]}
-          control={
-            <ScopedSwitch
-              settingKeys={["autoResumeLimitedThreads"]}
-              checked={settings.autoResumeLimitedThreads}
-              onCheckedChange={(checked) =>
-                updateSettings({ autoResumeLimitedThreads: Boolean(checked) })
-              }
-              aria-label={gt`Resume after usage limits`}
-            />
-          }
-        />
-        <SettingsRow
-          serverScoped
-          {...setting("snooze-limited-threads")}
-          description={gt`Snooze threads until their usage limits reset. Enable auto-resume to continue the agent after the reset.`}
-          settingKeys={["snoozeLimitedThreads"]}
-          control={
-            <ScopedSwitch
-              settingKeys={["snoozeLimitedThreads"]}
-              checked={settings.snoozeLimitedThreads}
-              onCheckedChange={(checked) =>
-                updateSettings({ snoozeLimitedThreads: Boolean(checked) })
-              }
-              aria-label={gt`Snooze until limits reset`}
-            />
-          }
-        />
-      </SettingsSection>
-
       {hasServerTargets ? (
-        <SettingsSection id="auto-settle" title={gt`Auto-settle`}>
+        <FoldedSettingsSection
+          id="auto-settle"
+          targetIds={[
+            setting("auto-settle-merged-threads").id,
+            setting("auto-settle-inactive-threads").id,
+            setting("days-before-auto-settle").id,
+          ]}
+          title={gt`Auto-settle`}
+        >
           <SettingsRow
             serverScoped
             settingKeys={["sidebarAutoSettleOnMerge"]}
@@ -380,10 +397,18 @@ export function ThreadsSettingsPanel() {
               }
             />
           ) : null}
-        </SettingsSection>
+        </FoldedSettingsSection>
       ) : null}
 
-      <SettingsSection id="text-generation" title={gt`Text generation`}>
+      <FoldedSettingsSection
+        id="text-generation"
+        targetIds={[
+          setting("text-generation-model").id,
+          setting("thread-title-instructions").id,
+          setting("response-streaming").id,
+        ]}
+        title={gt`Text generation`}
+      >
         <SettingsRow
           serverScoped
           settingKeys={["textGenerationModelSelection"]}
@@ -547,7 +572,7 @@ export function ThreadsSettingsPanel() {
             }
           />
         </AdvancedSettings>
-      </SettingsSection>
+      </FoldedSettingsSection>
     </SettingsPageContainer>
   );
 }

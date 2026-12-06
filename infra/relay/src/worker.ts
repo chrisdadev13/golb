@@ -15,6 +15,7 @@ import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import * as Stream from "effect/Stream";
 import * as Etag from "effect/http/Etag";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpMiddleware from "effect/http/HttpMiddleware";
 import * as HttpPlatform from "effect/http/HttpPlatform";
 import * as HttpRouter from "effect/http/HttpRouter";
@@ -82,6 +83,10 @@ import * as HeldHooks from "./hooks/HeldHooks.ts";
 import * as HookInbox from "./hooks/HookInbox.ts";
 import * as HookInboxObject from "./hooks/HookInboxObject.ts";
 import * as MobileTelemetry from "./mobileTelemetry/MobileTelemetry.ts";
+import * as RelaySandboxControlPlane from "./sandboxes/RelaySandboxControlPlane.ts";
+import * as RelaySandboxHttpApi from "./sandboxes/RelaySandboxHttpApi.ts";
+import * as RelaySandboxStore from "./sandboxes/RelaySandboxStore.ts";
+import * as SandboxSecretCipher from "./sandboxes/SandboxSecretCipher.ts";
 
 const layerWebcrypto = Layer.mergeAll(
   Digest.layerWebCrypto,
@@ -117,6 +122,9 @@ const CloudMintKeyPair = Alchemy.KeyPair("CloudMintKeyPair");
 const ApnsDeliveryJobSigningSecret = Alchemy.makeRandom("ApnsDeliveryJobSigningSecret", {
   bytes: 32,
 });
+const SandboxSecretsKey = Alchemy.makeRandom("SandboxSecretsKey", {
+  bytes: 32,
+});
 
 export class Api extends Cloudflare.Worker<Api, {}>()("Api") {}
 
@@ -147,6 +155,7 @@ export const layer = Api.make(
     const relayApiZone = yield* RelayApiZone;
     const managedEndpointZone = yield* ManagedEndpointZone;
     const randomApnsDeliveryJobSigningSecret = yield* ApnsDeliveryJobSigningSecret;
+    const randomSandboxSecretsKey = yield* SandboxSecretsKey;
     const observability = yield* RelayObservability;
 
     const apnsEnabled = yield* Config.Boolean("APNS_ENABLED").pipe(Config.withDefault(true));
@@ -166,6 +175,7 @@ export const layer = Api.make(
       ),
     );
     const apnsDeliveryJobSigningSecret = yield* randomApnsDeliveryJobSigningSecret;
+    const sandboxSecretsKey = yield* randomSandboxSecretsKey;
     const apnsDeliveryQueueSender = yield* Cloudflare.Queues.WriteQueue(apnsDeliveryQueue);
     const fcmDeliveryQueueSender = yield* Cloudflare.Queues.WriteQueue(fcmDeliveryQueue);
 
@@ -262,6 +272,7 @@ export const layer = Api.make(
         ...(fcmServiceAccount ? { fcmServiceAccount } : {}),
         apns: apnsCredentials,
         apnsDeliveryJobSigningSecret: yield* apnsDeliveryJobSigningSecret,
+        sandboxSecretsKey: yield* sandboxSecretsKey,
         clerkSecretKey,
         clerkPublishableKey,
         clerkJwtAudience,
@@ -472,6 +483,16 @@ export const layer = Api.make(
         Layer.provide(layerHookRateLimiter),
       ),
       MobileTelemetry.layerApi.pipe(Layer.provide(layerMobileTelemetry)),
+      RelaySandboxHttpApi.layerApi.pipe(
+        Layer.provide(RelaySandboxControlPlane.layer),
+        Layer.provide(RelaySandboxStore.layer),
+        Layer.provide(
+          SandboxSecretCipher.layer.pipe(
+            Layer.provide(Layer.succeed(WebCrypto.WebCrypto, { subtle: globalThis.crypto.subtle })),
+          ),
+        ),
+        Layer.provide(FetchHttpClient.layer),
+      ),
       AccountDeletion.layerApi,
     ).pipe(
       Layer.provideMerge(RelayHttpApi.layerClientAuth),

@@ -35,6 +35,7 @@ import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { m, type MessageResolver } from "../../i18n/messages";
 
 import { GitIcon, JujutsuIcon, type Icon } from "../Icons";
+import { FoldedSettingsSection } from "./FoldedSettingsSection";
 import { IssueTrackerSettings } from "./IssueTrackerSettings";
 import { SourceControlHostSettings } from "./SourceControlHostSettings";
 import { SourceControlAccountSettings } from "./SourceControlAccountSettings";
@@ -603,43 +604,81 @@ export function SourceControlSettingsPanel() {
               title={`${gt`Version Control`}${environmentSuffix}`}
               headerAction={scanButton}
             >
-              {result.versionControlSystems.map((item) => (
-                <DiscoveryItemRow key={`vcs:${item.kind}`} item={item} />
-              ))}
+              {result.versionControlSystems
+                .filter((item) => !isVcsNotReady(item))
+                .map((item) => (
+                  <DiscoveryItemRow key={`vcs:${item.kind}`} item={item} />
+                ))}
             </SettingsSection>
           ) : null}
 
-          {result.sourceControlProviders.length > 0 ? (
-            <SettingsSection
-              id={hasVersionControlSystems ? undefined : searchableSetting("source-control").id}
-              title={
-                hasVersionControlSystems
-                  ? gt`Source control providers`
-                  : `${gt`Source control providers`}${environmentSuffix}`
-              }
-              headerAction={hasVersionControlSystems ? null : scanButton}
-            >
-              {result.sourceControlProviders.map((item) => (
-                <DiscoveryItemRow
-                  key={`provider:${item.kind}`}
-                  item={item}
-                  offered={{
-                    checked: isSourceControlProviderOffered(offeredProviders, item.kind),
-                    disabled: !canUpdateSettings,
-                    onChange: (checked) =>
-                      void updateSettings({
-                        environmentId,
-                        input: {
-                          patch: { offeredSourceControlProviders: { [item.kind]: checked } },
-                        },
-                      }),
-                  }}
-                >
-                  {hostSettingsPanel(item)}
-                </DiscoveryItemRow>
-              ))}
-            </SettingsSection>
-          ) : null}
+          {result.sourceControlProviders.length > 0
+            ? (() => {
+                const activeProviders = result.sourceControlProviders.filter(
+                  (item) => item.status === "available",
+                );
+                const otherProviders = result.sourceControlProviders.filter(
+                  (item) => item.status !== "available",
+                );
+                const renderProviderRow = (
+                  item: (typeof result.sourceControlProviders)[number],
+                ) => (
+                  <DiscoveryItemRow
+                    key={`provider:${item.kind}`}
+                    item={item}
+                    offered={{
+                      checked: isSourceControlProviderOffered(offeredProviders, item.kind),
+                      disabled: !canUpdateSettings,
+                      onChange: (checked) =>
+                        void updateSettings({
+                          environmentId,
+                          input: {
+                            patch: { offeredSourceControlProviders: { [item.kind]: checked } },
+                          },
+                        }),
+                    }}
+                  >
+                    {hostSettingsPanel(item)}
+                  </DiscoveryItemRow>
+                );
+                return (
+                  <>
+                    {activeProviders.length > 0 ? (
+                      <SettingsSection
+                        id={
+                          hasVersionControlSystems
+                            ? undefined
+                            : searchableSetting("source-control").id
+                        }
+                        title={
+                          hasVersionControlSystems
+                            ? gt`Source control providers`
+                            : `${gt`Source control providers`}${environmentSuffix}`
+                        }
+                        headerAction={hasVersionControlSystems ? null : scanButton}
+                      >
+                        {activeProviders.map(renderProviderRow)}
+                      </SettingsSection>
+                    ) : null}
+                    {otherProviders.length > 0 ? (
+                      <FoldedSettingsSection
+                        id="source-control-other-providers"
+                        title={
+                          activeProviders.length > 0
+                            ? gt`More`
+                            : hasVersionControlSystems
+                              ? gt`Source control providers`
+                              : `${gt`Source control providers`}${environmentSuffix}`
+                        }
+                        summary={`${otherProviders.length}`}
+                      >
+                        {otherProviders.map(renderProviderRow)}
+                      </FoldedSettingsSection>
+                    ) : null}
+                  </>
+                );
+              })()
+            : null}
         </>
       ) : (
         <EmptySourceControlDiscovery

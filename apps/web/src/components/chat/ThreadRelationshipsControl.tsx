@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { threadKey } from "@t3tools/client-runtime/state/entities";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
+import { useDismissThreadDetailsPanel } from "./threadDetailsDismiss";
 import { ThreadHoverCardPopup } from "../ThreadHoverCard";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
 import { SectionHeaderStatus } from "../ui/collapsible-section-header";
@@ -374,6 +375,7 @@ function RemoteSubagentRow(props: {
     isSubagent: true,
   });
   const opener = useLinkedThreadOpener(props.parentRef, remoteChild, title);
+  const dismissThreadDetailsPanel = useDismissThreadDetailsPanel();
   const trigger = useSideThreadTrigger();
   return (
     <li className="group relative flex h-8 items-center rounded-lg">
@@ -385,7 +387,15 @@ function RemoteSubagentRow(props: {
               size="sm"
               variant="ghost"
               part="row"
-              {...(opener ? trigger(opener.open, { panel: opener.mode === "linked" }) : {})}
+              {...(opener
+                ? trigger(
+                    (intent) => {
+                      opener.open(intent);
+                      dismissThreadDetailsPanel?.();
+                    },
+                    { panel: opener.mode === "linked" },
+                  )
+                : {})}
             />
           }
         >
@@ -446,6 +456,7 @@ function DelegatedFromRow(props: {
 }) {
   const gt = useGT();
   const navigate = useNavigate();
+  const dismissThreadDetailsPanel = useDismissThreadDetailsPanel();
   const router = useRouter();
   const { delegatedFrom } = props;
   const environment = useEnvironment(delegatedFrom.environmentId);
@@ -478,6 +489,7 @@ function DelegatedFromRow(props: {
       toastManager.add({ type: "info", title: gt`The parent thread was deleted` });
       return;
     }
+    dismissThreadDetailsPanel?.();
     void navigate({
       to: "/$environmentId/$threadId",
       params: buildThreadRouteParams(parentRef),
@@ -574,6 +586,7 @@ export function ThreadRelationshipsPanel(props: {
       : null;
   const parentProjection = useQuietThreadProjection(parentRef)?.projection;
   const navigate = useNavigate();
+  const dismissThreadDetailsPanel = useDismissThreadDetailsPanel();
   const trigger = useSideThreadTrigger();
   const mergeBack = useAtomCommand(threadEnvironment.mergeBack);
   const stopSession = useAtomCommand(threadEnvironment.stopSession);
@@ -787,6 +800,7 @@ export function ThreadRelationshipsPanel(props: {
       graph.nodes.get(threadId)?.thread ?? null,
     );
     if (routeRef.threadId === ref.threadId) return;
+    dismissThreadDetailsPanel?.();
     void navigate({
       to: "/$environmentId/$threadId",
       params: buildThreadRouteParams(routeRef),
@@ -795,6 +809,7 @@ export function ThreadRelationshipsPanel(props: {
 
   // A subagent or side chat of this thread opens beside it or in its place, as the click asks.
   const openSideThreadRow = (threadId: ThreadId, intent: SideThreadOpenIntent) => {
+    dismissThreadDetailsPanel?.();
     openSideThread({
       threadRef: scopeThreadRef(props.environmentId, threadId),
       panelRef: ref,

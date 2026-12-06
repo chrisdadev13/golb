@@ -3,10 +3,10 @@ import { AuthSettingsWriteScope } from "@t3tools/contracts";
 import { usePrimaryEnvironmentId, usePrimaryEnvironment } from "../../state/environments";
 import { useEnvironmentScope, useEnvironmentsWithScope } from "../../state/session";
 import { useServerConfigs } from "../../state/entities";
-import { InfoIcon, Undo2Icon } from "lucide-react";
+import { ArrowLeftIcon, InfoIcon, Undo2Icon } from "lucide-react";
 import { isManagedSettingPath, type ServerSettings } from "@t3tools/contracts";
-import { useGT } from "gt-react";
-import { useLocation, useNavigate } from "@tanstack/react-router";
+import { msg, useGT, useMessages } from "gt-react";
+import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { createContext, type ComponentPropsWithoutRef, type ReactNode, useContext } from "react";
 
 import {
@@ -14,12 +14,23 @@ import {
   usePrimarySettingsAvailable,
 } from "../../hooks/useSettings";
 import { cn } from "../../lib/utils";
-import { WorkspacePageContainer, type WorkspacePageWidth } from "../WorkspacePageContainer";
+import { type WorkspacePageWidth } from "../WorkspacePageContainer";
 import { Button } from "../ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { useOptionalSettingsScope } from "./SettingsScopeContext";
 import { SettingsScopeSentence } from "./SettingsScopeSentence";
+import {
+  resolveSettingsNavOwner,
+  SETTINGS_DETAIL_PAGE_PARENTS,
+  SETTINGS_SECTION_LABELS,
+} from "./settingsSearch";
+import {
+  useHasMcpGatewayEnvironment,
+  useHasSecretProvidersEnvironment,
+} from "./useAvailableSettingsSearchItems";
+import { useRenderedSettingsPathname } from "./useRenderedSettingsPathname";
+import { useSettingsSectionPrefetch } from "./useSettingsSectionPrefetch";
 import {
   isProjectScopedSettingKey,
   listProjectOverrides,
@@ -37,6 +48,116 @@ import {
 
 const EMPTY_SETTING_KEYS: readonly (keyof ServerSettings)[] = [];
 const EMPTY_MANAGED_PATHS: readonly string[] = [];
+
+const SETTINGS_PAGE_TITLES: Readonly<Record<string, string>> = {
+  ...SETTINGS_SECTION_LABELS,
+  "/settings/diagnostics": msg("Diagnostics"),
+  "/settings/open-source-licenses": msg("Open source licenses"),
+};
+
+const SETTINGS_PAGE_WIDTH_CLASS: Record<WorkspacePageWidth, string> = {
+  readable: "max-w-[46rem]",
+  wide: "max-w-5xl",
+  expanded: "max-w-6xl",
+};
+
+const SettingsPageHeaderActionContext = createContext<ReactNode>(null);
+
+export function SettingsPageHeaderActionProvider({
+  action,
+  children,
+}: {
+  action: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <SettingsPageHeaderActionContext value={action}>{children}</SettingsPageHeaderActionContext>
+  );
+}
+
+function SettingsPageHeader() {
+  const gt = useGT();
+  const m = useMessages();
+  const navigate = useNavigate();
+  const preloadSection = useSettingsSectionPrefetch();
+  const pathname = useRenderedSettingsPathname();
+  const headerAction = useContext(SettingsPageHeaderActionContext);
+  const hasSecretProvidersEnvironment = useHasSecretProvidersEnvironment();
+  const hasMcpGatewayEnvironment = useHasMcpGatewayEnvironment();
+  const normalizedPathname = pathname.replace(/\/+$/, "") || "/";
+  const titleMessage = SETTINGS_PAGE_TITLES[normalizedPathname];
+  if (!titleMessage) return null;
+  const parentPath = SETTINGS_DETAIL_PAGE_PARENTS[normalizedPathname];
+  const owner = resolveSettingsNavOwner(
+    normalizedPathname,
+    hasSecretProvidersEnvironment,
+    hasMcpGatewayEnvironment,
+  );
+  const tabs = !parentPath ? owner?.item.tabs : undefined;
+  const headingLabel = !parentPath && owner ? owner.item.label : titleMessage;
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1.5">
+        {parentPath ? (
+          <div>
+            <Link
+              to={parentPath}
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+            >
+              <ArrowLeftIcon className="size-3.5" />
+              <span>{m(SETTINGS_SECTION_LABELS[parentPath])}</span>
+            </Link>
+          </div>
+        ) : null}
+        <div className="flex min-h-8 items-center justify-between gap-4">
+          <h1 className="truncate text-lg font-medium tracking-tight text-foreground sm:text-xl">
+            {m(headingLabel)}
+          </h1>
+          {headerAction ? (
+            <div className="flex shrink-0 items-center gap-2">{headerAction}</div>
+          ) : null}
+        </div>
+      </div>
+      {tabs && tabs.length > 1 ? (
+        <nav
+          aria-label={gt`Settings sections`}
+          className="-mx-1 flex flex-wrap items-center gap-1 border-b border-border/60"
+        >
+          {tabs.map((tab) => {
+            const isActive =
+              normalizedPathname === tab.to || normalizedPathname.startsWith(`${tab.to}/`);
+            return (
+              <button
+                key={tab.to}
+                type="button"
+                aria-current={isActive ? "page" : undefined}
+                onPointerEnter={() => preloadSection(tab.to)}
+                onFocus={() => preloadSection(tab.to)}
+                onClick={() =>
+                  void navigate({
+                    to: tab.to,
+                    hash: "",
+                    replace: true,
+                    hashScrollIntoView: false,
+                  })
+                }
+                className={cn(
+                  "-mb-px cursor-pointer border-b-2 px-3 py-2 text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                  isActive
+                    ? "border-foreground text-foreground"
+                    : "border-transparent text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {m(tab.label)}
+              </button>
+            );
+          })}
+        </nav>
+      ) : null}
+    </div>
+  );
+}
 
 declare module "@tanstack/react-router" {
   interface HistoryState {
@@ -236,27 +357,27 @@ export function SettingsSection({
       {...sectionProps}
       ref={targetRef}
       tabIndex={sectionProps.id ? -1 : sectionProps.tabIndex}
-      className={cn(!hideTitle && "space-y-2.5", className)}
+      className={cn(!hideTitle && "space-y-2", className)}
     >
       {hideTitle ? (
         <h2 className="sr-only">{title}</h2>
       ) : (
         <div
           data-settings-scroll-target
-          className="flex min-h-7 flex-wrap items-start justify-between gap-x-4 gap-y-1 px-3 sm:px-4"
+          className="flex min-h-6 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-0.5"
         >
           <div className="flex min-w-0 items-center gap-1">
-            <h2 className="flex min-h-7 items-center gap-2 text-base font-semibold text-foreground">
+            <h2 className="flex min-h-5 items-center gap-1.5 text-xs font-medium text-muted-foreground">
               {icon}
               {title}
             </h2>
             {titleAction}
           </div>
           {headerAction ? (
-            <div className="flex min-h-7 min-w-7 items-center justify-end">{headerAction}</div>
+            <div className="flex min-h-6 min-w-6 items-center justify-end">{headerAction}</div>
           ) : null}
           {description ? (
-            <p className="w-full text-xs text-muted-foreground">{description}</p>
+            <p className="w-full text-xs text-muted-foreground/85">{description}</p>
           ) : null}
         </div>
       )}
@@ -529,13 +650,13 @@ export function SettingsRow({
       tabIndex={rowProps.tabIndex ?? -1}
       data-slot="settings-row"
       className={cn(
-        "group/settings-row @container/settings-row rounded-xl px-3 sm:px-4 aria-disabled:opacity-64 aria-disabled:[&_*]:text-muted-foreground",
-        children ? "pt-3 pb-1" : "py-3",
+        "group/settings-row @container/settings-row rounded-xl px-4 aria-disabled:opacity-64 aria-disabled:[&_*]:text-muted-foreground",
+        children ? "pt-3.5 pb-1.5" : "py-3.5",
         className,
       )}
     >
       <div className="flex flex-col gap-3 @min-[32rem]/settings-row:grid @min-[32rem]/settings-row:grid-cols-[minmax(0,1fr)_auto] @min-[32rem]/settings-row:items-center @min-[32rem]/settings-row:gap-8">
-        <div className="min-w-0 flex-1 space-y-1">
+        <div className="min-w-0 flex-1 space-y-0.5">
           <div className="flex min-h-5 items-center gap-1.5">
             <h3 className="text-sm font-medium text-foreground">{title}</h3>
             {renderedReset ? (
@@ -627,11 +748,13 @@ export function SettingsPageContainer({
   children,
   className,
   width = "readable",
+  hideScopeSentence = false,
   searchTargetFallbacks,
 }: {
   children: ReactNode;
   className?: string;
   width?: WorkspacePageWidth;
+  hideScopeSentence?: boolean;
   searchTargetFallbacks?: Readonly<Record<string, string | undefined>>;
 }) {
   const navigate = useNavigate();
@@ -660,10 +783,17 @@ export function SettingsPageContainer({
         className="topbar-scroll-fade scrollbar-gutter-both flex-1 overflow-y-auto"
         data-settings-page-scroll
       >
-        <WorkspacePageContainer width={width} className={cn("gap-8", className)}>
-          <SettingsScopeSentence />
+        <div
+          className={cn(
+            "mx-auto flex w-full flex-col gap-7 px-6 pt-8 pb-16 sm:px-8 sm:pt-11",
+            SETTINGS_PAGE_WIDTH_CLASS[width],
+            className,
+          )}
+        >
+          <SettingsPageHeader />
+          {hideScopeSentence ? null : <SettingsScopeSentence />}
           {children}
-        </WorkspacePageContainer>
+        </div>
       </div>
     </SettingsSearchTargetProvider>
   );

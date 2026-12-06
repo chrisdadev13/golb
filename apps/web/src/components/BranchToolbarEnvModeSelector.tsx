@@ -1,6 +1,6 @@
 import { ComposerSelectControl } from "./chat/ComposerControl";
 import { ComposerContextLabel } from "./ComposerContextLabel";
-import { FolderGit2Icon, FolderGitIcon, FolderIcon } from "lucide-react";
+import { ChevronDownIcon, FolderGit2Icon, FolderGitIcon, FolderIcon } from "lucide-react";
 import { memo, type MouseEvent as ReactMouseEvent } from "react";
 import { T, useGT, useMessages } from "gt-react";
 
@@ -36,6 +36,7 @@ interface BranchToolbarEnvModeSelectorProps {
   previousWorktreeLabel?: string | null;
   previousWorktreeBranch?: string | null;
   onUsePreviousWorktree?: () => void;
+  popupSide?: "top" | "bottom";
 }
 
 export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSelector({
@@ -47,6 +48,7 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
   previousWorktreeLabel,
   previousWorktreeBranch = null,
   onUsePreviousWorktree,
+  popupSide = "top",
 }: BranchToolbarEnvModeSelectorProps) {
   const gt = useGT();
   const m = useMessages();
@@ -150,8 +152,14 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
         <ComposerContextLabel>
           <SelectValue />
         </ComposerContextLabel>
+        <ChevronDownIcon
+          aria-hidden="true"
+          data-composer-control-chevron
+          className="size-3 shrink-0 text-muted-foreground/55 group-data-[compact]/composer-context:hidden group-data-bare/composer-context:hidden"
+        />
       </SharedTooltipTrigger>
       <SelectPopup
+        side={popupSide}
         alignItemWithTrigger={false}
         {...composerFloatingLayerProps}
         className={showPreviousWorktree ? "w-[min(21rem,calc(100vw-2rem))]" : undefined}

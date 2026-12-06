@@ -96,6 +96,7 @@ import { ScrollArea } from "../ui/scroll-area";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { AddProviderInstanceDialog } from "./AddProviderInstanceDialog";
+import { FoldedSettingsSection } from "./FoldedSettingsSection";
 import { useManagedPolicy } from "~/state/managedPolicy";
 import { ExpandableText } from "./ExpandableText";
 import { IntervalSecondsField } from "./IntervalSecondsField";
@@ -1149,26 +1150,35 @@ export function EnvironmentProviderSettings({
         </SettingsGroup>
       </SettingsSection>
 
-      <UsageProviderSettings
-        key={environmentId}
-        environmentId={environmentId}
-        environmentLabel={environmentLabel}
-        sources={settings.usageLimitSources}
-        readOnly={readOnly}
-      />
-
-      {/* The server drops text generators under a provider allow-list. */}
-      {managedPolicy?.limits?.providers?.allowedDrivers === undefined ? (
-        <TextGeneratorsSettings
-          key={`text-generators:${environmentId}`}
-          environmentId={environmentId}
-          environmentLabel={environmentLabel}
-          providers={serverProviders}
-          readOnly={readOnly}
-        />
-      ) : null}
-
-      <SettingsSection title={gt`Advanced`}>
+      <FoldedSettingsSection
+        id="providers-advanced"
+        targetIds={[
+          searchableSetting("usage-providers").id,
+          searchableSetting("text-generators").id,
+          searchableSetting("provider-health-check-interval").id,
+          searchableSetting("compact-idle-threads").id,
+        ]}
+        title={gt`Advanced`}
+      >
+        <div className="space-y-4 p-4">
+          <UsageProviderSettings
+            key={environmentId}
+            environmentId={environmentId}
+            environmentLabel={environmentLabel}
+            sources={settings.usageLimitSources}
+            readOnly={readOnly}
+          />
+          {/* The server drops text generators under a provider allow-list. */}
+          {managedPolicy?.limits?.providers?.allowedDrivers === undefined ? (
+            <TextGeneratorsSettings
+              key={`text-generators:${environmentId}`}
+              environmentId={environmentId}
+              environmentLabel={environmentLabel}
+              providers={serverProviders}
+              readOnly={readOnly}
+            />
+          ) : null}
+        </div>
         <SettingsRow
           id={searchableSetting("provider-health-check-interval").id}
           title={
@@ -1237,7 +1247,7 @@ export function EnvironmentProviderSettings({
           }
         />
         <CompactIdleThreadsRow />
-      </SettingsSection>
+      </FoldedSettingsSection>
 
       {isAddInstanceDialogOpen && !readOnly ? (
         <AddProviderInstanceDialog

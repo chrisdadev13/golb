@@ -125,6 +125,11 @@ import * as ProjectService from "../project/ProjectService.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import * as SandboxOrchestratorService from "../sandbox/SandboxOrchestratorService.ts";
+import {
+  provisionSandboxForDelegation,
+  resolveExistingSandboxTarget,
+} from "./sandboxDelegation.ts";
 import {
   clientModeCeiling,
   type McpInvocationScope,
@@ -1469,6 +1474,9 @@ const make = Effect.gen(function* () {
   const gitDriver = yield* GitVcsDriver.GitVcsDriver;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const remoteDelegation = yield* RemoteDelegation.RemoteDelegation;
+  const sandboxOrchestrator = yield* Effect.serviceOption(
+    SandboxOrchestratorService.SandboxOrchestratorService,
+  );
 
   const requireProject = (projectId: ProjectId) =>
     projects.getById(projectId).pipe(
@@ -3052,12 +3060,55 @@ const make = Effect.gen(function* () {
           threadManagement: true,
           incrementalThreadRead: true,
           scheduledTasks: true,
+          cloudSandboxes:
+            Option.isSome(sandboxOrchestrator) && settings.sandboxProviders.length > 0,
           maxBatchThreads: 20,
         },
       };
     }),
     delegateTask: Effect.fn("OrchestratorMcpService.delegateTask")(function* (callerScope, input) {
       const title = firstLineTitle(input.title);
+      if (input.target?.sandboxId !== undefined) {
+        yield* requireCapability(callerScope);
+        const scope = yield* requireThreadScope(callerScope, "delegate_task");
+        const resolved = yield* resolveExistingSandboxTarget(
+          sandboxOrchestrator,
+          input.target.sandboxId,
+        );
+        const { taskId } = yield* remoteDelegation.delegate(scope, {
+          ...input,
+          ...(input.isolation === "sandbox" ? { isolation: undefined } : {}),
+          ...(title === undefined ? {} : { title }),
+          target: { ...input.target, environmentId: resolved.environmentId },
+        });
+        const taskResult = yield* input.mode === "wait"
+          ? awaitTask(scope, taskId, taskId, input.timeoutMs)
+          : readTask(scope, taskId, false, true);
+        return { ...taskResult, sandboxId: resolved.sandboxId };
+      }
+      if (input.isolation === "sandbox") {
+        const { scope, parent } = yield* loadThreadCaller(callerScope, "delegate_task");
+        const project = yield* requireProject(parent.thread.projectId);
+        const provisioned = yield* provisionSandboxForDelegation({
+          orchestrator: sandboxOrchestrator,
+          project,
+          branch: parent.thread.branch,
+          parentThreadId: parent.thread.id,
+          title,
+          options: input.sandbox,
+        });
+        const { taskId } = yield* remoteDelegation.delegate(scope, {
+          ...input,
+          isolation: undefined,
+          sandbox: undefined,
+          ...(title === undefined ? {} : { title }),
+          target: { ...input.target, environmentId: provisioned.environmentId },
+        });
+        const taskResult = yield* input.mode === "wait"
+          ? awaitTask(scope, taskId, taskId, input.timeoutMs)
+          : readTask(scope, taskId, false, true);
+        return { ...taskResult, sandboxId: provisioned.sandboxId };
+      }
       const environmentId =
         input.target === undefined
           ? undefined

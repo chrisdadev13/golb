@@ -32,16 +32,18 @@ describe("pull requests route search", () => {
     expect(matchedSearch("/pull-requests?q=%224089%22")?.q).toBe("4089");
   });
 
-  it("keeps valid filters, sort, number, and ids", () => {
+  it("keeps valid filters, sort, groupBy, ready, number, and ids", () => {
     expect(
       matchedSearch(
-        "/pull-requests?draft=only&review=approved&checks=passing&sort=newest&number=42&selectedUrl=https%3A%2F%2Fgithub.com%2Fo%2Fr%2Fpull%2F42&projectId=proj-1&environmentId=env-1&selectedProjectId=proj-2&selectedEnvironmentId=env-2",
+        "/pull-requests?draft=only&review=approved&checks=passing&sort=newest&groupBy=involvement&ready=true&number=42&selectedUrl=https%3A%2F%2Fgithub.com%2Fo%2Fr%2Fpull%2F42&projectId=proj-1&environmentId=env-1&selectedProjectId=proj-2&selectedEnvironmentId=env-2",
       ),
     ).toMatchObject({
       draft: "only",
       review: "approved",
       checks: "passing",
       sort: "newest",
+      groupBy: "involvement",
+      ready: true,
       number: 42,
       selectedUrl: "https://github.com/o/r/pull/42",
       projectId: "proj-1",

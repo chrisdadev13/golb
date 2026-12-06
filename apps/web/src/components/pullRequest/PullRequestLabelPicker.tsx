@@ -1,6 +1,6 @@
 import { useAtomCommand } from "~/state/use-atom-command";
 import type { EnvironmentId, PullRequestLabelCandidate, PullRequestRef } from "@t3tools/contracts";
-import { CheckIcon, TagIcon } from "lucide-react";
+import { CheckIcon, PlusIcon, TagIcon } from "lucide-react";
 import { msg, useGT, useMessages } from "gt-react";
 import { useState } from "react";
 
@@ -35,10 +35,12 @@ export function PullRequestLabelPicker({
   environmentId,
   reference,
   allowed,
+  triggerLabel,
 }: {
   environmentId: EnvironmentId;
   reference: PullRequestRef;
   allowed: boolean;
+  triggerLabel?: string | undefined;
 }) {
   const gt = useGT();
   const [open, setOpen] = useState(false);
@@ -94,8 +96,9 @@ export function PullRequestLabelPicker({
 
   return (
     <PullRequestCandidatePicker
-      icon={<TagIcon className="size-3.5" />}
+      icon={triggerLabel ? <PlusIcon className="size-3.5" /> : <TagIcon className="size-3.5" />}
       label={gt`Change labels`}
+      triggerLabel={triggerLabel}
       allowed={allowed}
       disabledReason={gt`Changing labels needs triage access on this repository`}
       open={open}

@@ -82,7 +82,9 @@ describe("searchSettings", () => {
 
   it("shows the Tools page in nav and search only when an environment has the Labs MCP gateway on", () => {
     for (const enabled of [false, true]) {
-      const navPaths = settingsNavGroups(false, enabled).flatMap((group) => group.paths);
+      const navPaths = settingsNavGroups(false, enabled).flatMap((group) =>
+        group.items.flatMap((item) => [item.to, ...(item.tabs?.map((tab) => tab.to) ?? [])]),
+      );
       const searchPaths = searchSettings(
         "mcp",
         filterAvailableSettingsSearchItems({

@@ -11,10 +11,27 @@ import * as OpenApi from "effect/http-api/OpenApi";
 import {
   DpopFailureReason,
   EnvironmentId,
+  IsoDateTime,
   ThreadId,
   TrimmedNonEmptyString,
 } from "./baseSchemas.ts";
 import { ExecutionEnvironmentDescriptor } from "./environment.ts";
+import {
+  SandboxCreateInput,
+  SandboxCreateResult,
+  SandboxDestroyResult,
+  SandboxId,
+  SandboxIngressMode,
+  SandboxListResult,
+  SandboxPauseResult,
+  SandboxProviderId,
+  SandboxReconcileInput,
+  SandboxReconcileResult,
+  SandboxResumeResult,
+  SandboxSnapshotResult,
+  SandboxSpec,
+  SandboxTestProviderResult,
+} from "./sandbox.ts";
 
 export const RelayAgentAwarenessPlatform = Schema.Literals(["ios", "android"]);
 export type RelayAgentAwarenessPlatform = typeof RelayAgentAwarenessPlatform.Type;
@@ -1327,6 +1344,243 @@ const RelayAccountWebhooksGroup = HttpApiGroup.make("accountWebhooks")
   .add(HttpApiEndpoint.post("clerk", "/v1/webhooks/clerk"))
   .annotate(OpenApi.Description, "Receive Clerk account lifecycle events.");
 
+export const RelaySandboxProviderKind = Schema.Literals(["vercel", "boat"]);
+export type RelaySandboxProviderKind = typeof RelaySandboxProviderKind.Type;
+
+export const RelaySandboxProviderRecord = Schema.Struct({
+  id: SandboxProviderId,
+  kind: RelaySandboxProviderKind,
+  label: TrimmedNonEmptyString.check(Schema.isMaxLength(120)),
+  isDefault: Schema.Boolean,
+  hasSecret: Schema.Boolean,
+  defaultRegion: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(64))),
+  defaultSnapshotId: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(256))),
+  defaultIngressMode: Schema.optionalKey(SandboxIngressMode),
+  defaultSpec: SandboxSpec,
+  maxConcurrentSandboxes: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 50 })),
+  defaultIdleSleepMinutes: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1440 })),
+  maxLifetimeMinutes: Schema.Int.check(Schema.isBetween({ minimum: 5, maximum: 10_080 })),
+  teamId: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(128))),
+  projectId: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(128))),
+  apiBaseUrl: Schema.optionalKey(
+    TrimmedNonEmptyString.check(Schema.isPattern(/^https:\/\/[^\s/]+/)),
+  ),
+  defaultEnvironment: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(128))),
+  createdAt: IsoDateTime,
+  updatedAt: IsoDateTime,
+});
+export type RelaySandboxProviderRecord = typeof RelaySandboxProviderRecord.Type;
+
+export const RelaySandboxProviderUpsertRequest = Schema.Struct({
+  id: SandboxProviderId,
+  kind: RelaySandboxProviderKind,
+  label: TrimmedNonEmptyString.check(Schema.isMaxLength(120)),
+  /** Plaintext BYOC API key/token; encrypted at rest with AES-256-GCM. Omit on update to keep existing secret. */
+  secret: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(4096))),
+  isDefault: Schema.optionalKey(Schema.Boolean),
+  defaultRegion: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(64))),
+  defaultSnapshotId: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(256))),
+  defaultIngressMode: Schema.optionalKey(SandboxIngressMode),
+  defaultSpec: Schema.optionalKey(SandboxSpec),
+  maxConcurrentSandboxes: Schema.optionalKey(
+    Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 50 })),
+  ),
+  defaultIdleSleepMinutes: Schema.optionalKey(
+    Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1440 })),
+  ),
+  maxLifetimeMinutes: Schema.optionalKey(
+    Schema.Int.check(Schema.isBetween({ minimum: 5, maximum: 10_080 })),
+  ),
+  teamId: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(128))),
+  projectId: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(128))),
+  apiBaseUrl: Schema.optionalKey(
+    TrimmedNonEmptyString.check(Schema.isPattern(/^https:\/\/[^\s/]+/)),
+  ),
+  defaultEnvironment: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(128))),
+});
+export type RelaySandboxProviderUpsertRequest = typeof RelaySandboxProviderUpsertRequest.Type;
+
+export const RelaySandboxProvidersListResponse = Schema.Struct({
+  providers: Schema.Array(RelaySandboxProviderRecord),
+});
+export type RelaySandboxProvidersListResponse = typeof RelaySandboxProvidersListResponse.Type;
+
+export const RelaySandboxProviderUpsertResponse = Schema.Struct({
+  provider: RelaySandboxProviderRecord,
+});
+export type RelaySandboxProviderUpsertResponse = typeof RelaySandboxProviderUpsertResponse.Type;
+
+export const RelaySandboxSnapshotBody = Schema.Struct({
+  name: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(128))),
+});
+export type RelaySandboxSnapshotBody = typeof RelaySandboxSnapshotBody.Type;
+
+export const RelaySandboxListQuery = Schema.Struct({
+  includeDestroyed: Schema.optional(Schema.Literals(["true", "false"])),
+});
+export type RelaySandboxListQuery = typeof RelaySandboxListQuery.Type;
+
+export const RelaySandboxDestroyQuery = Schema.Struct({
+  force: Schema.optional(Schema.Literals(["true", "false"])),
+});
+export type RelaySandboxDestroyQuery = typeof RelaySandboxDestroyQuery.Type;
+
+export class RelaySandboxBadRequestError extends Schema.TaggedError<RelaySandboxBadRequestError>()(
+  "RelaySandboxBadRequestError",
+  {
+    code: Schema.Literal("sandbox_bad_request"),
+    detail: Schema.String,
+    traceId: TrimmedNonEmptyString,
+  },
+  { httpApiStatus: 400 },
+) {
+  override get message(): string {
+    return this.detail;
+  }
+}
+
+export class RelaySandboxNotFoundError extends Schema.TaggedError<RelaySandboxNotFoundError>()(
+  "RelaySandboxNotFoundError",
+  {
+    code: Schema.Literal("sandbox_not_found"),
+    detail: Schema.String,
+    traceId: TrimmedNonEmptyString,
+  },
+  { httpApiStatus: 404 },
+) {
+  override get message(): string {
+    return this.detail;
+  }
+}
+
+export class RelaySandboxConflictError extends Schema.TaggedError<RelaySandboxConflictError>()(
+  "RelaySandboxConflictError",
+  {
+    code: Schema.Literal("sandbox_concurrency_limit"),
+    detail: Schema.String,
+    traceId: TrimmedNonEmptyString,
+  },
+  { httpApiStatus: 409 },
+) {
+  override get message(): string {
+    return this.detail;
+  }
+}
+
+export class RelaySandboxUpstreamError extends Schema.TaggedError<RelaySandboxUpstreamError>()(
+  "RelaySandboxUpstreamError",
+  {
+    code: Schema.Literal("sandbox_upstream_error"),
+    detail: Schema.String,
+    traceId: TrimmedNonEmptyString,
+  },
+  { httpApiStatus: 502 },
+) {
+  override get message(): string {
+    return this.detail;
+  }
+}
+
+export class RelaySandboxUnavailableError extends Schema.TaggedError<RelaySandboxUnavailableError>()(
+  "RelaySandboxUnavailableError",
+  {
+    code: Schema.Literal("sandbox_control_plane_unavailable"),
+    detail: Schema.String,
+    traceId: TrimmedNonEmptyString,
+  },
+  { httpApiStatus: 503 },
+) {
+  override get message(): string {
+    return this.detail;
+  }
+}
+
+const RelaySandboxControlErrors = [
+  RelayAuthInvalidError,
+  RelaySandboxBadRequestError,
+  RelaySandboxNotFoundError,
+  RelaySandboxConflictError,
+  RelaySandboxUpstreamError,
+  RelaySandboxUnavailableError,
+  RelayInternalError,
+] as const;
+
+const RelaySandboxesGroup = HttpApiGroup.make("sandboxes")
+  .add(
+    HttpApiEndpoint.get("listSandboxProviders", "/v1/client/sandbox-providers", {
+      headers: RelayBearerRequestHeaders,
+      success: RelaySandboxProvidersListResponse,
+      error: RelaySandboxControlErrors,
+    }).annotate(OpenApi.Summary, "List encrypted BYOC sandbox provider configs"),
+    HttpApiEndpoint.post("upsertSandboxProvider", "/v1/client/sandbox-providers", {
+      headers: RelayBearerRequestHeaders,
+      payload: RelaySandboxProviderUpsertRequest,
+      success: RelaySandboxProviderUpsertResponse,
+      error: RelaySandboxControlErrors,
+    }).annotate(OpenApi.Summary, "Save or update an encrypted BYOC sandbox provider config"),
+    HttpApiEndpoint.delete("deleteSandboxProvider", "/v1/client/sandbox-providers/:providerId", {
+      headers: RelayBearerRequestHeaders,
+      params: Schema.Struct({ providerId: SandboxProviderId }),
+      success: RelayOkResponse,
+      error: RelaySandboxControlErrors,
+    }).annotate(OpenApi.Summary, "Delete a BYOC sandbox provider config"),
+    HttpApiEndpoint.post("testSandboxProvider", "/v1/client/sandbox-providers/:providerId/test", {
+      headers: RelayBearerRequestHeaders,
+      params: Schema.Struct({ providerId: SandboxProviderId }),
+      success: SandboxTestProviderResult,
+      error: RelaySandboxControlErrors,
+    }).annotate(OpenApi.Summary, "Test a saved BYOC sandbox provider connection"),
+    HttpApiEndpoint.get("listSandboxes", "/v1/client/sandboxes", {
+      headers: RelayBearerRequestHeaders,
+      query: RelaySandboxListQuery,
+      success: SandboxListResult,
+      error: RelaySandboxControlErrors,
+    }).annotate(OpenApi.Summary, "List cloud sandboxes managed by the relay"),
+    HttpApiEndpoint.post("createSandbox", "/v1/client/sandboxes", {
+      headers: RelayBearerRequestHeaders,
+      payload: SandboxCreateInput,
+      success: SandboxCreateResult,
+      error: RelaySandboxControlErrors,
+    }).annotate(OpenApi.Summary, "Provision a cloud sandbox directly from the relay"),
+    HttpApiEndpoint.post("pauseSandbox", "/v1/client/sandboxes/:sandboxId/pause", {
+      headers: RelayBearerRequestHeaders,
+      params: Schema.Struct({ sandboxId: SandboxId }),
+      success: SandboxPauseResult,
+      error: RelaySandboxControlErrors,
+    }).annotate(OpenApi.Summary, "Pause a cloud sandbox"),
+    HttpApiEndpoint.post("resumeSandbox", "/v1/client/sandboxes/:sandboxId/resume", {
+      headers: RelayBearerRequestHeaders,
+      params: Schema.Struct({ sandboxId: SandboxId }),
+      success: SandboxResumeResult,
+      error: RelaySandboxControlErrors,
+    }).annotate(OpenApi.Summary, "Resume a cloud sandbox"),
+    HttpApiEndpoint.post("snapshotSandbox", "/v1/client/sandboxes/:sandboxId/snapshot", {
+      headers: RelayBearerRequestHeaders,
+      params: Schema.Struct({ sandboxId: SandboxId }),
+      payload: RelaySandboxSnapshotBody,
+      success: SandboxSnapshotResult,
+      error: RelaySandboxControlErrors,
+    }).annotate(OpenApi.Summary, "Snapshot a cloud sandbox"),
+    HttpApiEndpoint.delete("destroySandbox", "/v1/client/sandboxes/:sandboxId", {
+      headers: RelayBearerRequestHeaders,
+      params: Schema.Struct({ sandboxId: SandboxId }),
+      query: RelaySandboxDestroyQuery,
+      success: SandboxDestroyResult,
+      error: RelaySandboxControlErrors,
+    }).annotate(OpenApi.Summary, "Destroy a cloud sandbox"),
+    HttpApiEndpoint.post("reconcileSandboxes", "/v1/client/sandboxes/reconcile", {
+      headers: RelayBearerRequestHeaders,
+      payload: SandboxReconcileInput,
+      success: SandboxReconcileResult,
+      error: RelaySandboxControlErrors,
+    }).annotate(OpenApi.Summary, "Reconcile relay cloud sandboxes with BYOC providers"),
+  )
+  .annotate(
+    OpenApi.Description,
+    "Laptop-free hosted control plane for BYOC cloud sandboxes (Boat.dev and Vercel Sandbox).",
+  )
+  .middleware(RelayClientAuth);
+
 export const RelayApi = HttpApi.make("RelayApi")
   .add(
     RelayHealthGroup,
@@ -1339,6 +1593,7 @@ export const RelayApi = HttpApi.make("RelayApi")
     RelayHooksGroup,
     RelayMobileTelemetryGroup,
     RelayAccountWebhooksGroup,
+    RelaySandboxesGroup,
   )
   .annotate(OpenApi.Title, "T3 Code Relay API")
   .annotate(OpenApi.Version, "1.0.0")

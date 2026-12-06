@@ -10,6 +10,7 @@ import {
   comparePullRequestsByRecency,
   filterPullRequestsByInvolvement,
   groupPullRequestsByInvolvement,
+  groupPullRequestsByStatus,
   matchesPullRequestFilters,
   matchesPullRequestQuery,
   partitionPullRequestsWithPriority,
@@ -19,6 +20,7 @@ import {
   type EnvironmentPullRequestEntry,
   type PullRequestPartitionsSnapshot,
 } from "./pullRequestList.logic";
+import type { PullRequestListGroupBy } from "./pullRequestListPreferences";
 
 export const pullRequestListEntryId = (target: Parameters<typeof pullRequestSurfaceId>[0]) =>
   pullRequestSurfaceId({ ...target, repository: target.repository.toLowerCase() });
@@ -30,6 +32,7 @@ export function pullRequestGroups({
   providers,
   viewers,
   involvement,
+  groupBy = "status",
   localFilters,
   hasLocalFilters,
   text,
@@ -46,6 +49,7 @@ export function pullRequestGroups({
   providers: PullRequestListResult["providers"];
   viewers: PullRequestListResult["viewers"];
   involvement: PullRequestInvolvement;
+  groupBy?: PullRequestListGroupBy;
   localFilters: PullRequestListFilters;
   hasLocalFilters: boolean;
   text: string;
@@ -100,6 +104,8 @@ export function pullRequestGroups({
   );
 
   const groups = (() => {
+    if (groupBy === "none") return [{ key: "others" as const, label: "", entries }];
+    if (groupBy === "status") return groupPullRequestsByStatus(entries);
     if (involvement !== "all") return [{ key: "others" as const, label: "", entries }];
     if (baselineEmpty) {
       return groupPullRequestsByInvolvement(entries, viewers);

@@ -1,4 +1,5 @@
 /* oxlint-disable eslint/no-restricted-imports -- This is the single styled adapter around Pierre's raw viewer. */
+import type { CodeViewItem } from "@pierre/diffs";
 import {
   CodeView,
   type CodeViewHandle,
@@ -10,7 +11,9 @@ import {
 import { useGT } from "gt-react";
 import type { Ref } from "react";
 
-import { DIFF_SURFACE_THEME_UNSAFE_CSS } from "~/lib/diffRendering";
+import { useRenderedAppearance } from "~/hooks/useTheme";
+import { DIFF_SURFACE_THEME_UNSAFE_CSS, resolveFileDiffPath } from "~/lib/diffRendering";
+import { PierreEntryIcon } from "../chat/PierreEntryIcon";
 import { DiffWorkerPoolProvider } from "../DiffWorkerPoolProvider";
 
 export const DIFF_VIEW_UNSAFE_CSS = `${DIFF_SURFACE_THEME_UNSAFE_CSS}
@@ -176,10 +179,18 @@ export const DIFF_VIEW_UNSAFE_CSS = `${DIFF_SURFACE_THEME_UNSAFE_CSS}
   line-height: 1 !important;
 }
 
-[data-diffs-header] [data-change-icon],
+[data-diffs-header] [data-change-icon] {
+  display: none !important;
+}
+
 [data-diffs-header] [data-rename-icon] {
   display: block;
   flex-shrink: 0;
+  opacity: 0.55;
+}
+
+[data-diffs-header] [data-metadata] slot[name="header-metadata"] {
+  order: -1;
 }
 
 [data-title] {
@@ -225,18 +236,71 @@ type StyledDiffCodeViewProps<LAnnotation> = (
   | Omit<UncontrolledCodeViewProps<LAnnotation, undefined>, "options">
 ) & {
   readonly options?: StyledDiffCodeViewOptions<LAnnotation>;
+  readonly layout?: NonNullable<CodeViewProps<LAnnotation, undefined>["options"]>["layout"];
   readonly viewerRef?: Ref<CodeViewHandle<LAnnotation, undefined>>;
   readonly unsafeCSSExtra?: string;
 };
 
 export function StyledDiffCodeView<LAnnotation = undefined>({
   options,
+  layout,
   viewerRef,
   className,
   unsafeCSSExtra,
+  renderHeaderPrefix,
+  renderHeaderMetadata,
   ...props
 }: StyledDiffCodeViewProps<LAnnotation>) {
   const gt = useGT();
+  const renderedAppearance = useRenderedAppearance();
+  const iconTheme =
+    options?.themeType === "light" || options?.themeType === "dark"
+      ? options.themeType
+      : renderedAppearance;
+  const disableFileHeader = options?.disableFileHeader === true;
+
+  const changeStatusLabel = (item: CodeViewItem<LAnnotation>) => {
+    if (item.type !== "diff") return null;
+    switch (item.fileDiff.type) {
+      case "new":
+        return gt({ context: "diff file status" })`added`;
+      case "deleted":
+        return gt({ context: "diff file status" })`deleted`;
+      case "rename-pure":
+      case "rename-changed":
+        return gt({ context: "diff file status" })`renamed`;
+      default:
+        return null;
+    }
+  };
+
+  const resolvedRenderHeaderPrefix = disableFileHeader
+    ? renderHeaderPrefix
+    : (item: CodeViewItem<LAnnotation>) => {
+        const prefix = renderHeaderPrefix?.(item);
+        const path = item.type === "diff" ? resolveFileDiffPath(item.fileDiff) : item.file.name;
+        return (
+          <span className="inline-flex shrink-0 items-center gap-1.5">
+            {prefix}
+            <PierreEntryIcon pathValue={path} kind="file" theme={iconTheme} className="size-3.5" />
+          </span>
+        );
+      };
+
+  const resolvedRenderHeaderMetadata = disableFileHeader
+    ? renderHeaderMetadata
+    : (item: CodeViewItem<LAnnotation>) => {
+        const status = changeStatusLabel(item);
+        const metadata = renderHeaderMetadata?.(item) ?? null;
+        if (status === null) return metadata;
+        return (
+          <span className="inline-flex items-center gap-2.5">
+            <span className="text-2xs text-muted-foreground">{status}</span>
+            {metadata}
+          </span>
+        );
+      };
+
   // The change bars are colour alone; this names each changed line for screen readers.
   const lineKindCss = `[data-indicators="bars"] [data-line][data-line-type="change-deletion"]::before {
   content: "" / ${JSON.stringify(gt({ context: "diff line, read by screen readers" })`Removed`)};
@@ -248,6 +312,10 @@ export function StyledDiffCodeView<LAnnotation = undefined>({
     <DiffWorkerPoolProvider>
       <CodeView<LAnnotation>
         {...props}
+        {...(resolvedRenderHeaderPrefix ? { renderHeaderPrefix: resolvedRenderHeaderPrefix } : {})}
+        {...(resolvedRenderHeaderMetadata
+          ? { renderHeaderMetadata: resolvedRenderHeaderMetadata }
+          : {})}
         {...(viewerRef ? { ref: viewerRef } : {})}
         className={
           className
@@ -270,7 +338,7 @@ export function StyledDiffCodeView<LAnnotation = undefined>({
             // row.
             paddingBottom: 8,
           },
-          layout: { paddingTop: 0, paddingBottom: 0, gap: 0 },
+          layout: layout ?? { paddingTop: 0, paddingBottom: 0, gap: 0 },
         }}
       />
     </DiffWorkerPoolProvider>
