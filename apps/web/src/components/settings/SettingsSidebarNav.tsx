@@ -40,6 +40,7 @@ import { resolveEventKeys } from "@t3tools/shared/keybindings";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
 
+import { hasCloudPublicConfig } from "../../cloud/publicConfig";
 import { cn } from "../../lib/utils";
 import { useNativeTitlebarHeight } from "../../lib/windowControlsOverlay";
 import { useCloseAppModal } from "../sidebar/mainAppLocation";
@@ -166,10 +167,10 @@ export function SettingsSidebarNav({
   const [compactSearchOpen, setCompactSearchOpen] = useState(false);
   const [activeResultIndex, setActiveResultIndex] = useState(0);
   const [scrollActiveResult, setScrollActiveResult] = useState(true);
-  const searchableItems = useAvailableSettingsSearchItems();
-  const navGroups = settingsNavGroups(hasSecretProvidersEnvironment, hasMcpGatewayEnvironment);
-  const results = searchSettings(query, searchableItems, m);
   const isSearching = query.trim().length > 0;
+  const searchableItems = useAvailableSettingsSearchItems(isSearching);
+  const navGroups = settingsNavGroups(hasSecretProvidersEnvironment, hasMcpGatewayEnvironment);
+  const results = isSearching ? searchSettings(query, searchableItems, m) : [];
   const hasResults = results.length > 0;
   const maxResultIndex = Math.max(results.length - 1, 0);
   // Persist the clamp so a shrink-then-recover of results keeps the clamped highlight.
@@ -501,14 +502,16 @@ export function SettingsSidebarNav({
           </div>
         </SidebarGroup>
       </SidebarContent>
-      <SidebarFooter className="max-md:hidden">
-        <Suspense fallback={null}>
-          <T3ConnectSidebarSignIn />
-        </Suspense>
-        <Suspense fallback={null}>
-          <T3ConnectSidebarAvatar />
-        </Suspense>
-      </SidebarFooter>
+      {hasCloudPublicConfig() ? (
+        <SidebarFooter className="max-md:hidden">
+          <Suspense fallback={null}>
+            <T3ConnectSidebarSignIn />
+          </Suspense>
+          <Suspense fallback={null}>
+            <T3ConnectSidebarAvatar />
+          </Suspense>
+        </SidebarFooter>
+      ) : null}
     </nav>
   );
 }

@@ -17442,9 +17442,6 @@
   "270ffdb19e22bc1b": "Install script",
   "f35a0f69dbe45d16": "# Leave blank to auto-detect (vp i, pnpm, npm, yarn, bun)\nvp i",
   "1a0c999db1e9896a": "Добавить провайдера",
-  "3d3811c65e26881f": "Boat.dev (Ubuntu VMs)",
-  "fe79d04d3e0241f9": "Vercel Sandbox (Firecracker microVMs)",
-  "1272171f696c6c4c": "Custom command (Modal, Daytona, Fly, Docker…)",
   "482a1b22286ec009": "Connect an environment to configure cloud sandbox machines.",
   "cb28e09e358d88b8": "Orchestrating environment",
   "54c9e4f7fc7fdab5": "Restart your T3 server to activate cloud machine orchestration.",
@@ -20022,55 +20019,149 @@
   "9a4d512061499c95": "Source control",
   "ab439a8942da1c89": "Save credential profile",
   "0a2f0ec8f559ced1": "Custom sandbox command",
-  "25579b0152031bfe": "Add Vercel Sandbox",
-  "968798b64d22676a": "Edit Vercel Sandbox",
-  "5c942f3321dbeb3e": "Add Boat.dev",
-  "ef8077a6b8373555": "Edit Boat.dev",
-  "95883f63bd3e233f": "Add Custom Sandbox Command",
-  "834a9dd94c61cf93": "Edit Custom Sandbox Command",
+  "1385dbf1d12edecf": "Medium",
+  "0d352acf15ed0d13": "XL",
+  "f1594c4fd12e97b0": "Ubuntu VMs",
+  "44893ba87bc4d4d2": "MicroVMs",
+  "7d8ffe2859155d11": "Свои",
+  "a6cdd272e760f2be": "Shell driver",
+  "c2f2d0ed76170739": "Custom driver",
+  "7fd64dbb5d3ef423": "Cloud provider",
   "3d088b84384d7067": "My cloud provider",
+  "47020377d06349a1": "Boat.dev API key",
   "ee152b3523f1313f": "Vercel API token",
   "1771dfd6e6e94f09": "Paste Vercel token or pick a secret",
-  "47020377d06349a1": "Boat.dev API key",
-  "02209a7625d3c278": "Optional working directory path",
-  "9526766b52fd5f04": "Optional pre-baked snapshot",
-  "5605ac47b7c935b0": "Run isolated agent threads inside Vercel Firecracker microVMs with automatic filesystem snapshots.",
-  "bebc656c1e59a1fa": "Run isolated agent threads inside full Ubuntu cloud VMs on Boat.dev with fast snapshot forking.",
-  "5e4d76bad2a11e35": "Plug in any cloud sandbox (Modal, Daytona, Fly, E2B, Docker, or your own script) using T3's JSON stdin/stdout sandbox protocol.",
+  "4f2c826f0616900c": "Machine size",
+  "c36fb8e698596642": "Default working directory",
+  "1f9ad21aba996978": "Fresh image",
+  "e28175bc2c66a13e": "Add cloud provider",
+  "31060932caf772ad": "Full Ubuntu cloud VMs on Boat.dev with fast snapshot forking.",
+  "27b45d2fea4169ac": "Vercel Firecracker microVMs with automatic filesystem snapshots.",
+  "37cbed8496478dcd": "Connect Modal, Daytona, Fly, E2B, Docker, or any script speaking T3's sandbox protocol.",
+  "b0900f4938210634": "API key",
+  "e8fb5d70d3ab7a69": [
+    "Falls back to ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "BOAT_API_KEY"
+    }
+  ],
+  "c4018a2d94ce5905": "API token",
+  "15b45bcf665d0802": [
+    "Falls back to ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "VERCEL_TOKEN"
+    }
+  ],
+  "ec6bb724577b0423": "Driver command",
+  "a6c759b9fde4f0b3": "Reads JSON actions on stdin (create, status, pause, resume, snapshot, destroy, list, test) and writes JSON to stdout.",
+  "f769c9b16ebd0e93": "Machine size",
+  "baa016fe0cf63f9d": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " vCPU ·",
+    " ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " GB ·",
+    " ",
+    {
+      "i": 3,
+      "v": "v"
+    },
+    " GB disk"
+  ],
+  "4bc5f7ee3eb97211": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "c · ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " ",
+    "GB"
+  ],
+  "a144a319eb03d6e5": "Forward credentials",
+  "90959920c16e4368": "Inject enabled GitHub and API keys into launched sandboxes.",
+  "3aa27450e21171db": [
+    "Customized · max ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "7381fe6275be1173": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · max ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " ·",
+    " ",
+    {
+      "i": 3,
+      "v": "v"
+    },
+    "m sleep"
+  ],
+  "002cc26149ff9f6c": [
+    "max ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ·",
+    " ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    "m sleep"
+  ],
   "7dafd7b4181e6d7f": "Provider ID",
-  "e85d1bb4e4ffcbff": "Vercel API token (optional if VERCEL_TOKEN is set)",
-  "b26b8fb969a37db1": "Project ID (optional)",
-  "225ec4b2975463a2": "Team ID (optional)",
-  "5fb04f49461f4515": "Boat.dev API key (optional if BOAT_API_KEY is set)",
-  "bf8d1ca4f9353941": "Environment template (optional)",
-  "c5bca7a6017bee6e": "API base URL (optional)",
-  "b933c721dfac59f6": "Sandbox driver command",
-  "4af6bb5a7ccad847": "Receives JSON on stdin with action (create, status, pause, resume, snapshot, destroy, list, test) and writes a JSON result to stdout.",
-  "25dd9bfc957e5d4f": "Working directory (optional)",
-  "10280fa0e019507c": "Max concurrent machines",
-  "9efa74b17136eeb0": "Default snapshot ID (optional)",
-  "a6f4279340b19bb3": "Forward credentials to this provider",
-  "0cac7d56b2d08e5d": "Inject enabled GitHub and API keys from your Credential Forwarding profile into sandboxes launched on this provider.",
-  "16de1d790456798a": "Testing provider connection…",
-  "7b197dfee5283967": "Save provider",
+  "6bbea5f5c7ffb6a8": "A provider with this ID already exists.",
+  "9498ee7d23c8adaa": "Provider ID must start with a letter or number and use only letters, numbers, hyphens, or underscores.",
+  "c216263d08bff3f7": "Environment template",
+  "c57529c2366e8e7e": "API base URL",
+  "9d953417e0001811": "Project ID",
+  "b3b62e7523895e07": "Team ID",
+  "4b47996e2a4d35d1": "Working directory",
+  "b56c8c003c79841d": "Region",
+  "9f3905cad9f82fa2": "Default snapshot ID",
+  "e01c024d6235aa3e": "Max concurrent",
+  "f13f555ab419b843": "Idle sleep (min)",
+  "2866036d7b5b5b64": "Max lifetime (min)",
+  "fa7e2e160af7cef2": "vCPUs",
+  "4e36cde1ba33f229": "RAM (MB)",
+  "9de02eff7063e195": "Disk (GB)",
+  "9d4a5bccca3945ff": "Persistent disk snapshot",
+  "422f4450fe2fe80d": "Save filesystem state on sleep for fast resume.",
+  "35aed7b7e09b8122": "Destroy when thread settles",
+  "2645987b401f3f82": "Tear down the machine automatically once its thread is settled.",
+  "1ef45e053fb91fd5": "Testing…",
   "f502086e71ed0701": "Small (2 vCPU · 4 GB)",
   "b53e4f8e42d30a66": "Medium (4 vCPU · 8 GB)",
   "47a257324bd1bc55": "Large (8 vCPU · 16 GB)",
   "94037cabdcc4e80e": "XL (16 vCPU · 32 GB)",
   "06622e2ae2b016e3": "Custom specs",
-  "1f9ad21aba996978": "Fresh image",
-  "f769c9b16ebd0e93": "Machine size",
   "a78b6385636fedab": "Advanced specs",
-  "fa7e2e160af7cef2": "vCPUs",
-  "4e36cde1ba33f229": "RAM (MB)",
-  "9de02eff7063e195": "Disk (GB)",
   "bc4a1bdda44fddb4": "Region (optional)",
   "a8b2503878c40c53": "Base snapshot ID (optional)",
-  "f13f555ab419b843": "Idle sleep (min)",
-  "2866036d7b5b5b64": "Max lifetime (min)",
-  "9d4a5bccca3945ff": "Persistent disk snapshot",
   "a9c9cd6d90a38c39": "Save filesystem state on sleep so the machine can resume quickly.",
-  "35aed7b7e09b8122": "Destroy when thread settles",
   "edec554a4eb29e50": "Automatically tear down the cloud machine once its thread is settled.",
   "7df42b68a7c35187": ["Переподключение: ", ["error"]],
   "03c0131f9b8891fe": ["Ошибка подключения: ", ["error"]],
@@ -21752,7 +21843,6 @@
   "a086e2c3cf2cb8b4": "Хранить рабочие деревья этого проекта, пока вы не удалите их вручную.",
   "aefb897336d83a00": "Использовать эти правила для этого проекта.",
   "4b79ca149209a529": "Использовать настройки очистки рабочих деревьев каждой машины.",
-  "7d8ffe2859155d11": "Свои",
   "152b32038c047f5d": "Удалять рабочие деревья вместе с удалёнными тредами",
   "b56e53355a6f79d5": "Удалять неиспользуемые рабочие деревья при удалении активных или архивных тредов. Рабочие деревья с локальными изменениями сохраняются.",
   "cc60f718e80871cf": "Удалять слитые рабочие деревья",
