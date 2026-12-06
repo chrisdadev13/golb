@@ -63,6 +63,7 @@ import {
   type SandboxHandoffPayload,
   T3_SANDBOX_PORT,
 } from "./sandboxBootstrap.ts";
+import { normalizeSandboxRepoUrl, resolveSandboxGithubToken } from "./sandboxGithubAuth.ts";
 import type { SandboxDriver } from "./SandboxDriver.ts";
 
 function isCountedActive(status: ManagedSandbox["status"]): boolean {
@@ -214,16 +215,21 @@ const make = Effect.gen(function* () {
   const resolveForwardedCredentials = Effect.fnUntraced(function* (
     provider: SandboxProviderConfig,
     settings: ServerSettingsModel,
+    repoUrl?: string | undefined,
   ): Effect.fn.Return<ReadonlyArray<SandboxEnvEntry>> {
     if (!provider.forwardCredentials) return [];
     const profile = settings.sandboxCredentialForwarding;
     const entries: SandboxEnvEntry[] = [];
 
     if (profile.forwardGithubToken) {
-      const token = yield* resolveSecretValue(profile.githubToken, ["GH_TOKEN", "GITHUB_TOKEN"]);
-      if (token.length > 0) {
-        entries.push({ name: "GH_TOKEN", value: token });
-        entries.push({ name: "GITHUB_TOKEN", value: token });
+      const githubAuth = yield* resolveSandboxGithubToken({ settings, repoUrl }).pipe(
+        Effect.provideService(SecretResolver.SecretResolver, secrets),
+        Effect.provideService(ProcessRunner.ProcessRunner, processRunner),
+        Effect.provideService(HostProcess.Environment, hostEnv),
+      );
+      if (githubAuth !== null) {
+        entries.push({ name: "GH_TOKEN", value: githubAuth.token });
+        entries.push({ name: "GITHUB_TOKEN", value: githubAuth.token });
       }
     }
     if (profile.forwardAnthropicApiKey) {
@@ -426,11 +432,13 @@ const make = Effect.gen(function* () {
     const createdAt = yield* nowIso;
 
     const handoff =
-      input.sourceCwd && input.syncLocalWork !== false
+      input.sourceCwd && input.syncLocalWork === true
         ? yield* packLocalHandoff(sandboxId, input.sourceCwd)
         : null;
 
-    const effectiveRepoUrl = input.repoUrl ?? handoff?.baseRemoteUrl ?? undefined;
+    const effectiveRepoUrl = normalizeSandboxRepoUrl(
+      input.repoUrl ?? handoff?.baseRemoteUrl ?? undefined,
+    );
     const effectiveBranch = input.branch ?? handoff?.branch ?? undefined;
 
     const baseSnapshotOpt =
@@ -521,13 +529,18 @@ const make = Effect.gen(function* () {
       }),
     );
 
-    const forwardedEnvVars = yield* resolveForwardedCredentials(provider, settings);
+    const forwardedEnvVars = yield* resolveForwardedCredentials(
+      provider,
+      settings,
+      effectiveRepoUrl,
+    );
     const runtimeEnvVars = mergeSandboxEnvVars(forwardedEnvVars, finalSpec.envVars);
     const bootstrapScript = buildSandboxBootstrapScript({
       t3Port: T3_SANDBOX_PORT,
       bootstrapToken,
       repoUrl: effectiveRepoUrl,
       branch: effectiveBranch,
+      checkoutBranchOnExistingRepo: handoff === null,
       envVars: runtimeEnvVars,
       handoff: handoff?.payload,
       ingressMode: finalSpec.ingressMode,
@@ -655,7 +668,11 @@ const make = Effect.gen(function* () {
     );
 
     const bootstrapToken = yield* generateBootstrapToken;
-    const forwardedEnvVars = yield* resolveForwardedCredentials(provider, settings);
+    const forwardedEnvVars = yield* resolveForwardedCredentials(
+      provider,
+      settings,
+      existing.repoUrl ?? undefined,
+    );
     const runtimeEnvVars = mergeSandboxEnvVars(forwardedEnvVars, existing.spec.envVars ?? []);
     const label = existing.projectTitle ?? `${provider.label} (${existing.sandboxId.slice(0, 9)})`;
     const bootstrapScript = buildSandboxBootstrapScript({
@@ -664,6 +681,7 @@ const make = Effect.gen(function* () {
       restartIfRunning: true,
       repoUrl: existing.repoUrl ?? undefined,
       branch: existing.branch ?? undefined,
+      checkoutBranchOnExistingRepo: false,
       envVars: runtimeEnvVars,
       ingressMode: existing.spec.ingressMode ?? provider.defaultIngressMode,
     });
@@ -749,22 +767,27 @@ const make = Effect.gen(function* () {
     const rawId = (yield* random.uuidV4()).replaceAll("-", "");
     const builderId = `sb-bake-${rawId.slice(0, 12)}` as SandboxId;
     const bootstrapToken = yield* generateBootstrapToken;
-    const forwardedEnvVars = yield* resolveForwardedCredentials(provider, settings);
+    const effectiveRepoUrl = normalizeSandboxRepoUrl(input.repoUrl);
+    const forwardedEnvVars = yield* resolveForwardedCredentials(
+      provider,
+      settings,
+      effectiveRepoUrl,
+    );
     const runtimeEnvVars = mergeSandboxEnvVars(forwardedEnvVars, resolvedSpec.envVars);
     const bakeScript = buildSandboxBaseSnapshotBakeScript({
-      repoUrl: input.repoUrl,
+      repoUrl: effectiveRepoUrl,
       branch: input.branch,
       installCommand: input.installCommand,
       envVars: runtimeEnvVars,
     });
 
     const driver = yield* buildDriver(provider);
-    const label = `Base snapshot (${input.projectTitle ?? input.repoUrl ?? provider.label})`;
+    const label = `Base snapshot (${input.projectTitle ?? effectiveRepoUrl ?? provider.label})`;
     const created = yield* driver.create({
       sandboxId: builderId,
       label,
       spec: { ...resolvedSpec, snapshotId: undefined },
-      repoUrl: input.repoUrl,
+      repoUrl: effectiveRepoUrl,
       branch: input.branch,
       t3Port: T3_SANDBOX_PORT,
       bootstrapScript: bakeScript,
@@ -786,14 +809,14 @@ const make = Effect.gen(function* () {
     const now = yield* nowIso;
     const scopeKey = ManagedSandboxStore.baseSnapshotScopeKey({
       projectId: input.projectId,
-      repoUrl: input.repoUrl,
+      repoUrl: effectiveRepoUrl,
     });
     const record: SandboxBaseSnapshot = {
       providerId: provider.id,
       scopeKey,
       projectId: input.projectId ?? null,
       projectTitle: input.projectTitle ?? null,
-      repoUrl: input.repoUrl ?? null,
+      repoUrl: effectiveRepoUrl ?? null,
       branch: input.branch ?? null,
       snapshotId: captured.snapshotId,
       installCommand: input.installCommand ?? null,

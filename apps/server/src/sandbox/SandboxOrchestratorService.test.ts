@@ -10,6 +10,7 @@ import {
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -27,6 +28,7 @@ import * as ServerSettingsService from "../serverSettings.ts";
 import { mapSettingsSecrets, SECRET_REDACTED } from "../settingsSecrets.ts";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
 import * as ManagedSandboxStore from "./ManagedSandboxStore.ts";
+import { normalizeSandboxRepoUrl, resolveSandboxGithubToken } from "./sandboxGithubAuth.ts";
 import * as SandboxOrchestratorService from "./SandboxOrchestratorService.ts";
 
 const MOCK_DRIVER_SCRIPT = `
@@ -567,5 +569,219 @@ describe("SandboxOrchestratorService", () => {
           });
         }).pipe(Effect.provide(makeTestLayer(settingsRef, { httpClient: mockHttp })));
       }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.live(
+    "defaults to clean GitHub HTTPS clone without bundling local changes, and keeps resume non-destructive",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const tempDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-sandbox-gh-clone-" });
+        const scriptPath = path.join(tempDir, "driver.cjs");
+        const statePath = path.join(tempDir, "state.json");
+        yield* fs.writeFileString(scriptPath, MOCK_DRIVER_SCRIPT);
+
+        const providerId = "gh-cmd" as SandboxProviderId;
+        const settingsRef = yield* Ref.make(
+          decodeDefaultSettings({
+            sandboxProviders: [
+              {
+                kind: "command",
+                id: providerId,
+                label: "GitHub Driver",
+                command: `MOCK_SANDBOX_STATE_FILE='${statePath}' node '${scriptPath}'`,
+                defaultSpec: DEFAULT_SANDBOX_SPEC,
+                maxConcurrentSandboxes: 5,
+                defaultIdleSleepMinutes: 15,
+                maxLifetimeMinutes: 120,
+                forwardCredentials: true,
+              },
+            ],
+            defaultSandboxProviderId: providerId,
+            sourceControlHosts: {
+              github: {
+                tokens: { "github.com": "ghp_from_source_control" },
+              },
+            },
+          }),
+        );
+
+        yield* Effect.gen(function* () {
+          const orchestrator = yield* SandboxOrchestratorService.SandboxOrchestratorService;
+          // Passing sourceCwd without syncLocalWork: true must NOT try to pack local git changes.
+          const created = yield* orchestrator.create({
+            providerId,
+            repoUrl: "git@github.com:t3tools/t3code.git",
+            branch: "feat/github-first",
+            sourceCwd: tempDir,
+          });
+          expect(created.localWorkSynced).toBeUndefined();
+          expect(created.sandbox.repoUrl).toBe("https://github.com/t3tools/t3code.git");
+
+          yield* orchestrator.pause({ sandboxId: created.sandbox.sandboxId });
+          yield* orchestrator.resume({ sandboxId: created.sandbox.sandboxId });
+
+          const state = JSON.parse(yield* fs.readFileString(statePath)) as {
+            readonly requests: ReadonlyArray<{
+              readonly action: string;
+              readonly bootstrapScript?: string;
+            }>;
+          };
+          const createReq = state.requests.find((req) => req.action === "create");
+          const resumeReq = state.requests.find((req) => req.action === "resume");
+
+          expect(createReq?.bootstrapScript).toContain(
+            "REPO_URL='https://github.com/t3tools/t3code.git'",
+          );
+          expect(createReq?.bootstrapScript).toContain("git clone --filter=blob:none");
+          expect(createReq?.bootstrapScript).toContain("GH_TOKEN='ghp_from_source_control'");
+          expect(createReq?.bootstrapScript).toContain(
+            "checkout -B 'feat/github-first' 'refs/remotes/origin/feat/github-first'",
+          );
+          expect(createReq?.bootstrapScript).not.toContain("T3_HANDOFF_BUNDLE_EOF");
+
+          // Resuming an existing sandbox fetches without resetting the in-progress checkout.
+          expect(resumeReq?.bootstrapScript).not.toContain(
+            "checkout -B 'feat/github-first' 'refs/remotes/origin/feat/github-first'",
+          );
+        }).pipe(Effect.provide(makeTestLayer(settingsRef)));
+      }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("resolves GitHub token cascade and normalizes SSH URLs safely", () =>
+    Effect.gen(function* () {
+      expect(normalizeSandboxRepoUrl("git@github.com:t3tools/t3code.git")).toBe(
+        "https://github.com/t3tools/t3code.git",
+      );
+      expect(normalizeSandboxRepoUrl("https://user:secret@github.com/t3tools/t3code.git")).toBe(
+        "https://github.com/t3tools/t3code.git",
+      );
+
+      const mockSecretResolver = Layer.mock(SecretResolver.SecretResolver)({
+        read: (refs) => Effect.succeed(refs.map(() => "")),
+        label: (id) => Effect.succeed(String(id)),
+      });
+
+      const runWith = (options: {
+        readonly settings: ServerSettings;
+        readonly repoUrl?: string;
+        readonly env?: Record<string, string | undefined>;
+        readonly ghStdout?: string;
+        readonly ghCode?: number;
+      }) =>
+        resolveSandboxGithubToken({
+          settings: options.settings,
+          repoUrl: options.repoUrl,
+        }).pipe(
+          Effect.provide(
+            Layer.mergeAll(
+              mockSecretResolver,
+              Layer.succeed(HostProcess.Environment, options.env ?? {}),
+              Layer.mock(ProcessRunner.ProcessRunner)({
+                run: () =>
+                  Effect.succeed({
+                    stdout: options.ghStdout ?? "",
+                    stderr: "",
+                    code: (options.ghCode ?? 1) as never,
+                    timedOut: false,
+                    stdoutTruncated: false,
+                    stderrTruncated: false,
+                    stdoutInvalidUtf8: false,
+                    stderrInvalidUtf8: false,
+                  }),
+              }),
+            ),
+          ),
+        );
+
+      // 1. Explicit Cloud Machines PAT override wins over Source Control and env.
+      const overrideRes = yield* runWith({
+        settings: decodeDefaultSettings({
+          sandboxCredentialForwarding: {
+            ...DEFAULT_SANDBOX_CREDENTIAL_FORWARDING,
+            githubToken: "ghp_override",
+          },
+          sourceControlHosts: { github: { tokens: { "github.com": "ghp_sc" } } },
+        }),
+        repoUrl: "git@github.com:t3tools/t3code.git",
+        env: { GH_TOKEN: "ghp_env" },
+        ghStdout: "gho_cli\n",
+        ghCode: 0,
+      });
+      expect(overrideRes).toEqual({
+        token: "ghp_override",
+        host: "github.com",
+        source: "sandbox-override",
+      });
+
+      // 2. Source Control GitHub PAT wins over env and gh CLI.
+      const scRes = yield* runWith({
+        settings: decodeDefaultSettings({
+          sourceControlHosts: { github: { tokens: { "github.com": "ghp_sc" } } },
+        }),
+        repoUrl: "https://github.com/t3tools/t3code.git",
+        env: { GH_TOKEN: "ghp_env" },
+        ghStdout: "gho_cli\n",
+        ghCode: 0,
+      });
+      expect(scRes?.source).toBe("source-control-settings");
+      expect(scRes?.token).toBe("ghp_sc");
+
+      // 3. Host GH_TOKEN env var wins over gh CLI.
+      const envRes = yield* runWith({
+        settings: decodeDefaultSettings({}),
+        repoUrl: "https://github.com/t3tools/t3code.git",
+        env: { GH_TOKEN: "ghp_env" },
+        ghStdout: "gho_cli\n",
+        ghCode: 0,
+      });
+      expect(envRes?.source).toBe("env");
+      expect(envRes?.token).toBe("ghp_env");
+
+      // 4. Local `gh auth token` CLI fallback works with zero extra config.
+      const ghRes = yield* runWith({
+        settings: decodeDefaultSettings({}),
+        repoUrl: "https://github.com/t3tools/t3code.git",
+        ghStdout: "gho_from_cli\n",
+        ghCode: 0,
+      });
+      expect(ghRes?.source).toBe("gh-cli");
+      expect(ghRes?.token).toBe("gho_from_cli");
+
+      // 5. Unexpired GitHub App sign-in session fallback (TestClock starts at epoch 0).
+      const appRes = yield* runWith({
+        settings: decodeDefaultSettings({
+          sourceControlHosts: {
+            github: {
+              signIns: {
+                "github.com": JSON.stringify({
+                  accessToken: "ghu_app_token",
+                  accessTokenExpiresAt: 60_000,
+                }),
+              },
+            },
+          },
+        }),
+        repoUrl: "https://github.com/t3tools/t3code.git",
+      });
+      expect(appRes?.source).toBe("github-app");
+      expect(appRes?.token).toBe("ghu_app_token");
+
+      // 6. Never forwards GitHub tokens to unrelated git hosts like gitlab.com.
+      const gitlabRes = yield* runWith({
+        settings: decodeDefaultSettings({
+          sandboxCredentialForwarding: {
+            ...DEFAULT_SANDBOX_CREDENTIAL_FORWARDING,
+            githubToken: "ghp_override",
+          },
+        }),
+        repoUrl: "https://gitlab.com/acme/project.git",
+        env: { GH_TOKEN: "ghp_env" },
+        ghStdout: "gho_cli\n",
+        ghCode: 0,
+      });
+      expect(gitlabRes).toBeNull();
+    }),
   );
 });

@@ -149,7 +149,7 @@ export function createDraftSandboxProvider(
     maxConcurrentSandboxes: 5,
     defaultIdleSleepMinutes: 15,
     maxLifetimeMinutes: 240,
-    forwardCredentials: false,
+    forwardCredentials: true,
   };
   if (kind === "vercel") {
     return { kind: "vercel", ...common, apiToken: "" };

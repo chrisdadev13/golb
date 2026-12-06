@@ -6458,7 +6458,23 @@
   "b7782f476af876ec": "Connect Boat.dev, Vercel Sandbox, or a custom CLI driver to spin up isolated cloud machines for parallel agent runs, typechecks, and builds.",
   "b08bf90c140311dd": "Configure cloud machines",
   "2c9f15303f6643dd": "Leverantör",
-  "403adbd92d678723": "Sync unpushed commits & local edits",
+  "03c5955b422faf6a": "Credential forwarding off · public repos only",
+  "df0b13d74a5eae90": "Enable",
+  "c3eb713475a412a9": "GitHub auth off · public repos only",
+  "f07a58f61d2f5878": "Clones via GitHub · custom PAT",
+  "429d809e835ee3a4": [
+    "Clones via GitHub · ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "d78850d10614be15": "Clones via connected GitHub auth",
+  "c1bce960cef42491": "GitHub not connected · public repos only",
+  "90f46dbf8782cfde": "Anslut",
+  "ec321402cb96e178": "Clones from GitHub",
+  "2af8a808247f2269": "Include unpushed local edits",
+  "2961b39b200056b7": "Bundles local commits & edits up to 2 MiB on top of the clone. Push larger changes to GitHub instead.",
   "bade9a01462e73bb": [
     "Base snapshot ",
     {
@@ -6477,7 +6493,6 @@
   "95f3ae5dccbefc37": "Project cloud machines",
   "6999a02b3e8a08fe": "Use on send",
   "5c3e33c17a1c7cf2": "Väck",
-  "90f46dbf8782cfde": "Anslut",
   "d4b2f7ee5a355f8b": "Arbetsyta",
   "52fe31800606ec22": "Lägg till på en annan dator",
   "73aa44f35aa128cb": "Insikt",
@@ -18627,8 +18642,8 @@
   "e3349eb2353ee27c": "Godkännande för nya enheter är avstängt, så en återkallad enhet som är inloggad på ditt T3 Connect-konto kan ansluta igen på egen hand.",
   "080160002915c666": "Kräv godkännande för nya enheter",
   "73dd0f86f5363431": "Enheten måste godkännas här innan den kan ansluta igen.",
-  "613ae4d89c5c78fe": "GitHub token",
-  "e76a4b17f7158ce1": "Optional PAT or secret reference (falls back to host GH_TOKEN)",
+  "f77cbb3327581d14": "GitHub authentication",
+  "2c7aeb44c6e46526": "Optional PAT override (reuses your T3 Code / gh CLI GitHub auth if blank)",
   "c54aab087fcd882f": "Anthropic API key",
   "d52d65c4a725a6e5": "Optional Anthropic key or secret reference",
   "e4b1818f78af0092": "OpenAI API key",
@@ -18637,6 +18652,18 @@
   "13f12e324c9924b2": "OpenRouter API key",
   "f632caedf3dfa11a": "Optional OpenRouter key or secret reference",
   "20123552815dd6dd": "Credentials are stored encrypted and only injected into sandbox providers where you explicitly enable credential forwarding. Values are never saved in sandbox records.",
+  "9e3da19b4d92d9cf": "Using custom GitHub PAT override",
+  "5e500cca2b129825": [
+    "Reusing connected GitHub account (",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ")"
+  ],
+  "eeb4ad33ef13e758": "Reusing connected GitHub authentication",
+  "7a5b4b6a44264be8": "No GitHub auth detected. Paste a PAT below or connect GitHub in Source control.",
+  "9a4d512061499c95": "Source control",
   "ab439a8942da1c89": "Save credential profile",
   "0a2f0ec8f559ced1": "Custom sandbox command",
   "1385dbf1d12edecf": "Medium",

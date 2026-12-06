@@ -1,6 +1,7 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import {
   AuthOrchestrationOperateScope,
+  DEFAULT_SANDBOX_CREDENTIAL_FORWARDING,
   DEFAULT_SANDBOX_SPEC,
   resolveSandboxSpec,
   type EnvironmentId,
@@ -11,14 +12,24 @@ import {
   type ThreadId,
 } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
+import * as Option from "effect/Option";
 import { useNavigate } from "@tanstack/react-router";
-import { CloudIcon, LayersIcon, PlayIcon, Settings2Icon, XIcon } from "lucide-react";
-import { T, Var, useGT } from "gt-react";
+import {
+  CloudIcon,
+  FolderGit2Icon,
+  LayersIcon,
+  PlayIcon,
+  Settings2Icon,
+  XIcon,
+} from "lucide-react";
+import { T, Var, useGT, useMessages } from "gt-react";
 import { memo, useState } from "react";
 
 import { m as resolveMessage } from "../i18n/messages";
 import { useServerConfigs } from "../state/entities";
+import { useEnvironmentQuery } from "../state/query";
 import {
+  formatSandboxRepoLabel,
   matchBaseSnapshotForProject,
   registerSandboxConnectionCommand,
   sandboxEnvironment,
@@ -27,6 +38,7 @@ import {
   useSandboxBaseSnapshots,
 } from "../state/sandbox";
 import { useEnvironmentScope } from "../state/session";
+import { sourceControlEnvironment } from "../state/sourceControl";
 import { useAtomCommand } from "../state/use-atom-command";
 import { ComposerContextLabel } from "./ComposerContextLabel";
 import { ComposerControl } from "./chat/ComposerControl";
@@ -95,7 +107,7 @@ export const BranchToolbarCloudLauncher = memo(function BranchToolbarCloudLaunch
   const [open, setOpen] = useState(false);
   const [selectedProviderId, setSelectedProviderId] = useState<SandboxProviderId | null>(null);
   const [specOverride, setSpecOverride] = useState<SandboxSpec | null>(null);
-  const [syncLocalWork, setSyncLocalWork] = useState(true);
+  const [syncLocalWork, setSyncLocalWork] = useState(false);
   const [launching, setLaunching] = useState(false);
   const [baking, setBaking] = useState(false);
   const [wakingId, setWakingId] = useState<string | null>(null);
@@ -112,6 +124,15 @@ export const BranchToolbarCloudLauncher = memo(function BranchToolbarCloudLaunch
   const { sandboxes, refresh } = useManagedSandboxes(open ? environmentId : null);
   const { baseSnapshots, refresh: refreshBaseSnapshots } = useSandboxBaseSnapshots(
     open ? environmentId : null,
+  );
+  const sourceControlDiscovery = useEnvironmentQuery(
+    open
+      ? sourceControlEnvironment.discovery({
+          environmentId,
+          input: {},
+        })
+      : null,
+    useMessages(),
   );
 
   if (!supportsCloudSandboxes || !canOperate) {
@@ -130,6 +151,20 @@ export const BranchToolbarCloudLauncher = memo(function BranchToolbarCloudLaunch
     activeProvider ? { spec: activeProvider.defaultSpec } : undefined,
   );
   const effectiveSyncLocalWork = armedCloudTarget?.syncLocalWork ?? syncLocalWork;
+  const credentialProfile =
+    serverConfig?.settings.sandboxCredentialForwarding ?? DEFAULT_SANDBOX_CREDENTIAL_FORWARDING;
+  const repoLabel = formatSandboxRepoLabel(repoUrl);
+  const githubProvider = sourceControlDiscovery.data?.sourceControlProviders.find(
+    (item) => item.kind === "github",
+  );
+  const hasCustomGithubPat = Boolean(credentialProfile.githubToken);
+  const githubAuthenticated = githubProvider?.auth.status === "authenticated";
+  const githubAccount = githubProvider ? Option.getOrNull(githubProvider.auth.account) : null;
+  const githubAuthReady =
+    activeProvider?.forwardCredentials === true &&
+    credentialProfile.forwardGithubToken &&
+    (hasCustomGithubPat || githubAuthenticated);
+
   const matchedBaseSnapshot = matchBaseSnapshotForProject(baseSnapshots, {
     providerId: activeProvider?.id ?? null,
     projectId,
@@ -139,7 +174,9 @@ export const BranchToolbarCloudLauncher = memo(function BranchToolbarCloudLaunch
   const projectSandboxes = sandboxes.filter(
     (entry) =>
       entry.status !== "destroyed" &&
-      (entry.projectId === projectId || (repoUrl !== undefined && entry.repoUrl === repoUrl)),
+      (entry.projectId === projectId ||
+        (repoLabel !== null && formatSandboxRepoLabel(entry.repoUrl ?? undefined) === repoLabel) ||
+        (repoUrl !== undefined && entry.repoUrl === repoUrl)),
   );
 
   const providerItems = providers.map((provider) => ({
@@ -422,19 +459,99 @@ export const BranchToolbarCloudLauncher = memo(function BranchToolbarCloudLaunch
                 }}
               />
 
+              {repoLabel ? (
+                <div className="flex flex-col gap-1 rounded-md border border-border/60 bg-muted/20 px-2.5 py-2 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex min-w-0 items-center gap-1.5 font-medium text-foreground">
+                      <FolderGit2Icon className="size-3.5 shrink-0 text-muted-foreground" />
+                      <span className="truncate">{repoLabel}</span>
+                    </span>
+                    {branch ? (
+                      <Badge variant="outline" size="sm" className="max-w-28 shrink-0">
+                        <span className="truncate">{branch}</span>
+                      </Badge>
+                    ) : null}
+                  </div>
+                  <div className="flex items-center justify-between gap-2 text-muted-foreground">
+                    {activeProvider && !activeProvider.forwardCredentials ? (
+                      <>
+                        <span className="truncate">
+                          <T>Credential forwarding off · public repos only</T>
+                        </span>
+                        <Button type="button" size="xs" variant="ghost" onClick={openCloudSettings}>
+                          <T>Enable</T>
+                        </Button>
+                      </>
+                    ) : !credentialProfile.forwardGithubToken ? (
+                      <>
+                        <span className="truncate">
+                          <T>GitHub auth off · public repos only</T>
+                        </span>
+                        <Button type="button" size="xs" variant="ghost" onClick={openCloudSettings}>
+                          <T>Settings</T>
+                        </Button>
+                      </>
+                    ) : githubAuthReady ? (
+                      <span className="truncate">
+                        {hasCustomGithubPat ? (
+                          <T>Clones via GitHub · custom PAT</T>
+                        ) : githubAccount ? (
+                          <T>
+                            Clones via GitHub · <Var>@{githubAccount}</Var>
+                          </T>
+                        ) : (
+                          <T>Clones via connected GitHub auth</T>
+                        )}
+                      </span>
+                    ) : sourceControlDiscovery.data !== null ? (
+                      <>
+                        <span className="truncate">
+                          <T>GitHub not connected · public repos only</T>
+                        </span>
+                        <Button
+                          type="button"
+                          size="xs"
+                          variant="ghost"
+                          onClick={() => {
+                            setOpen(false);
+                            void navigate({ to: "/settings/source-control" });
+                          }}
+                        >
+                          <T>Connect</T>
+                        </Button>
+                      </>
+                    ) : (
+                      <span className="truncate">
+                        <T>Clones from GitHub</T>
+                      </span>
+                    )}
+                  </div>
+                </div>
+              ) : null}
+
               {isGitRepo && sourceCwd ? (
-                <label className="flex items-center justify-between gap-2 text-xs">
-                  <span className="text-muted-foreground">
-                    <T>Sync unpushed commits &amp; local edits</T>
-                  </span>
-                  <Switch
-                    checked={effectiveSyncLocalWork}
-                    onCheckedChange={(checked) => {
-                      setSyncLocalWork(checked);
-                      if (isArmed) armNewCloudMachine({ syncLocalWork: checked });
-                    }}
-                  />
-                </label>
+                <div className="flex flex-col gap-1">
+                  <label className="flex items-center justify-between gap-2 text-xs">
+                    <span className="text-muted-foreground">
+                      <T>Include unpushed local edits</T>
+                    </span>
+                    <Switch
+                      checked={effectiveSyncLocalWork}
+                      onCheckedChange={(checked) => {
+                        setSyncLocalWork(checked);
+                        if (isArmed) armNewCloudMachine({ syncLocalWork: checked });
+                      }}
+                    />
+                  </label>
+                  {effectiveSyncLocalWork ? (
+                    <span className="text-2xs text-muted-foreground">
+                      <T>
+                        Bundles local commits &amp; edits up to 2 MiB on top of the clone. Push
+                        larger changes to GitHub instead.
+                      </T>
+                    </span>
+                  ) : null}
+                </div>
               ) : null}
 
               <div className="flex items-center justify-between gap-2 rounded-md border border-border/60 bg-muted/20 px-2.5 py-1.5 text-xs">
