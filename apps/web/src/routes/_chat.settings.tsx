@@ -232,12 +232,12 @@ function SettingsContentLayout() {
       ref={pageRef}
       tabIndex={-1}
       data-settings-page=""
-      className="fixed inset-0 z-45 flex h-dvh min-h-0 w-full overflow-hidden bg-background text-foreground outline-none [-webkit-app-region:no-drag]"
+      className="fixed inset-0 z-45 flex h-dvh min-h-0 w-full overflow-hidden bg-background text-foreground outline-none [-webkit-app-region:no-drag] md:bg-sidebar md:surface-grain"
     >
       <SettingsSidebarNav pathname={navPathname} onBack={leaveSettings} />
       <main
         {...contentArea}
-        className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-background pb-safe"
+        className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-background pb-safe md:m-1.5 md:ms-0 md:overflow-hidden md:rounded-xl md:border md:border-sidebar-border"
       >
         {nativeTitlebarHeight > 0 ? (
           <div

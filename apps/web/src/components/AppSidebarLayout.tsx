@@ -318,7 +318,13 @@ function registerAppShellCommands(router: AnyRouter, shellElement: Element): () 
   };
 }
 
-function SidebarControl({ showSidebar }: { readonly showSidebar: boolean }) {
+function SidebarControl({
+  showSidebar,
+  hasTrafficLights,
+}: {
+  readonly showSidebar: boolean;
+  readonly hasTrafficLights: boolean;
+}) {
   const gt = useGT();
   const router = useRouter();
   const usagePageOpen = useLocation({ select: (location) => location.pathname === "/usage" });
@@ -392,6 +398,8 @@ function SidebarControl({ showSidebar }: { readonly showSidebar: boolean }) {
       ref={appShellCommandsRef}
       className={cn(
         "pointer-events-none fixed left-[var(--workspace-controls-left)] top-[var(--workspace-controls-top)] z-50 ml-px flex h-[var(--workspace-topbar-height)] items-center",
+        !hasTrafficLights &&
+          "md:in-data-[sidebar-state=collapsed]:left-[calc(var(--workspace-controls-left)+var(--spacing)*1.5)] md:in-data-[sidebar-state=collapsed]:top-[calc(var(--workspace-controls-top)+var(--spacing)*1.5+1px)] md:in-data-[sidebar-state=collapsed]:h-[max(40px,calc(var(--workspace-shell-topbar-height)-var(--spacing)*1.5-1px))]",
         mobileSidebarSheetMounted && "hidden",
       )}
       data-sidebar-control=""
@@ -500,6 +508,7 @@ export function AppSidebarLayout({
             <SidebarBrandWidthProbe onWidthChange={setBrandWidth} />
             <Sidebar
               side="left"
+              variant="inset"
               collapsible="offcanvas"
               obscured={settingsOpen}
               data-app-sidebar=""
@@ -525,7 +534,10 @@ export function AppSidebarLayout({
         ) : null}
         {children}
         <BackgroundThreadAnnouncer />
-        <SidebarControl showSidebar={showSidebar && !settingsOpen} />
+        <SidebarControl
+          showSidebar={showSidebar && !settingsOpen}
+          hasTrafficLights={isMacosDesktop && !isWindowFullscreen}
+        />
         {isElectron ? <HistorySwipeNavigation /> : null}
       </SidebarProvider>
     </PanelAnimationSuppressionProvider>

@@ -128,7 +128,8 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --glass-opacity: 80%;
   --glass-saturation: 1.14;
   --desktop-window-right-resize-inset: 0px;
-  --workspace-topbar-height: 52px;
+  --workspace-shell-topbar-height: 52px;
+  --workspace-topbar-height: var(--workspace-shell-topbar-height);
   --workspace-controls-top: 0px;
   --workspace-controls-left: calc(env(safe-area-inset-left) + 0.75rem);
   --workspace-controls-right: calc(env(safe-area-inset-right) + 0.75rem);
@@ -164,7 +165,8 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 
 .wco {
   --native-titlebar-height: env(titlebar-area-height, 0px);
-  --workspace-topbar-height: max(40px, env(titlebar-area-height, 52px));
+  --workspace-shell-topbar-height: max(40px, env(titlebar-area-height, 52px));
+  --workspace-topbar-height: var(--workspace-shell-topbar-height);
   --workspace-controls-top: env(titlebar-area-y, 0px);
   --workspace-controls-left: calc(env(titlebar-area-x, 0px) + 0.75rem);
   --workspace-controls-right: calc(
@@ -1377,6 +1379,16 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     --sidebar-stage-fade: var(--card);
     /* Row metadata sits a step below read titles (75% white). */
     --secondary-label: #8f8f8f;
+  }
+}
+
+/* Match the outer inset frame to the app sidebar's dark true-black surface when unthemed. */
+html:not([data-theme-id]),
+html[data-theme-id=""] {
+  & [data-slot="sidebar-wrapper"]:has([data-app-sidebar]) {
+    @variant dark {
+      --sidebar: #000;
+    }
   }
 }
 
