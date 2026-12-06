@@ -46,7 +46,6 @@ import { AttachmentImage } from "../media/AttachmentImage";
 import { Button } from "../ui/button";
 import { Dialog, DialogPopup, DialogTitle } from "../ui/dialog";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
-import { ComposerControl } from "./ComposerControl";
 import { ComposerImageThumbnail } from "./ComposerImageThumbnail";
 import { composerFloatingLayerProps } from "./composerEventScope";
 import type { PreparingComposerImage } from "./preparingComposerImages";
@@ -772,39 +771,27 @@ export function ComposerAttachInput({
 }
 
 export function ComposerAttachButton({
-  bare = false,
   onOpenPicker,
   onPickFolder,
 }: {
-  readonly bare?: boolean;
   readonly onOpenPicker: () => void;
   /** Present when a folder can be attached; the button then opens a Files / Folder menu. */
   readonly onPickFolder?: (() => void) | undefined;
 }) {
   const gt = useGT();
-  const icon = <PlusIcon strokeWidth={bare ? 1.75 : 2} />;
+  const icon = <PlusIcon strokeWidth={1.75} />;
   if (onPickFolder === undefined) {
     return (
       <SharedTooltipTrigger
         render={
-          bare ? (
-            <Button
-              type="button"
-              variant="ghost-muted"
-              size="icon-sm"
-              onPointerDown={(event) => event.preventDefault()}
-              onClick={onOpenPicker}
-              aria-label={gt`Attach files`}
-            />
-          ) : (
-            <ComposerControl
-              type="button"
-              size="icon-pill"
-              onPointerDown={(event) => event.preventDefault()}
-              onClick={onOpenPicker}
-              aria-label={gt`Attach files`}
-            />
-          )
+          <Button
+            type="button"
+            variant="ghost-muted"
+            size="icon-sm"
+            onPointerDown={(event) => event.preventDefault()}
+            onClick={onOpenPicker}
+            aria-label={gt`Attach files`}
+          />
         }
         label={
           <>
@@ -822,20 +809,12 @@ export function ComposerAttachButton({
         render={
           <MenuTrigger
             render={
-              bare ? (
-                <Button
-                  type="button"
-                  variant="ghost-muted"
-                  size="icon-sm"
-                  aria-label={gt`Attach files or a folder`}
-                />
-              ) : (
-                <ComposerControl
-                  type="button"
-                  size="icon-pill"
-                  aria-label={gt`Attach files or a folder`}
-                />
-              )
+              <Button
+                type="button"
+                variant="ghost-muted"
+                size="icon-sm"
+                aria-label={gt`Attach files or a folder`}
+              />
             }
           />
         }

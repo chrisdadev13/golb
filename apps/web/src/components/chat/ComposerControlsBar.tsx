@@ -190,7 +190,7 @@ export function ComposerControlsBar(props: {
       isComposerOwned
       hideChevron={props.bareDraft === true}
       // The trigger grows away from this edge when its model or effort label changes.
-      popupAlign={composerControlsCollapsed || props.bareDraft ? "start" : "end"}
+      popupAlign="start"
       disabled={providerCatalogPending || isSendBusy}
       multipleModelsEnabled={multipleModelsEnabled}
       multipleModelSelections={multipleModelSelections}

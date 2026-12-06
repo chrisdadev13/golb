@@ -4004,7 +4004,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     ) : null;
   const composerAttachButton = showComposerAttachAction ? (
     <ComposerAttachButton
-      bare={isDraftHero}
       onOpenPicker={() => composerAttachInputRef.current?.click()}
       onPickFolder={canPickLocalFolder ? pickComposerFolderStable : undefined}
     />
@@ -4101,7 +4100,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         data-chat-composer-footer="true"
         className={cn(
           "flex min-w-0 flex-nowrap items-center overflow-visible",
-          isDraftHero ? "justify-between gap-2 px-0 py-1" : "px-3 pb-2.5",
+          isDraftHero ? "justify-between gap-2 px-0 py-1" : "h-11 shrink-0 px-2",
           pendingUserInputs.length > 0 && "pt-2",
           showMobilePendingAnswerActions && speechInput.state.phase === "idle" && "hidden sm:flex",
         )}
@@ -4145,27 +4144,30 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         ) : (
           <>
             {composerAttachButton && !dictationTakesFooter ? (
-              <div className="me-2">{composerAttachButton}</div>
+              <div className="flex shrink-0 items-center">{composerAttachButton}</div>
             ) : null}
+            <div
+              ref={attachExpandedComposerControls}
+              data-chat-composer-controls="footer"
+              data-chat-composer-footer-controls="true"
+              className={cn(
+                "relative ms-1 me-3 flex min-w-0 flex-1 items-center justify-start gap-0.5",
+                dictationTakesFooter && "hidden",
+              )}
+            >
+              {composerControls}
+            </div>
             <div
               data-chat-composer-actions="right"
               data-chat-composer-transition-actions="true"
               data-chat-composer-primary-actions-compact={
                 isComposerPrimaryActionsCompact ? "true" : "false"
               }
-              className="flex min-w-0 flex-1 flex-nowrap items-center justify-end gap-2"
+              className={cn(
+                "flex shrink-0 flex-nowrap items-center justify-end gap-1.5",
+                dictationTakesFooter && "min-w-0 flex-1",
+              )}
             >
-              <div
-                ref={attachExpandedComposerControls}
-                data-chat-composer-controls="footer"
-                data-chat-composer-footer-controls="true"
-                className={cn(
-                  "relative flex min-w-0 flex-1 items-center justify-end gap-0.5",
-                  dictationTakesFooter && "hidden",
-                )}
-              >
-                {composerControls}
-              </div>
               {composerPrimaryActions}
             </div>
           </>
@@ -4290,7 +4292,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             data-chat-composer-surface="true"
             data-chat-composer-mobile-collapsed={isComposerCollapsedMobile ? "true" : "false"}
             className={cn(
-              "rounded-2xl transition-[background-color] duration-200",
+              "overflow-clip rounded-xl transition-[background-color] duration-200",
               "in-data-[thread-context-over]:bg-accent/45 in-data-[thread-context-over]:ring-1 in-data-[thread-context-over]:ring-inset in-data-[thread-context-over]:ring-primary/70",
               isDragOverComposer ? "bg-accent/45 ring-1 ring-inset ring-primary/70" : null,
               projectSelectionRequired ? "opacity-75" : null,
@@ -4336,7 +4338,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   <button
                     type="button"
                     data-chat-composer-transition-actions="true"
-                    className="flex size-8 shrink-0 items-center justify-center rounded-full bg-message-action text-message-action-foreground hover:bg-message-action-hover disabled:opacity-64"
+                    className="flex size-8 shrink-0 items-center justify-center rounded-md bg-message-action text-message-action-foreground hover:bg-message-action-hover disabled:opacity-64"
                     disabled={collapsedComposerPrimaryActionDisabled}
                     aria-label={collapsedComposerPrimaryActionLabel}
                     aria-busy={composerSendHeld || isSendBusy || undefined}
@@ -4389,7 +4391,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               data-chat-composer-body="true"
               className={cn(
                 "relative",
-                isDraftHero ? "px-0 pt-4 pb-2" : "px-4 pt-3.5 pb-2 sm:pt-4",
+                isDraftHero ? "px-0 pt-4 pb-2" : "px-4 pt-4 pb-2",
                 isComposerCollapsedMobile && "hidden",
               )}
             >
