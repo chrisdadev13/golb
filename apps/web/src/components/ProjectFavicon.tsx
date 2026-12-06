@@ -1,3 +1,4 @@
+import type { ProjectAvatarTarget } from "@t3tools/client-runtime/state/assets";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import {
   getProjectFaviconResourceKey,
@@ -38,6 +39,7 @@ export function ProjectFavicon(input: {
   fallbackIcon?: ComponentType<{ className?: string }> | undefined;
   /** Projects whose icon to show, in order, when this project has none. */
   fallbackProjects?: ReadonlyArray<ProjectFaviconProject>;
+  avatarProject?: ProjectAvatarTarget | null;
   /** The monogram shown when none of them has an icon. Defaults to this project's title. */
   monogramTitle?: string;
 }) {
@@ -88,7 +90,10 @@ function AutomaticProjectFavicon(input: Parameters<typeof ProjectFavicon>[0]) {
     cwd: project.workspaceRoot,
     faviconPath: project.faviconPath,
   };
-  const src = useAtomValue(projectFaviconUrlAtom(target));
+  const { avatarProject = target } = input;
+  const src = useAtomValue(
+    projectFaviconUrlAtom(target, input.fallbackProjects?.length ? null : avatarProject),
+  );
   const FallbackIcon = input.fallbackIcon ?? FolderCodeIcon;
   const monogramTitle = input.monogramTitle ?? project.title;
 
@@ -101,6 +106,7 @@ function AutomaticProjectFavicon(input: Parameters<typeof ProjectFavicon>[0]) {
           className={input.className}
           fallbackIcon={input.fallbackIcon}
           fallbackProjects={laterProjects}
+          avatarProject={src ? avatarProject : null}
           monogramTitle={monogramTitle}
         />
       );

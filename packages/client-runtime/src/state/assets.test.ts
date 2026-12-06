@@ -27,6 +27,7 @@ import type * as RpcSession from "../rpc/session.ts";
 import {
   ASSET_URL_MAX_IN_FLIGHT,
   createAssetEnvironmentAtoms,
+  createProjectFaviconUrlAtomFamily,
   makeRevisionedAssetUrlFamily,
 } from "./assets.ts";
 
@@ -181,6 +182,55 @@ describe("asset URL requests", () => {
       expect(harness.maxInFlight(remote)).toBe(ASSET_URL_MAX_IN_FLIGHT);
     }),
   );
+});
+
+it("uses the GitHub fork owner's avatar only after a project icon is confirmed missing", () => {
+  const environmentId = EnvironmentId.make("test");
+  const target = { environmentId, cwd: "/repo" };
+  const icon = Atom.make(
+    AsyncResult.success({ relativeUrl: "/api/assets/t/logo.svg", expiresAt: 1 }),
+  );
+  const identity = {
+    canonicalKey: "github.com/upstream/repo",
+    locator: {
+      source: "git-remote" as const,
+      remoteName: "upstream",
+      remoteUrl: "https://github.com/upstream/repo",
+    },
+    origin: { canonicalKey: "github.com/fork-owner/repo" },
+  };
+  const projects = Atom.make([{ workspaceRoot: target.cwd, repositoryIdentity: identity }]);
+  const favicon = createProjectFaviconUrlAtomFamily({
+    projects: () => projects,
+    createUrl: () => icon,
+    preparedConnection: () => Atom.make(Option.some({ httpBaseUrl: "https://env.test" })),
+  });
+  const registry = AtomRegistry.make();
+  try {
+    const url = favicon(target);
+    registry.mount(url);
+    expect(registry.get(url)).toBe("https://env.test/api/assets/t/logo.svg");
+    registry.set(
+      icon,
+      AsyncResult.success({ relativeUrl: "/api/assets/t/project-favicon-missing", expiresAt: 1 }),
+    );
+    expect(registry.get(url)).toBe("https://github.com/fork-owner.png?size=96");
+    expect(registry.get(favicon(target, null))).toBe(
+      "https://env.test/api/assets/t/project-favicon-missing",
+    );
+    registry.set(projects, [
+      {
+        workspaceRoot: target.cwd,
+        repositoryIdentity: {
+          ...identity,
+          origin: { canonicalKey: "gitlab.com/fork-owner/repo" },
+        },
+      },
+    ]);
+    expect(registry.get(url)).toBeNull();
+  } finally {
+    registry.dispose();
+  }
 });
 
 describe("desktop-local media fallback", () => {

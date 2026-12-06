@@ -12,6 +12,7 @@ import { AsyncResult, Atom } from "effect/reactivity";
 
 import { connectionAtomRuntime } from "../connection/runtime.ts";
 import { appAtomRegistry } from "./registry.ts";
+import { environmentProjects } from "./threads.ts";
 import { environmentSession } from "./server.ts";
 
 export type { AssetUrlState };
@@ -24,6 +25,7 @@ export const assetEnvironment = createAssetEnvironmentAtoms(connectionAtomRuntim
 
 /** A project's favicon URL, shared by every row that shows the project. */
 export const projectFaviconUrlAtom = createProjectFaviconUrlAtomFamily({
+  projects: environmentProjects.environmentProjectsAtom,
   createUrl: assetEnvironment.createUrl,
   preparedConnection: environmentSession.preparedConnectionValueAtom,
 });

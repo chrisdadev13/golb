@@ -5,6 +5,7 @@ import { Image } from "expo-image";
 import { memo, useLayoutEffect, useMemo, useState } from "react";
 import { View } from "react-native";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
+import type { ProjectAvatarTarget } from "@t3tools/client-runtime/state/assets";
 import type { EnvironmentId, ProjectIconOverride } from "@t3tools/contracts";
 import {
   getProjectFaviconCacheKey,
@@ -45,18 +46,23 @@ export const ProjectFavicon = memo(function ProjectFavicon(props: {
   readonly projectIcon?: ProjectIconOverride | null;
   /** Projects whose icon to show, in order, when this project has none. */
   readonly fallbackProjects?: ReadonlyArray<ProjectFaviconSource>;
+  readonly avatarProject?: ProjectAvatarTarget | null | undefined;
 }) {
   const size = props.size ?? 42;
   const symbol = resolveProjectIconSymbol(props.projectIcon);
   const glyph = resolveProjectIconGlyph(props.projectIcon, props.projectTitle);
+  const target = props.workspaceRoot
+    ? {
+        environmentId: props.environmentId,
+        cwd: props.workspaceRoot,
+        faviconPath: props.faviconPath,
+      }
+    : undefined;
+  const { avatarProject = target } = props;
   const faviconUrl = useAtomValue(
-    props.workspaceRoot == null || glyph !== null
+    target === undefined || glyph !== null
       ? EMPTY_FAVICON_URL
-      : projectFaviconUrlAtom({
-          environmentId: props.environmentId,
-          cwd: props.workspaceRoot,
-          faviconPath: props.faviconPath,
-        }),
+      : projectFaviconUrlAtom(target, props.fallbackProjects?.length ? null : avatarProject),
   );
   const renderableFaviconUrl = isProjectFaviconFallbackUrl(faviconUrl) ? null : faviconUrl;
   // Key remote images by revision so token rotation reuses the cache while changed icons reload.
@@ -86,6 +92,7 @@ export const ProjectFavicon = memo(function ProjectFavicon(props: {
     return (
       <FallbackProjectFavicon
         projects={props.fallbackProjects}
+        avatarProject={faviconUrl || !target ? avatarProject : null}
         projectTitle={props.projectTitle}
         size={size}
         open={props.open}
@@ -112,6 +119,7 @@ type ProjectFaviconSource = Pick<
 
 function FallbackProjectFavicon(props: {
   readonly projects: ReadonlyArray<ProjectFaviconSource>;
+  readonly avatarProject: ProjectAvatarTarget | null | undefined;
   readonly projectTitle: string;
   readonly size: number;
   readonly open: boolean | undefined;
@@ -127,6 +135,7 @@ function FallbackProjectFavicon(props: {
       projectTitle={props.projectTitle}
       size={props.size}
       fallbackProjects={laterProjects}
+      avatarProject={props.avatarProject}
       {...(props.open === undefined ? {} : { open: props.open })}
     />
   );

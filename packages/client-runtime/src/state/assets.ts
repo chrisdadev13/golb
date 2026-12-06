@@ -4,7 +4,9 @@ import {
   type AssetImageDimensions,
   AssetResource,
   EnvironmentId,
+  type OrchestrationProjectShell,
   type ProjectCloneSnapshot,
+  repositoryGroupingKeyOf,
   WS_METHODS,
 } from "@t3tools/contracts";
 import { mediaMimeTypeFromExtension } from "@t3tools/shared/mediaPreview";
@@ -332,8 +334,15 @@ export function projectFaviconResource(cwd: string, path: string | null | undefi
   return { _tag: "project-favicon" as const, cwd, ...(path ? { path } : {}) };
 }
 
+export type ProjectAvatarTarget = Pick<ProjectFaviconTarget, "environmentId" | "cwd">;
+
 export function createProjectFaviconUrlAtomFamily(input: {
   readonly imageCache?: ProjectFaviconCache;
+  readonly projects: (
+    environmentId: EnvironmentId,
+  ) => Atom.Atom<
+    ReadonlyArray<Pick<OrchestrationProjectShell, "workspaceRoot" | "repositoryIdentity">>
+  >;
   readonly createUrl: (target: {
     readonly environmentId: EnvironmentId;
     readonly input: { readonly resource: AssetResource };
@@ -390,10 +399,42 @@ export function createProjectFaviconUrlAtomFamily(input: {
 
     return Atom.make((get): string | null => {
       const result = get(image);
-      if (isProjectFaviconFallbackUrl(get(resolvedUrl))) return null;
+      const url = get(resolvedUrl);
+      if (isProjectFaviconFallbackUrl(url)) return url;
       return AsyncResult.getOrElse(result, () => cache.peek(target));
     }).pipe(Atom.setIdleTTL(ASSET_URL_IDLE_TTL_MS));
   });
-  return (target: ProjectFaviconTarget) =>
-    family(getProjectFaviconResourceKey(target.environmentId, target.cwd, target.faviconPath));
+  const ownerAvatars = Atom.family((environmentId: EnvironmentId) =>
+    Atom.make((get) => {
+      const urls = new Map<string, string>();
+      for (const { workspaceRoot, repositoryIdentity } of get(input.projects(environmentId))) {
+        if (!repositoryIdentity) continue;
+        const key = repositoryGroupingKeyOf(repositoryIdentity);
+        const owner = /^github\.com\/([a-z\d_-]+)\/[^/]+$/i.exec(key)?.[1];
+        if (owner) urls.set(workspaceRoot, `https://github.com/${owner}.png?size=96`);
+      }
+      return urls;
+    }),
+  );
+  const withOwnerAvatar = Atom.family(
+    (target: ProjectAvatarTarget & { readonly icon: Atom.Atom<string | null> }) =>
+      Atom.make((get) => {
+        const url = get(target.icon);
+        return isProjectFaviconFallbackUrl(url)
+          ? (get(ownerAvatars(target.environmentId)).get(target.cwd) ?? null)
+          : url;
+      }),
+  );
+  return (target: ProjectFaviconTarget, avatarProject: ProjectAvatarTarget | null = target) => {
+    const icon = family(
+      getProjectFaviconResourceKey(target.environmentId, target.cwd, target.faviconPath),
+    );
+    return avatarProject === null
+      ? icon
+      : withOwnerAvatar({
+          icon,
+          environmentId: avatarProject.environmentId,
+          cwd: avatarProject.cwd,
+        });
+  };
 }

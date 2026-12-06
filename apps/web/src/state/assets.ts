@@ -12,6 +12,7 @@ import { projectFaviconCache } from "../assets/projectFaviconCache";
 import { isElectron } from "../env";
 import { primaryEnvironmentIdAtom } from "./primaryEnvironment";
 import { environmentProjectClonesAtom } from "./projectClones";
+import { environmentProjects } from "./projects";
 import { environmentSession } from "./session";
 
 const localMediaEnvironment = Atom.make((get) => {
@@ -31,6 +32,7 @@ export const assetEnvironment = createAssetEnvironmentAtoms(
 );
 
 export const projectFaviconUrlAtom = createProjectFaviconUrlAtomFamily({
+  projects: environmentProjects.environmentProjectsAtom,
   imageCache: projectFaviconCache,
   createUrl: assetEnvironment.createUrl,
   preparedConnection: environmentSession.preparedConnectionValueAtom,
