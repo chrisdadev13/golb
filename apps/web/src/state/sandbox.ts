@@ -367,7 +367,6 @@ export const useCloudLaunchProgressStore = create<CloudLaunchProgressStoreState>
           [toRouteKey]: {
             ...current,
             routeThreadKey: toRouteKey,
-            draftId: null,
             environmentId: remoteEnvironmentId,
           },
         },
