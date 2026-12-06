@@ -1,17 +1,17 @@
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
-import { T, msg, useGT, useMessages } from "gt-react";
-import { CheckIcon, CircleIcon, CloudIcon, GitBranchIcon, XIcon } from "lucide-react";
+import { msg, useGT, useMessages } from "gt-react";
+import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
+import { useState, type ReactNode } from "react";
 
-import { Spinner } from "~/components/ui/spinner";
 import { useNowSecond } from "~/hooks/useNowSecond";
 import { type MessageResolver } from "~/i18n/messages";
 import { cn } from "~/lib/utils";
+import { observeVisibleAnimation } from "~/lib/visibleAnimation";
 import {
   type CloudLaunchProgress,
   type CloudLaunchStep,
   type CloudLaunchStepId,
 } from "~/state/sandbox";
-import { WorkLogRow } from "./WorkLog";
 
 function elapsedMs(startedAt: string | null, endMs: number): number | null {
   if (!startedAt) return null;
@@ -36,7 +36,26 @@ function StepElapsed({ step }: { readonly step: CloudLaunchStep }) {
   return step.status === "running" ? <LiveElapsed startedAt={step.startedAt} /> : null;
 }
 
-function cloudLaunchStepLabel(
+function ShimmerText({ children }: { readonly children: ReactNode }) {
+  return (
+    <span
+      ref={observeVisibleAnimation}
+      className="relative inline-block overflow-hidden whitespace-nowrap"
+    >
+      {children}
+      <span
+        aria-hidden
+        className="live-activity-focus pointer-events-none absolute inset-y-0 select-none"
+      >
+        <span className="live-activity-focus-counter block">
+          <span className="live-activity-focus-aligned block text-foreground">{children}</span>
+        </span>
+      </span>
+    </span>
+  );
+}
+
+function activeHeadline(
   id: CloudLaunchStepId,
   mode: CloudLaunchProgress["mode"],
   resolve: MessageResolver,
@@ -44,14 +63,33 @@ function cloudLaunchStepLabel(
   switch (id) {
     case "provision":
       return mode === "existing"
-        ? resolve(msg("Wake cloud machine"))
-        : resolve(msg("Provision cloud machine"));
+        ? resolve(msg("Waking cloud machine"))
+        : resolve(msg("Setting up environment"));
     case "connect":
-      return resolve(msg("Connect & authenticate"));
+      return resolve(msg("Connecting to machine"));
     case "workspace":
-      return resolve(msg("Prepare project workspace"));
+      return resolve(msg("Setting up repository"));
     case "start":
-      return resolve(msg("Start agent"));
+      return resolve(msg("Starting agent"));
+  }
+}
+
+function completedStepLabel(
+  id: CloudLaunchStepId,
+  mode: CloudLaunchProgress["mode"],
+  resolve: MessageResolver,
+): string {
+  switch (id) {
+    case "provision":
+      return mode === "existing"
+        ? resolve(msg("Woke cloud machine"))
+        : resolve(msg("Provisioned cloud machine"));
+    case "connect":
+      return resolve(msg("Connected to machine"));
+    case "workspace":
+      return resolve(msg("Prepared repository workspace"));
+    case "start":
+      return resolve(msg("Started agent"));
   }
 }
 
@@ -66,152 +104,96 @@ export function cloudLaunchShortStatus(
   switch (active.id) {
     case "provision":
       return progress.mode === "existing"
-        ? resolve(msg("Waking machine…"))
-        : resolve(msg("Building machine…"));
+        ? resolve(msg("Waking machine"))
+        : resolve(msg("Setting up environment"));
     case "connect":
-      return resolve(msg("Connecting…"));
+      return resolve(msg("Connecting"));
     case "workspace":
-      return resolve(msg("Preparing workspace…"));
+      return resolve(msg("Setting up repository"));
     case "start":
-      return resolve(msg("Starting agent…"));
-  }
-}
-
-function stepDetailLabel(
-  id: CloudLaunchStepId,
-  mode: CloudLaunchProgress["mode"],
-  resolve: MessageResolver,
-): string {
-  switch (id) {
-    case "provision":
-      return mode === "existing"
-        ? resolve(msg("Resuming VM and starting T3 server"))
-        : resolve(msg("Creating VM, cloning repository, and starting T3 server"));
-    case "connect":
-      return resolve(msg("Pairing with machine and loading session"));
-    case "workspace":
-      return resolve(msg("Initializing project directory"));
-    case "start":
-      return resolve(msg("Sending your prompt to the agent"));
-  }
-}
-
-function StepIcon({ status }: { readonly status: CloudLaunchStep["status"] }) {
-  const className = "size-4 shrink-0 stroke-2";
-  switch (status) {
-    case "done":
-      return <CheckIcon aria-hidden className={className} />;
-    case "running":
-      return <Spinner size="md" className="shrink-0" />;
-    case "failed":
-      return <XIcon aria-hidden className={className} />;
-    case "pending":
-      return <CircleIcon aria-hidden className={className} />;
+      return resolve(msg("Starting agent"));
   }
 }
 
 export function CloudLaunchCard({ progress }: { readonly progress: CloudLaunchProgress }) {
   const gt = useGT();
   const m = useMessages();
+  const [expanded, setExpanded] = useState(true);
+
+  const activeStep =
+    progress.steps.find((step) => step.status === "running") ??
+    progress.steps.at(-1) ??
+    progress.steps[0];
+  const visibleSteps = progress.steps.filter((step) => step.status !== "pending");
+  const contextParts = [
+    progress.projectTitle,
+    progress.branch,
+    progress.providerLabel || null,
+  ].filter((part): part is string => Boolean(part));
 
   return (
-    <div className="scrollbar-gutter-both flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-4 py-10">
-      <section
-        aria-label={gt`Cloud machine launch progress`}
-        className="w-full max-w-lg rounded-2xl border border-border/75 bg-card/85 p-5 shadow-xs/5"
-      >
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex min-w-0 items-start gap-3">
-            <div className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-border/75 bg-muted/45 text-foreground">
-              <CloudIcon aria-hidden className="size-4.5" />
-            </div>
-            <div className="flex min-w-0 flex-col gap-0.5">
-              <h2 className="truncate text-sm font-medium text-foreground">
-                {progress.mode === "existing" ? (
-                  <T>Waking cloud machine</T>
-                ) : (
-                  <T>Launching cloud machine</T>
-                )}
-              </h2>
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
-                <span className="truncate font-medium text-foreground/80">
-                  {progress.projectTitle}
-                </span>
-                {progress.branch ? (
-                  <span className="inline-flex min-w-0 items-center gap-1">
-                    <GitBranchIcon aria-hidden className="size-3 shrink-0" />
-                    <span className="truncate">{progress.branch}</span>
-                  </span>
-                ) : null}
-                {progress.providerLabel ? (
-                  <span className="truncate">{progress.providerLabel}</span>
-                ) : null}
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto pt-4 pb-8">
+      <div className="messages-timeline-row-frame">
+        <section
+          aria-label={gt`Cloud machine launch progress`}
+          className="chat-content-lane flex flex-col gap-5"
+        >
+          {progress.promptPreview ? (
+            <div className="flex flex-col items-end gap-1">
+              <div className="max-w-[80%] rounded-2xl bg-message px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap text-message-foreground">
+                {progress.promptPreview}
               </div>
+              <span className="px-1 text-2xs text-muted-foreground/60">{gt`Just now`}</span>
             </div>
-          </div>
-          <span className="shrink-0 pt-0.5 text-xs tabular-nums text-muted-foreground">
-            <LiveElapsed startedAt={progress.startedAt} />
-          </span>
-        </div>
+          ) : null}
 
-        {progress.promptPreview ? (
-          <div className="mt-4 rounded-xl border border-border/60 bg-muted/30 px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
-            <p className="line-clamp-2">{progress.promptPreview}</p>
-          </div>
-        ) : null}
+          <div className="flex flex-col items-start">
+            <button
+              type="button"
+              aria-expanded={expanded}
+              onClick={() => setExpanded((open) => !open)}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-md py-0.5 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
+            >
+              {activeStep ? (
+                <ShimmerText>{activeHeadline(activeStep.id, progress.mode, m)}</ShimmerText>
+              ) : null}
+              {expanded ? (
+                <ChevronDownIcon aria-hidden className="size-3.5 text-muted-foreground/60" />
+              ) : (
+                <ChevronRightIcon aria-hidden className="size-3.5 text-muted-foreground/60" />
+              )}
+            </button>
 
-        <div className="mt-4 flex flex-col gap-0.5 border-t border-border/55 pt-3.5">
-          {progress.steps.map((step) => {
-            const running = step.status === "running";
-            const label = cloudLaunchStepLabel(step.id, progress.mode, m);
-            const detail = running ? stepDetailLabel(step.id, progress.mode, m) : null;
-            return (
-              <div key={step.id} className="flex flex-col">
-                <WorkLogRow
-                  icon={
-                    <span
+            {expanded ? (
+              <div className="mt-2.5 flex flex-col gap-2 text-xs leading-relaxed text-muted-foreground/80">
+                {contextParts.length > 0 ? (
+                  <p className="text-muted-foreground/65">{contextParts.join(" · ")}</p>
+                ) : null}
+                {visibleSteps.map((step) => {
+                  const running = step.status === "running";
+                  const text = running
+                    ? activeHeadline(step.id, progress.mode, m)
+                    : completedStepLabel(step.id, progress.mode, m);
+                  return (
+                    <div
+                      key={step.id}
                       className={cn(
-                        step.status === "done"
-                          ? "text-foreground/75"
-                          : step.status === "failed"
-                            ? "text-destructive-foreground"
-                            : step.status === "pending"
-                              ? "text-icon-muted opacity-40"
-                              : "text-foreground",
+                        "flex items-baseline gap-2",
+                        running ? "text-muted-foreground" : "text-muted-foreground/70",
                       )}
                     >
-                      <StepIcon status={step.status} />
-                    </span>
-                  }
-                  label={
-                    <span
-                      className={cn(
-                        step.status === "pending"
-                          ? "text-secondary-label opacity-45"
-                          : step.status === "failed"
-                            ? "text-destructive-foreground"
-                            : running
-                              ? "font-medium text-foreground"
-                              : "text-secondary-label",
-                      )}
-                    >
-                      {label}
-                    </span>
-                  }
-                  trailing={
-                    <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-                      <StepElapsed step={step} />
-                    </span>
-                  }
-                />
-                {detail ? (
-                  <p className="pb-1.5 pl-8 text-xs text-muted-foreground">{detail}</p>
-                ) : null}
+                      <span>{text}</span>
+                      <span className="tabular-nums text-muted-foreground/50">
+                        <StepElapsed step={step} />
+                      </span>
+                    </div>
+                  );
+                })}
               </div>
-            );
-          })}
-        </div>
-      </section>
+            ) : null}
+          </div>
+        </section>
+      </div>
     </div>
   );
 }
