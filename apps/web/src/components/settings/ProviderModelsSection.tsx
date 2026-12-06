@@ -14,6 +14,7 @@ import type { MessageResolver } from "../../i18n/messages";
 import { cn } from "../../lib/utils";
 import { sortModelsForProviderInstance } from "../../modelOrdering";
 import { MAX_CUSTOM_MODEL_LENGTH } from "../../modelSelection";
+import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Switch } from "../ui/switch";
@@ -103,6 +104,7 @@ function nextHiddenModelsForBulkToggle(
 }
 
 interface ProviderModelsSectionProps {
+  readonly title?: string;
   readonly instanceId: ProviderInstanceId;
   readonly driverKind: ProviderDriverKind | null;
   readonly models: ReadonlyArray<ServerProviderModel>;
@@ -124,6 +126,7 @@ interface ProviderModelsSectionProps {
 }
 
 export function ProviderModelsSection({
+  title,
   instanceId,
   driverKind,
   models,
@@ -341,49 +344,21 @@ export function ProviderModelsSection({
   };
 
   const groupLabel = (label: string, isFirst: boolean) => (
-    <div className={cn("px-2 pb-1.5 text-2xs text-muted-foreground", isFirst ? "pt-1" : "pt-5")}>
+    <div
+      className={cn(
+        "px-2 pb-1 text-2xs font-medium text-muted-foreground",
+        isFirst ? "pt-0.5" : "pt-3.5",
+      )}
+    >
       {label}
     </div>
   );
 
   return (
     <div className="lg:flex lg:h-full lg:min-h-0 lg:flex-col">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        {showFilter ? (
-          <Input
-            value={filter}
-            onChange={(event) => setFilter(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key !== "Escape" || event.nativeEvent.isComposing || event.keyCode === 229)
-                return;
-              if (!filter && !event.repeat) return;
-              event.stopPropagation();
-              setFilter("");
-            }}
-            placeholder={gt`Filter models`}
-            size="sm"
-            className="w-56 max-w-full"
-            spellCheck={false}
-            aria-label={gt`Filter models`}
-          />
-        ) : null}
-        <div className="flex items-center gap-2">
-          {builtInModels.length > 0 ? (
-            <Button
-              type="button"
-              size="xs"
-              variant="ghost-muted"
-              onClick={() => {
-                setHeldPlacements(new Map());
-                onHiddenModelsChange(
-                  nextHiddenModelsForBulkToggle(models, hiddenModels),
-                  builtInModels.map((model) => model.slug),
-                );
-              }}
-            >
-              {allBuiltInModelsHidden ? gt`Enable all` : gt`Disable all`}
-            </Button>
-          ) : null}
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <div className="flex min-w-0 items-baseline gap-2">
+          {title ? <h3 className="text-sm font-medium text-foreground">{title}</h3> : null}
           <span className="text-xs text-muted-foreground">
             {gt`${plural(
               { count: models.length },
@@ -411,23 +386,54 @@ export function ProviderModelsSection({
               : ""}
           </span>
         </div>
-        {driverKind !== "antigravity" && !isAdding ? (
-          <Button
-            type="button"
-            size="xs"
-            variant="ghost-muted"
-            // The ghost padding would inset the label from the column edge the toggles align to.
-            className="-me-2 ml-auto"
-            onClick={() => setIsAdding(true)}
-          >
-            <PlusIcon className="size-3" />
-            <T>Add custom model</T>
-          </Button>
-        ) : null}
+        <div className="flex items-center gap-1.5">
+          {builtInModels.length > 0 ? (
+            <Button
+              type="button"
+              size="xs"
+              variant="ghost-muted"
+              onClick={() => {
+                setHeldPlacements(new Map());
+                onHiddenModelsChange(
+                  nextHiddenModelsForBulkToggle(models, hiddenModels),
+                  builtInModels.map((model) => model.slug),
+                );
+              }}
+            >
+              {allBuiltInModelsHidden ? gt`Enable all` : gt`Disable all`}
+            </Button>
+          ) : null}
+          {driverKind !== "antigravity" && !isAdding ? (
+            <Button type="button" size="xs" variant="outline" onClick={() => setIsAdding(true)}>
+              <PlusIcon className="size-3" />
+              <T>Add custom model</T>
+            </Button>
+          ) : null}
+        </div>
       </div>
+      {showFilter ? (
+        <div className="mt-2.5">
+          <Input
+            value={filter}
+            onChange={(event) => setFilter(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key !== "Escape" || event.nativeEvent.isComposing || event.keyCode === 229)
+                return;
+              if (!filter && !event.repeat) return;
+              event.stopPropagation();
+              setFilter("");
+            }}
+            placeholder={gt`Filter models`}
+            size="sm"
+            className="w-full sm:w-64"
+            spellCheck={false}
+            aria-label={gt`Filter models`}
+          />
+        </div>
+      ) : null}
       <div
         ref={listRef}
-        className="mt-2 -mx-2 max-h-64 overflow-y-auto lg:max-h-none lg:min-h-0 lg:flex-1"
+        className="mt-2.5 -mx-2 max-h-72 overflow-y-auto lg:max-h-none lg:min-h-0 lg:flex-1"
       >
         {visibleModels.length === 0 ? (
           <p className="px-2 py-2 text-xs text-muted-foreground">
@@ -555,7 +561,10 @@ const ProviderModelRow = memo(function ProviderModelRow({
   const gt = useGT();
   const m = useMessages();
   const capLabels = describeModelCapabilities(model, flagMissingReasoning, m);
-  const nameClassName = cn("text-xs", isHidden ? "text-muted-foreground" : "text-foreground/90");
+  const nameClassName = cn(
+    "text-xs font-medium",
+    isHidden ? "text-muted-foreground" : "text-foreground",
+  );
   const pickerTooltip = model.isCustom
     ? gt`Custom models are always shown in the picker`
     : isHidden
@@ -566,7 +575,7 @@ const ProviderModelRow = memo(function ProviderModelRow({
     <div
       data-model-slug={model.slug}
       className={cn(
-        "grid h-7 grid-cols-[1.5rem_minmax(0,1fr)_auto_minmax(5.5rem,auto)_auto] items-center gap-2 rounded-md px-2 transition-colors hover:bg-muted/30",
+        "group/model-row grid min-h-9 grid-cols-[1.25rem_minmax(0,1fr)_auto_auto_auto] items-center gap-2 rounded-lg px-2 py-1.5 transition-colors hover:bg-muted/40",
         isHidden && "opacity-50",
       )}
     >
@@ -586,9 +595,16 @@ const ProviderModelRow = memo(function ProviderModelRow({
         }
         label={isFavorite ? gt`Remove from favorites` : gt`Add to favorites`}
       >
-        <StarIcon className={cn("size-3", isFavorite && "fill-current text-warning")} />
+        <StarIcon
+          className={cn(
+            "size-3.5 transition-opacity",
+            isFavorite
+              ? "fill-current text-warning"
+              : "opacity-40 group-focus-within/model-row:opacity-100 group-hover/model-row:opacity-100",
+          )}
+        />
       </SharedTooltipTrigger>
-      <span className="flex min-w-0 items-baseline gap-2">
+      <span className="flex min-w-0 items-center gap-2">
         <SharedTooltipTrigger
           render={
             <span tabIndex={0} className="flex min-w-0 items-baseline gap-2 overflow-hidden" />
@@ -605,25 +621,30 @@ const ProviderModelRow = memo(function ProviderModelRow({
         >
           <span className={cn(nameClassName, "max-w-full shrink-0 truncate")}>{model.name}</span>
           {model.name !== model.slug ? (
-            <code className="truncate font-mono text-2xs text-muted-foreground/70">
+            <code className="truncate font-mono text-2xs text-muted-foreground/75">
               {model.slug}
             </code>
           ) : null}
         </SharedTooltipTrigger>
         {model.isCustom ? (
-          <span className="shrink-0 text-2xs text-muted-foreground/70">
+          <Badge variant="outline" size="sm">
             {gt({ context: "badge, user-added model" })`custom`}
-          </span>
+          </Badge>
         ) : null}
       </span>
-      <span className="text-2xs text-muted-foreground/70">
-        {capLabels.length > 0 ? (
-          <span className="hidden sm:inline">{capLabels.join(" · ")}</span>
-        ) : null}
+      <span className="hidden items-center gap-1.5 sm:flex">
+        {capLabels.map((label) => (
+          <span
+            key={label}
+            className="rounded-md bg-muted/60 px-1.5 py-0.5 text-2xs font-medium text-muted-foreground"
+          >
+            {label}
+          </span>
+        ))}
       </span>
       <span className="flex shrink-0 items-center justify-end gap-0.5">
         {!isHidden && !isFiltering ? (
-          <>
+          <span className="flex items-center gap-0.5 opacity-0 transition-opacity group-focus-within/model-row:opacity-100 group-hover/model-row:opacity-100 pointer-coarse:opacity-100">
             <SharedTooltipTrigger
               render={
                 <Button
@@ -660,7 +681,7 @@ const ProviderModelRow = memo(function ProviderModelRow({
             >
               <ArrowDownIcon className="size-3" />
             </SharedTooltipTrigger>
-          </>
+          </span>
         ) : null}
         {model.isCustom ? (
           <>

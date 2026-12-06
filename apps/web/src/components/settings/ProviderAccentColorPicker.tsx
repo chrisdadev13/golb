@@ -1,5 +1,5 @@
 import { T, useGT } from "gt-react";
-import { PlusIcon, XIcon } from "lucide-react";
+import { PaletteIcon, XIcon } from "lucide-react";
 import { useRef, useState, type PointerEvent } from "react";
 
 import { hexToHsv, hsvToHex, type HsvColor } from "../../lib/color";
@@ -7,6 +7,7 @@ import { ColorHueSlider, ColorSaturationValuePlane } from "../ui/color-picker";
 import { Input } from "../ui/input";
 import { Button } from "../ui/button";
 import { Popover, PopoverClose, PopoverPopup, PopoverTrigger } from "../ui/popover";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { normalizeProviderAccentColor } from "../../providerInstances";
 
 const FALLBACK_ACCENT_COLOR = "#2563eb";
@@ -121,28 +122,39 @@ function ProviderCustomColorPicker(props: {
         if (!open) props.onClose();
       }}
     >
-      <PopoverTrigger
+      <SharedTooltipTrigger
         render={
-          <Button
-            type="button"
-            size="icon-sm"
-            variant="ghost-muted"
-            style={normalized ? { backgroundColor: normalized } : undefined}
-            aria-label={
-              normalized
-                ? gt`Change accent color for ${{ provider: props.displayName }}`
-                : gt`Add accent color for ${{ provider: props.displayName }}`
+          <PopoverTrigger
+            render={
+              <Button
+                type="button"
+                size="icon-sm"
+                variant="outline"
+                aria-label={
+                  normalized
+                    ? gt`Change accent color for ${{ provider: props.displayName }}`
+                    : gt`Add accent color for ${{ provider: props.displayName }}`
+                }
+              >
+                {normalized ? (
+                  <>
+                    <span
+                      aria-hidden
+                      className="size-3.5 rounded-full ring-1 ring-black/15 dark:ring-white/20"
+                      style={{ backgroundColor: normalized }}
+                    />
+                    <span className="sr-only">
+                      <T>Change accent color</T>
+                    </span>
+                  </>
+                ) : (
+                  <PaletteIcon aria-hidden />
+                )}
+              </Button>
             }
-          >
-            {normalized ? (
-              <span className="sr-only">
-                <T>Change accent color</T>
-              </span>
-            ) : (
-              <PlusIcon aria-hidden />
-            )}
-          </Button>
+          />
         }
+        label={gt`Accent color`}
       />
       <PopoverPopup side="bottom" align="start" sideOffset={6} padding="none">
         <ProviderCustomColorPanel

@@ -43,7 +43,6 @@ import {
   splitDiffFilePath,
   type DiffFileListFormat,
   type DiffFileSortOrder,
-  type DiffFileStatusKind,
   type DiffFileTreeEntry,
   type DiffFileTreeNode,
 } from "./diffFileTree.logic";
@@ -85,71 +84,38 @@ function formatCompactCount(value: number): string {
   return `${m < 10 ? m.toFixed(1).replace(/\.0$/, "") : Math.round(m)}m`;
 }
 
-function FileStatusBadge({ status }: { readonly status: DiffFileStatusKind }) {
-  const gt = useGT();
-  const config =
-    status === "added"
-      ? {
-          letter: "A",
-          label: gt`Added`,
-          className: "border-success/35 bg-success/10 text-success-foreground",
-        }
-      : status === "deleted"
-        ? {
-            letter: "D",
-            label: gt`Deleted`,
-            className: "border-destructive/35 bg-destructive/10 text-destructive-foreground",
-          }
-        : status === "renamed"
-          ? {
-              letter: "R",
-              label: gt`Renamed`,
-              className: "border-info/35 bg-info/10 text-info-foreground",
-            }
-          : {
-              letter: "M",
-              label: gt`Modified`,
-              className: "border-warning/35 bg-warning/10 text-warning-foreground",
-            };
-
-  return (
-    <span
-      aria-label={config.label}
-      className={cn(
-        "inline-flex size-4 shrink-0 items-center justify-center rounded-sm border font-mono text-3xs font-semibold leading-none",
-        config.className,
-      )}
-    >
-      {config.letter}
-    </span>
-  );
-}
-
 function FileRowMetadata({ entry }: { readonly entry: DiffFileTreeEntry }) {
   const gt = useGT();
   const additions = entry.additions ?? 0;
   const deletions = entry.deletions ?? 0;
+  const commentCount = entry.commentCount ?? 0;
   const showAdditions = additions > 0;
   const showDeletions = deletions > 0;
+  const showViewed = Boolean(entry.viewed);
+  const showComments = commentCount > 0;
+
+  if (!showViewed && !showComments && !showAdditions && !showDeletions) {
+    return null;
+  }
 
   return (
     <span className="ml-auto flex shrink-0 items-center gap-1.5">
-      {entry.viewed ? (
+      {showViewed ? (
         <CheckIcon aria-label={gt`Viewed`} className="size-3 shrink-0 text-success-foreground" />
       ) : null}
-      {entry.commentCount && entry.commentCount > 0 ? (
+      {showComments ? (
         <span
           className="inline-flex items-center gap-0.5 text-2xs tabular-nums text-muted-foreground"
           aria-label={gt`${plural(
-            { count: entry.commentCount },
+            { count: commentCount },
             {
-              one: part`${{ count: entry.commentCount }} comment`,
-              other: part`${{ count: entry.commentCount }} comments`,
+              one: part`${{ count: commentCount }} comment`,
+              other: part`${{ count: commentCount }} comments`,
             },
           )}`}
         >
           <MessageSquareIcon aria-hidden="true" className="size-3" />
-          <span>{entry.commentCount}</span>
+          <span>{commentCount}</span>
         </span>
       ) : null}
       {showAdditions || showDeletions ? (
@@ -162,7 +128,6 @@ function FileRowMetadata({ entry }: { readonly entry: DiffFileTreeEntry }) {
           ) : null}
         </span>
       ) : null}
-      <FileStatusBadge status={entry.status} />
     </span>
   );
 }

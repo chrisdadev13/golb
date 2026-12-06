@@ -68,7 +68,7 @@ import { ProviderAccentColorPicker } from "./ProviderAccentColorPicker";
 import { RedactedSensitiveText } from "./RedactedSensitiveText";
 import { PROVIDER_PRESENTATION } from "../usage/usageProviders";
 import { UsageAccessReads } from "../usage/UsageAccessReads";
-import { SettingResetButton, SettingsRow, SettingsSection } from "./settingsLayout";
+import { SettingResetButton, SettingsRow } from "./settingsLayout";
 import { AcpSessionManagementSection } from "./AcpSessionManagementSection";
 import { FoldedSettingsSection } from "./FoldedSettingsSection";
 import { readCodexSetupMode } from "./CodexSetupSection.logic";
@@ -1074,7 +1074,7 @@ export function ProviderInstanceCard({
   ) : null;
 
   const versionCodeNode = versionLabel ? (
-    <code className="text-xs text-muted-foreground">{versionLabel}</code>
+    <code className="font-mono text-xs text-muted-foreground">{versionLabel}</code>
   ) : null;
 
   const statusDotNode =
@@ -1214,8 +1214,10 @@ export function ProviderInstanceCard({
       <div
         data-slot="settings-row"
         className={cn(
-          "group relative flex min-h-18 items-center gap-3 px-3 py-3 transition-colors sm:px-4",
-          selected ? "bg-foreground/[0.06]" : "hover:bg-muted/25",
+          "group relative flex min-h-16 items-center gap-3 px-4 py-3 transition-colors",
+          selected
+            ? "bg-foreground/[0.05] before:absolute before:inset-y-2.5 before:left-0 before:w-0.5 before:rounded-r-full before:bg-foreground/85"
+            : "hover:bg-muted/25",
         )}
       >
         <div
@@ -1416,84 +1418,95 @@ export function ProviderInstanceCard({
 
   return (
     <>
-      <SettingsSection title={displayName} icon={titleIconNode} headerAction={editorHeaderAction}>
-        <SettingsRow title={gt`Status`} status={statusContent} />
+      <header className="flex items-center justify-between gap-3 bg-muted/15 px-4 py-3.5">
+        <div className="flex min-w-0 items-center gap-2.5">
+          {titleIconNode}
+          <h2 className="truncate text-sm font-semibold text-foreground">{displayName}</h2>
+        </div>
+        {editorHeaderAction}
+      </header>
+
+      <SettingsRow title={gt`Status`} status={statusContent} />
+      <SettingsRow
+        title={gt`Display name`}
+        control={
+          <div
+            inert={readOnly}
+            aria-disabled={readOnly || undefined}
+            className={cn(
+              "flex w-full min-w-0 items-center justify-end gap-2 @min-[32rem]/settings-row:w-auto",
+              readOnly && "opacity-50 select-none",
+            )}
+          >
+            <ProviderAccentColorPicker
+              layout="inline"
+              displayName={displayName}
+              value={accentColor}
+              onCommit={updateAccentColor}
+            />
+            <DraftInput
+              id={`provider-instance-${instanceId}-display-name`}
+              size="sm"
+              className="min-w-0 flex-1 @min-[32rem]/settings-row:w-56"
+              value={instance.displayName ?? ""}
+              onCommit={updateDisplayName}
+              placeholder={driverOption?.label ?? gt`Instance label`}
+              spellCheck={false}
+            />
+          </div>
+        }
+      />
+      {readsUsage ? (
         <SettingsRow
-          title={gt`Display name`}
+          title={gt`Usage access`}
+          description={<UsageAccessReads driver={instance.driver} />}
           control={
-            <div
-              inert={readOnly}
-              aria-disabled={readOnly || undefined}
-              className={cn(
-                "flex w-full min-w-0 items-center justify-end gap-2 @min-[32rem]/settings-row:w-auto",
-                readOnly && "opacity-50 select-none",
-              )}
-            >
-              <ProviderAccentColorPicker
-                layout="inline"
-                displayName={displayName}
-                value={accentColor}
-                onCommit={updateAccentColor}
-              />
-              <DraftInput
-                id={`provider-instance-${instanceId}-display-name`}
-                size="sm"
-                className="min-w-0 flex-1 @min-[32rem]/settings-row:w-56"
-                value={instance.displayName ?? ""}
-                onCommit={updateDisplayName}
-                placeholder={driverOption?.label ?? gt`Instance label`}
-                spellCheck={false}
-              />
-            </div>
+            <Switch
+              checked={instance.usageAccess === "allowed"}
+              disabled={readOnly}
+              onCheckedChange={(checked) => updateUsageAccess(Boolean(checked))}
+              aria-label={gt`Usage access for ${{ provider: displayName }}`}
+            />
           }
         />
-        {readsUsage ? (
-          <SettingsRow
-            title={gt`Usage access`}
-            description={<UsageAccessReads driver={instance.driver} />}
-            control={
-              <Switch
-                checked={instance.usageAccess === "allowed"}
-                disabled={readOnly}
-                onCheckedChange={(checked) => updateUsageAccess(Boolean(checked))}
-                aria-label={gt`Usage access for ${{ provider: displayName }}`}
-              />
-            }
-          />
-        ) : null}
-      </SettingsSection>
+      ) : null}
 
       {setup || environmentFields.length > 0 ? (
-        <SettingsSection title={gt`Setup`}>
-          {setup}
-          {environmentFields.length > 0 ? (
-            <div
-              inert={readOnly}
-              aria-disabled={readOnly || undefined}
-              className={readOnly ? "opacity-50 select-none" : undefined}
-            >
-              {environmentFields.map((field) => (
-                <ProviderEnvironmentFieldRow
-                  key={field.name}
-                  field={field}
-                  variable={readProviderEnvironmentVariable(instance.environment, field.name)}
-                  idPrefix={`provider-instance-${instanceId}`}
-                  onCommit={updateEnvironmentField}
-                  onSecretChange={updateEnvironmentFieldSecret}
-                  onRemove={removeEnvironmentField}
-                  managedReason={
-                    instanceLocks?.wholeEnvironment ||
-                    instanceLocks?.environmentNames.has(field.name)
-                      ? instanceLocks.reason
-                      : undefined
-                  }
-                  secretSources={secretSources}
-                  environmentId={environmentId}
-                />
-              ))}
-            </div>
-          ) : null}
-        </SettingsSection>
+        <section>
+          <div className="px-4 pt-3.5 pb-1">
+            <h3 className="text-xs font-medium text-muted-foreground">{gt`Setup`}</h3>
+          </div>
+          <div className="divide-y divide-border/55">
+            {setup}
+            {environmentFields.length > 0 ? (
+              <div
+                inert={readOnly}
+                aria-disabled={readOnly || undefined}
+                className={cn("divide-y divide-border/55", readOnly && "opacity-50 select-none")}
+              >
+                {environmentFields.map((field) => (
+                  <ProviderEnvironmentFieldRow
+                    key={field.name}
+                    field={field}
+                    variable={readProviderEnvironmentVariable(instance.environment, field.name)}
+                    idPrefix={`provider-instance-${instanceId}`}
+                    onCommit={updateEnvironmentField}
+                    onSecretChange={updateEnvironmentFieldSecret}
+                    onRemove={removeEnvironmentField}
+                    managedReason={
+                      instanceLocks?.wholeEnvironment ||
+                      instanceLocks?.environmentNames.has(field.name)
+                        ? instanceLocks.reason
+                        : undefined
+                    }
+                    secretSources={secretSources}
+                    environmentId={environmentId}
+                  />
+                ))}
+              </div>
+            ) : null}
+          </div>
+        </section>
       ) : null}
 
       {instance.driver === "codex" && readCodexSetupMode(instance.config) === "managed" ? (
@@ -1506,7 +1519,7 @@ export function ProviderInstanceCard({
             key={instanceId}
             id={`provider-instance-${instanceId}-runtime`}
             title={gt`Runtime`}
-            headerPlacement="outside"
+            variant="flat"
           >
             {runtime ?? runtimeFields}
           </FoldedSettingsSection>
@@ -1521,7 +1534,7 @@ export function ProviderInstanceCard({
             key={instanceId}
             id={`provider-instance-${instanceId}-runtime`}
             title={gt`Runtime`}
-            headerPlacement="outside"
+            variant="flat"
           >
             {runtimeFields}
           </FoldedSettingsSection>
@@ -1539,7 +1552,7 @@ export function ProviderInstanceCard({
           key={`env-${instanceId}`}
           id={`provider-instance-${instanceId}-environment`}
           title={gt`Environment`}
-          headerPlacement="outside"
+          variant="flat"
         >
           {instanceLocks?.wholeEnvironment ? (
             <ManagedNotice>{instanceLocks.reason}</ManagedNotice>
@@ -1571,26 +1584,25 @@ export function ProviderInstanceCard({
       ) : null}
 
       {driverOption !== undefined ? (
-        <SettingsSection title={gt`Models`}>
-          <div className="px-4 py-3.5">
-            <ProviderModelsSection
-              canManageCustomModels={!readOnly}
-              canWritePreferences={canWriteSettings}
-              instanceId={instanceId}
-              driverKind={driverKind}
-              models={modelsForDisplay}
-              customModels={customModels}
-              hiddenModels={hiddenModels}
-              favoriteModels={favoriteModels}
-              modelOrder={modelOrder}
-              onChange={updateCustomModels}
-              onHiddenModelsChange={onHiddenModelsChange}
-              onFavoriteModelsChange={onFavoriteModelsChange}
-              onToggleFavorite={onToggleFavorite}
-              onModelOrderChange={onModelOrderChange}
-            />
-          </div>
-        </SettingsSection>
+        <section className="px-4 py-4">
+          <ProviderModelsSection
+            title={gt`Models`}
+            canManageCustomModels={!readOnly}
+            canWritePreferences={canWriteSettings}
+            instanceId={instanceId}
+            driverKind={driverKind}
+            models={modelsForDisplay}
+            customModels={customModels}
+            hiddenModels={hiddenModels}
+            favoriteModels={favoriteModels}
+            modelOrder={modelOrder}
+            onChange={updateCustomModels}
+            onHiddenModelsChange={onHiddenModelsChange}
+            onFavoriteModelsChange={onFavoriteModelsChange}
+            onToggleFavorite={onToggleFavorite}
+            onModelOrderChange={onModelOrderChange}
+          />
+        </section>
       ) : null}
     </>
   );
