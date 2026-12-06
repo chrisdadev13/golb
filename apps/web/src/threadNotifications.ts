@@ -278,6 +278,23 @@ function resolveNotificationSoundUrl(
   return pending;
 }
 
+/** Decodes Vite-inlined audio locally; desktop connect-src omits `data:`, so fetch() cannot read it. */
+export function decodeNotificationSoundDataUrl(url: string): ArrayBuffer {
+  const comma = url.indexOf(",");
+  if (comma < 0) throw new Error("Invalid notification sound data URL");
+  const header = url.slice("data:".length, comma);
+  const payload = url.slice(comma + 1);
+  if (/;\s*base64\s*$/i.test(header)) {
+    const binary = atob(decodeURIComponent(payload));
+    const bytes = new Uint8Array(binary.length);
+    for (let index = 0; index < binary.length; index += 1) {
+      bytes[index] = binary.charCodeAt(index);
+    }
+    return bytes.buffer;
+  }
+  return new TextEncoder().encode(decodeURIComponent(payload)).buffer;
+}
+
 function loadNotificationBuffer(
   context: AudioContext,
   soundId: PlayableNotificationSoundId,
@@ -287,9 +304,9 @@ function loadNotificationBuffer(
     buffer = resolveNotificationSoundUrl(soundId)
       .then((url) => {
         if (!url) throw new Error(`Unknown notification sound: ${soundId}`);
-        return fetch(url);
+        if (url.startsWith("data:")) return decodeNotificationSoundDataUrl(url);
+        return fetch(url).then((response) => response.arrayBuffer());
       })
-      .then((response) => response.arrayBuffer())
       .then((data) => context.decodeAudioData(data))
       .catch((error: unknown) => {
         buffers.delete(soundId);

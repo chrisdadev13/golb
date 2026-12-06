@@ -72,4 +72,11 @@ describe("playNotificationSound", () => {
     expect(audio.started).toBe(2);
     expect(audio.stopped).toBe(1);
   });
+
+  it("decodes Vite-inlined data URLs locally without calling fetch", async () => {
+    const { decodeNotificationSoundDataUrl } = await import("./threadNotifications");
+    const bytes = new Uint8Array(decodeNotificationSoundDataUrl("data:audio/mpeg;base64,SUQzAw=="));
+    expect(Array.from(bytes)).toEqual([0x49, 0x44, 0x33, 0x03]);
+    expect(fetch).not.toHaveBeenCalled();
+  });
 });
