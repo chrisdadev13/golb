@@ -140,7 +140,7 @@ export function decodeThreadSurface(surface: object): ThreadSurface | null {
 }
 
 const RIGHT_PANEL_STORAGE_KEY = "t3code:right-panel-state:v2";
-const RIGHT_PANEL_STORAGE_VERSION = 17;
+const RIGHT_PANEL_STORAGE_VERSION = 18;
 
 export const PULL_REQUESTS_PANEL_REF = scopeThreadRef(
   EnvironmentId.make("pull-requests-panel"),
@@ -485,13 +485,24 @@ const upsertSurface = (
   activeSurfaceId: activate ? surface.id : current.activeSurfaceId,
 });
 
+const normalizeClosedPanelState = (
+  current: ThreadRightPanelState,
+  next: ThreadRightPanelState,
+): ThreadRightPanelState => {
+  if (next.isOpen || !next.maximized) return next;
+  const { maximized: _maximized, ...rest } = next;
+  // Leaving a maximized tab view returns to chat rather than hiding a docked right panel, so
+  // opening the right panel later starts at the surface picker instead of restoring that tab.
+  return current.isOpen && current.maximized ? { ...rest, activeSurfaceId: null } : rest;
+};
+
 const updateThreadStateMap = (
   byThreadKey: Record<string, ThreadRightPanelState>,
   threadKey: string,
   updater: (current: ThreadRightPanelState) => ThreadRightPanelState,
 ): Record<string, ThreadRightPanelState> => {
   const current = byThreadKey[threadKey] ?? EMPTY_THREAD_STATE;
-  const next = updater(current);
+  const next = normalizeClosedPanelState(current, updater(current));
   if (
     !next.isOpen &&
     next.activeSurfaceId === null &&
@@ -847,9 +858,11 @@ export function migratePersistedRightPanelState(persistedState: unknown): {
                 (typeof validThreadState?.isOpen === "boolean"
                   ? validThreadState.isOpen
                   : persistedActiveSurfaceId !== null);
-              const activeSurfaceId =
-                persistedActiveSurfaceId ??
-                (isOpen || rawActiveSurfaceId === "agents" ? (surfaces[0]?.id ?? null) : null);
+              const staleMaximizedClosed = !isOpen && validThreadState?.maximized === true;
+              const activeSurfaceId = staleMaximizedClosed
+                ? null
+                : (persistedActiveSurfaceId ??
+                  (isOpen || rawActiveSurfaceId === "agents" ? (surfaces[0]?.id ?? null) : null));
               return [
                 threadKey,
                 {
@@ -870,7 +883,9 @@ export function migratePersistedRightPanelState(persistedState: unknown): {
                           ),
                       }
                     : {}),
-                  ...(validThreadState?.maximized === true ? { maximized: true as const } : {}),
+                  ...(isOpen && validThreadState?.maximized === true
+                    ? { maximized: true as const }
+                    : {}),
                 },
               ];
             }),
@@ -1490,6 +1505,7 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
       setMaximized: (ref, maximized) =>
         set((state) =>
           automaticUpdate(state, scopedThreadKey(ref), (current) => {
+            if (maximized && !current.isOpen) return current;
             if ((current.maximized ?? false) === maximized) return current;
             const { maximized: _maximized, ...rest } = current;
             return maximized ? { ...rest, maximized: true } : rest;
@@ -1497,10 +1513,11 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
         ),
       toggleVisibility: (ref) =>
         set((state) =>
-          userAction(state, scopedThreadKey(ref), (current) => ({
-            ...current,
-            isOpen: !current.isOpen,
-          })),
+          userAction(state, scopedThreadKey(ref), (current) => {
+            if (current.isOpen) return { ...current, isOpen: false };
+            const { maximized: _maximized, ...rest } = current;
+            return { ...rest, isOpen: true };
+          }),
         ),
       toggle: (ref, kind) =>
         set((state) =>

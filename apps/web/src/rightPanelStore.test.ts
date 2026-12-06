@@ -698,4 +698,84 @@ describe("rightPanelStore", () => {
     expect(surfaceIds()).toEqual(["terminal:term-1", "diff", "browser:tab-a", "browser:tab-b"]);
     expect(store.getUserActionRevision(refA)).toBe(revision);
   });
+
+  it("clears maximize and returns to the surface picker after closing a maximized tab view", () => {
+    const store = useRightPanelStore.getState();
+    const readPanel = () =>
+      selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA);
+
+    store.ensureDefaultDiffTab(refA);
+    store.show(refA);
+    store.setMaximized(refA, true);
+    store.activateSurface(refA, "diff");
+    expect(readPanel()).toMatchObject({
+      isOpen: true,
+      maximized: true,
+      activeSurfaceId: "diff",
+    });
+
+    store.close(refA);
+    expect(readPanel()).toMatchObject({
+      isOpen: false,
+      activeSurfaceId: null,
+      surfaces: [{ id: "diff", kind: "diff" }],
+    });
+    expect(readPanel().maximized).toBeUndefined();
+
+    store.toggleVisibility(refA);
+    expect(readPanel()).toMatchObject({
+      isOpen: true,
+      activeSurfaceId: null,
+      surfaces: [{ id: "diff", kind: "diff" }],
+    });
+    expect(readPanel().maximized).toBeUndefined();
+
+    // Closing a docked (unmaximized) panel still remembers its active surface on reopen.
+    store.openBrowser(refA, "tab-1");
+    store.close(refA);
+    store.toggleVisibility(refA);
+    expect(readPanel()).toMatchObject({
+      isOpen: true,
+      activeSurfaceId: "browser:tab-1",
+    });
+    expect(readPanel().maximized).toBeUndefined();
+
+    // Closing a maximized panel via surface toggle also clears maximized and active surface.
+    store.open(refA, "diff");
+    store.setMaximized(refA, true);
+    store.toggle(refA, "diff");
+    expect(readPanel()).toMatchObject({ isOpen: false, activeSurfaceId: null });
+    expect(readPanel().maximized).toBeUndefined();
+
+    // Persisted closed+maximized state from older builds heals on migration.
+    const migrated = migratePersistedRightPanelState({
+      byThreadKey: {
+        "env-1:thread-A": {
+          isOpen: false,
+          maximized: true,
+          activeSurfaceId: "diff",
+          surfaces: [{ id: "diff", kind: "diff" }],
+          defaultDiffTabAdded: true,
+        },
+        "env-1:thread-B": {
+          isOpen: true,
+          maximized: true,
+          activeSurfaceId: "diff",
+          surfaces: [{ id: "diff", kind: "diff" }],
+        },
+      },
+    });
+    expect(selectThreadRightPanelState(migrated.byThreadKey, refA)).toEqual({
+      isOpen: false,
+      activeSurfaceId: null,
+      surfaces: [{ id: "diff", kind: "diff" }],
+      defaultDiffTabAdded: true,
+    });
+    expect(selectThreadRightPanelState(migrated.byThreadKey, refB)).toEqual({
+      isOpen: true,
+      maximized: true,
+      activeSurfaceId: "diff",
+      surfaces: [{ id: "diff", kind: "diff" }],
+    });
+  });
 });

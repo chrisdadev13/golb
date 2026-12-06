@@ -4696,8 +4696,8 @@ export default function ChatView(props: ChatViewProps) {
                 onEnterTab={() => {
                   if (!activeThreadRef || rightPanelOpen) return;
                   const panel = useRightPanelStore.getState();
-                  panel.setMaximized(activeThreadRef, true);
                   panel.show(activeThreadRef);
+                  panel.setMaximized(activeThreadRef, true);
                 }}
                 chatTab={chatHeader}
                 layoutControls={panelLayoutControls}
