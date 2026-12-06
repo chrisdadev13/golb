@@ -27,6 +27,7 @@ export function useAddProjectTargets(
   return environments
     .filter(
       (environment) =>
+        !environment.isSandbox &&
         !hasProject.has(environment.environmentId) &&
         canClone.has(environment.environmentId) &&
         canCreateProjectInEnvironment(environment.connection.phase) &&

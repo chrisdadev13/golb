@@ -193,6 +193,7 @@ function setup() {
           label: id,
           displayUrl: null,
           relayManaged: false,
+          isSandbox: false,
           entry: {
             target: new PrimaryConnectionTarget({
               environmentId: id,

@@ -37,11 +37,16 @@ export function useLogicalProjectEnvironments(
       projectId,
       label: environment?.label ?? environmentId,
       isPrimary: environmentId === primaryEnvironmentId,
-      machine: resolveEnvironmentMachineKind(environment?.serverConfig ?? null),
+      machine: environment?.isSandbox
+        ? "cloud"
+        : resolveEnvironmentMachineKind(environment?.serverConfig ?? null),
     });
   };
   if (scratchDraft) {
     for (const environment of environments) {
+      if (environment.isSandbox && environment.environmentId !== activeProject.environmentId) {
+        continue;
+      }
       const scratchRoot = availableScratchWorkspaceRoot(
         environment.connection.phase,
         environment.serverConfig,
@@ -63,6 +68,13 @@ export function useLogicalProjectEnvironments(
     for (const p of allProjects) {
       if (seen.has(p.environmentId)) continue;
       if (deriveLogicalProjectKeyFromSettings(p, projectGroupingSettings) !== logicalKey) continue;
+      // Cloud sandboxes belong to a single thread; keep other threads' sandboxes out of the picker.
+      if (
+        environmentById.get(p.environmentId)?.isSandbox &&
+        p.environmentId !== activeProject.environmentId
+      ) {
+        continue;
+      }
       seen.add(p.environmentId);
       pushEnvironment(p.environmentId, p.id);
     }

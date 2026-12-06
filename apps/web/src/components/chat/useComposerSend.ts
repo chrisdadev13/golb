@@ -1130,10 +1130,7 @@ export function useComposerSend(input: ComposerSendInput) {
       toastManager.add(
         stackedThreadToast({
           type: "info",
-          title:
-            armedCloudTarget.mode === "existing"
-              ? m(msg("Connecting to cloud machine…"))
-              : m(msg("Provisioning cloud machine…")),
+          title: m(msg("Provisioning cloud machine…")),
           description: m(msg("Your prompt will start automatically once the machine connects.")),
         }),
       );
@@ -1141,67 +1138,38 @@ export function useComposerSend(input: ComposerSendInput) {
       let remoteEnvironmentId: EnvironmentId | null = null;
       let cloudFailureMessage: string | null = null;
 
-      if (armedCloudTarget.mode === "existing" && armedCloudTarget.existingSandboxId) {
-        const existingEnvId = armedCloudTarget.existingEnvironmentId ?? null;
-        const alreadyConnected =
-          existingEnvId !== null &&
-          readEnvironmentPresentation(existingEnvId)?.connection.phase === "connected";
-        if (alreadyConnected) {
-          remoteEnvironmentId = existingEnvId;
-        } else {
-          const resumed = await resumeSandbox({
-            environmentId,
-            input: { sandboxId: armedCloudTarget.existingSandboxId },
-          });
-          if (resumed._tag === "Failure") {
-            const error = squashAtomCommandFailure(resumed);
-            cloudFailureMessage =
-              error instanceof Error
-                ? (thrownErrorMessage(error, m) ?? error.message)
-                : m(msg("Could not wake cloud machine."));
-          } else {
-            if (resumed.value.connection) {
-              await registerSandboxConnection(resumed.value.connection);
-              remoteEnvironmentId = resumed.value.connection.environmentId;
-            } else {
-              remoteEnvironmentId = resumed.value.sandbox.environmentId;
-            }
-          }
-        }
+      const repoUrl = activeProject.repositoryIdentity?.locator.remoteUrl;
+      const created = await createSandbox({
+        environmentId,
+        input: {
+          providerId: armedCloudTarget.providerId,
+          projectId: activeProject.id,
+          projectTitle: activeProject.title,
+          ...(repoUrl ? { repoUrl } : {}),
+          ...(activeThreadBranch ? { branch: activeThreadBranch } : {}),
+          threadId: threadIdForSend,
+          spec: armedCloudTarget.spec,
+          ...(armedCloudTarget.syncLocalWork && isGitRepo
+            ? {
+                sourceCwd: activeThread.worktreePath ?? activeProject.workspaceRoot,
+                syncLocalWork: true,
+              }
+            : { syncLocalWork: false }),
+        },
+      });
+      if (created._tag === "Failure") {
+        const error = squashAtomCommandFailure(created);
+        cloudFailureMessage =
+          error instanceof Error
+            ? (thrownErrorMessage(error, m) ?? error.message)
+            : m(msg("Could not launch cloud machine."));
+      } else if (created.value.connection) {
+        await registerSandboxConnection(created.value.connection);
+        remoteEnvironmentId = created.value.connection.environmentId;
       } else {
-        const repoUrl = activeProject.repositoryIdentity?.locator.remoteUrl;
-        const created = await createSandbox({
-          environmentId,
-          input: {
-            providerId: armedCloudTarget.providerId,
-            projectId: activeProject.id,
-            projectTitle: activeProject.title,
-            ...(repoUrl ? { repoUrl } : {}),
-            ...(activeThreadBranch ? { branch: activeThreadBranch } : {}),
-            threadId: threadIdForSend,
-            spec: armedCloudTarget.spec,
-            ...(armedCloudTarget.syncLocalWork && isGitRepo
-              ? {
-                  sourceCwd: activeThread.worktreePath ?? activeProject.workspaceRoot,
-                  syncLocalWork: true,
-                }
-              : { syncLocalWork: false }),
-          },
-        });
-        if (created._tag === "Failure") {
-          const error = squashAtomCommandFailure(created);
-          cloudFailureMessage =
-            error instanceof Error
-              ? (thrownErrorMessage(error, m) ?? error.message)
-              : m(msg("Could not launch cloud machine."));
-        } else if (created.value.connection) {
-          await registerSandboxConnection(created.value.connection);
-          remoteEnvironmentId = created.value.connection.environmentId;
-        } else {
-          cloudFailureMessage = m(
-            msg("Cloud machine started, but did not return live auto-pairing credentials."),
-          );
-        }
+        cloudFailureMessage = m(
+          msg("Cloud machine started, but did not return live auto-pairing credentials."),
+        );
       }
 
       if (cloudFailureMessage === null && remoteEnvironmentId !== null) {

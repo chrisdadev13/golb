@@ -46,6 +46,7 @@ import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { trackPendingWorkspaceDefault } from "../lib/draftWorkspaceDefaults";
 import { peekT3ProjectFile, readT3ProjectFile } from "../lib/t3ProjectFileDefaults";
 import { appAtomRegistry } from "../rpc/atomRegistry";
+import { isSandboxEnvironmentId, readPrimaryEnvironmentId } from "../state/environments";
 import { environmentSummaries } from "../state/presentation";
 import { environmentServerConfigsAtom } from "../state/server";
 import { resolveThreadRouteTarget } from "../threadRoutes";
@@ -97,6 +98,33 @@ export function useNewThreadHandler() {
 
 export type NewThreadHandler = ReturnType<typeof createNewThreadHandler>;
 
+function resolveNonSandboxProjectRef(
+  projectRef: ScopedProjectRef,
+  projects: ReadonlyArray<EnvironmentProject>,
+  groupingSettings: ProjectGroupingSettings,
+): ScopedProjectRef {
+  if (!isSandboxEnvironmentId(projectRef.environmentId)) return projectRef;
+  const requested = projects.find(
+    (candidate) =>
+      candidate.id === projectRef.projectId && candidate.environmentId === projectRef.environmentId,
+  );
+  if (!requested) return projectRef;
+  const logicalKey = deriveLogicalProjectKeyFromSettings(requested, groupingSettings);
+  const hostCandidates = projects.filter(
+    (candidate) =>
+      candidate.archivedAt == null &&
+      !isSandboxEnvironmentId(candidate.environmentId) &&
+      deriveLogicalProjectKeyFromSettings(candidate, groupingSettings) === logicalKey,
+  );
+  if (hostCandidates.length === 0) return projectRef;
+  const primaryEnvironmentId = readPrimaryEnvironmentId();
+  const preferred =
+    (primaryEnvironmentId
+      ? hostCandidates.find((candidate) => candidate.environmentId === primaryEnvironmentId)
+      : null) ?? hostCandidates[0]!;
+  return scopeProjectRef(preferred.environmentId, preferred.id);
+}
+
 export function createNewThreadHandler(router: AnyRouter) {
   const getCurrentRouteTarget = () => {
     const currentRouteParams = router.state.matches[router.state.matches.length - 1]?.params ?? {};
@@ -104,7 +132,7 @@ export function createNewThreadHandler(router: AnyRouter) {
   };
 
   return (
-    projectRef: ScopedProjectRef,
+    requestedProjectRef: ScopedProjectRef,
     options?: {
       branch?: string | null;
       worktreePath?: string | null;
@@ -117,6 +145,11 @@ export function createNewThreadHandler(router: AnyRouter) {
   ): Promise<{ draftId: DraftId; threadId: ThreadId } | null> => {
     const projects = readProjects();
     const projectGroupingSettings = selectProjectGroupingSettings(getClientSettings());
+    const projectRef = resolveNonSandboxProjectRef(
+      requestedProjectRef,
+      projects,
+      projectGroupingSettings,
+    );
     // Read at call time; status pushes replace the config map and would recreate every sidebar handler.
     const environmentServerConfigs = appAtomRegistry.get(environmentServerConfigsAtom);
     const targetServerSettings =
@@ -443,11 +476,16 @@ export function resolveDefaultProjectRef(
   const lastUsed = projects.find(
     (project) =>
       project.archivedAt == null &&
+      !isSandboxEnvironmentId(project.environmentId) &&
       scopedProjectKey(scopeProjectRef(project.environmentId, project.id)) === lastUsedProjectKey,
   );
   if (lastUsed) return scopeProjectRef(lastUsed.environmentId, lastUsed.id);
   if (!fallbackReady) return null;
-  const liveProjects = projects.filter((project) => project.archivedAt == null);
+  const allLiveProjects = projects.filter((project) => project.archivedAt == null);
+  const hostLiveProjects = allLiveProjects.filter(
+    (project) => !isSandboxEnvironmentId(project.environmentId),
+  );
+  const liveProjects = hostLiveProjects.length > 0 ? hostLiveProjects : allLiveProjects;
   const [firstProject] = orderItemsByPreferredIds({
     items: liveProjects,
     preferredIds: projectOrder,

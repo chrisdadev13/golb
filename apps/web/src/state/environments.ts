@@ -5,6 +5,7 @@ import {
   type EnvironmentPresentation as BaseEnvironmentPresentation,
 } from "@t3tools/client-runtime/connection";
 import { Discovery } from "@t3tools/client-runtime/relay";
+import { isSandboxConnectionEntry } from "@t3tools/client-runtime/state/sandbox";
 import type { EnvironmentId } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import { useState } from "react";
@@ -25,6 +26,7 @@ export interface EnvironmentPresentation extends BaseEnvironmentPresentation {
   readonly label: string;
   readonly displayUrl: string | null;
   readonly relayManaged: boolean;
+  readonly isSandbox: boolean;
 }
 
 function projectEnvironmentPresentation(
@@ -37,6 +39,7 @@ function projectEnvironmentPresentation(
     label: presentation.entry.target.label,
     displayUrl: connectionCatalogDisplayUrl(presentation.entry),
     relayManaged: hasRelayRoute(presentation.entry),
+    isSandbox: isSandboxConnectionEntry(presentation.entry),
   };
 }
 
@@ -82,6 +85,10 @@ export function readEnvironment(environmentId: EnvironmentId): EnvironmentPresen
     .get(environmentPresentations.presentationsAtom)
     .get(environmentId);
   return presentation ? projectEnvironmentPresentation(environmentId, presentation) : null;
+}
+
+export function isSandboxEnvironmentId(environmentId: EnvironmentId): boolean {
+  return readEnvironment(environmentId)?.isSandbox ?? false;
 }
 
 export function useEnvironment(

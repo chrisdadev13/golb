@@ -10,7 +10,6 @@ import {
   type ManagedSandbox,
   type SandboxBaseSnapshot,
   type SandboxConnectionBootstrap,
-  type SandboxId,
   type SandboxProviderId,
   type SandboxSpec,
 } from "@t3tools/contracts";
@@ -98,13 +97,9 @@ export function useSandboxBaseSnapshots(
 }
 
 export interface DraftCloudTarget {
-  readonly mode: "new" | "existing";
   readonly providerId: SandboxProviderId;
   readonly spec: SandboxSpec;
   readonly syncLocalWork: boolean;
-  readonly existingSandboxId?: SandboxId | undefined;
-  readonly existingEnvironmentId?: EnvironmentId | null | undefined;
-  readonly existingLabel?: string | undefined;
 }
 
 interface DraftCloudTargetStoreState {

@@ -164,6 +164,10 @@ vi.mock("../rpc/atomRegistry", () => ({
         : testServerConfigs(),
   },
 }));
+vi.mock("../state/environments", () => ({
+  isSandboxEnvironmentId: (environmentId: string) => environmentId.startsWith("sandbox-env-"),
+  readPrimaryEnvironmentId: () => "environment-primary",
+}));
 
 vi.mock("@effect/atom-react", () => ({
   useAtomValue: (atom: unknown) =>

@@ -11,11 +11,18 @@ import { readLocalApi } from "../localApi";
 import { stackedThreadToast, toastManager } from "./ui/toast";
 import { ComposerContextLabel } from "./ComposerContextLabel";
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import {
+  AuthOrchestrationOperateScope,
+  DEFAULT_SANDBOX_SPEC,
+  type EnvironmentId,
+  type ProjectId,
+  type ThreadId,
+} from "@t3tools/contracts";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { m as resolveMessage } from "../i18n/messages";
 import {
   ChevronDownIcon,
+  CloudIcon,
   FolderGit2Icon,
   FolderGitIcon,
   FolderIcon,
@@ -35,7 +42,9 @@ import { flushSync } from "react-dom";
 
 import { composerTargetKey, useComposerDraftStore, type DraftId } from "../composerDraftStore";
 import { EnvironmentMachineIcon } from "./EnvironmentMachineIcon";
-import { useProject, useThreadShellsForProjectRefs } from "../state/entities";
+import { useProject, useServerConfigs, useThreadShellsForProjectRefs } from "../state/entities";
+import { useDraftCloudTargetStore } from "../state/sandbox";
+import { useEnvironmentScope } from "../state/session";
 import {
   ADD_TO_MACHINE_LABEL_CLASS,
   type EnvMode,
@@ -175,6 +184,8 @@ interface RunContextSelectorProps {
   offersWorkspaceModes: boolean;
   autoEnvironmentLabel?: string | undefined;
   onAutoEnvironment?: (() => void) | undefined;
+  cloudSelected?: boolean;
+  onSelectCloud?: (() => void) | undefined;
   envLocked: boolean;
   envModeLocked: boolean;
   environmentId: EnvironmentId;
@@ -200,6 +211,8 @@ const RunContextSelector = memo(function RunContextSelector({
   offersWorkspaceModes,
   autoEnvironmentLabel,
   onAutoEnvironment,
+  cloudSelected = false,
+  onSelectCloud,
   envLocked,
   envModeLocked,
   environmentId,
@@ -240,7 +253,7 @@ const RunContextSelector = memo(function RunContextSelector({
         : resolveCurrentWorkspaceLabel(activeWorktreePath, m);
   const isPanel = displayMode === "panel";
   const workspaceModesLocked = envModeLocked || !offersWorkspaceModes;
-  const isLocked = envLocked || (workspaceModesLocked && (!isPanel || !showEnvironmentPicker));
+  const isLocked = envLocked || (workspaceModesLocked && !showEnvironmentPicker);
   const workspacePath =
     forceNewWorktree || (effectiveEnvMode === "worktree" && !activeWorktreePath)
       ? null
@@ -264,12 +277,21 @@ const RunContextSelector = memo(function RunContextSelector({
       <WorkspaceIcon className={isPanel ? THREAD_DETAILS_PANEL_ICON_CLASS : "size-3 shrink-0"} />
     </SharedTooltipTrigger>
   );
+  const cloudLabel = gt`New cloud machine`;
+  const activeRunLabel = cloudSelected
+    ? cloudLabel
+    : (autoEnvironmentLabel ?? activeEnvironment?.label ?? gt`Run on`);
   const environmentIcon = (
-    <SharedTooltipTrigger
-      render={<span className="inline-flex shrink-0" />}
-      label={autoEnvironmentLabel ?? activeEnvironment?.label ?? gt`Run on`}
-    >
-      {autoEnvironmentLabel ? (
+    <SharedTooltipTrigger render={<span className="inline-flex shrink-0" />} label={activeRunLabel}>
+      {cloudSelected ? (
+        <CloudIcon
+          className={cn(
+            isPanel ? THREAD_DETAILS_PANEL_ICON_CLASS : "size-3 shrink-0",
+            "text-info-foreground",
+          )}
+          aria-hidden="true"
+        />
+      ) : autoEnvironmentLabel ? (
         <ScaleIcon
           className={isPanel ? THREAD_DETAILS_PANEL_ICON_CLASS : "size-3 shrink-0"}
           aria-hidden="true"
@@ -290,11 +312,13 @@ const RunContextSelector = memo(function RunContextSelector({
     <>
       {icon}
       <ComposerContextLabel displayMode={displayMode}>
-        {autoEnvironmentLabel ??
-          (showEnvironmentIndicator ? (activeEnvironment?.label ?? gt`Run on`) : workspaceLabel)}
+        {cloudSelected
+          ? cloudLabel
+          : (autoEnvironmentLabel ??
+            (showEnvironmentIndicator ? (activeEnvironment?.label ?? gt`Run on`) : workspaceLabel))}
       </ComposerContextLabel>
       {/* Trailing in the panel, so every row label starts on the same edge. */}
-      {isPanel && showEnvironmentIndicator ? workspaceIcon : null}
+      {isPanel && showEnvironmentIndicator && offersWorkspaceModes ? workspaceIcon : null}
     </>
   );
 
@@ -373,16 +397,18 @@ const RunContextSelector = memo(function RunContextSelector({
         {...(!isPanel ? composerFloatingLayerProps : {})}
       >
         {availableEnvironments &&
-        ((showEnvironmentPicker && onEnvironmentChange) || addTargets.length > 0) ? (
+        ((showEnvironmentPicker && (onEnvironmentChange || onSelectCloud)) ||
+          addTargets.length > 0) ? (
           <>
             <MenuGroup>
               <MenuGroupLabel>
                 <T>Run on</T>
               </MenuGroupLabel>
               <MenuRadioGroup
-                value={autoEnvironmentLabel ? "auto" : environmentId}
+                value={cloudSelected ? "cloud" : autoEnvironmentLabel ? "auto" : environmentId}
                 onValueChange={(value) => {
-                  if (value === "auto") onAutoEnvironment?.();
+                  if (value === "cloud") onSelectCloud?.();
+                  else if (value === "auto") onAutoEnvironment?.();
                   else onEnvironmentChange?.(value as EnvironmentId);
                   dismissThreadDetailsPanel?.();
                 }}
@@ -411,7 +437,10 @@ const RunContextSelector = memo(function RunContextSelector({
                   <MenuRadioItem
                     key={env.environmentId}
                     disabled={
-                      envLocked || (!onEnvironmentChange && env.environmentId !== environmentId)
+                      envLocked ||
+                      (!onEnvironmentChange &&
+                        !cloudSelected &&
+                        env.environmentId !== environmentId)
                     }
                     value={env.environmentId}
                     closeOnClick
@@ -422,6 +451,14 @@ const RunContextSelector = memo(function RunContextSelector({
                     </span>
                   </MenuRadioItem>
                 ))}
+                {onSelectCloud ? (
+                  <MenuRadioItem value="cloud" disabled={envLocked} closeOnClick>
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <CloudIcon className="size-3" aria-hidden="true" />
+                      <span className="min-w-0 truncate">{cloudLabel}</span>
+                    </span>
+                  </MenuRadioItem>
+                ) : null}
               </MenuRadioGroup>
               {addTargets.length > 0 ? (
                 <MenuSub>
@@ -750,9 +787,62 @@ export const BranchToolbar = memo(function BranchToolbar({
   const addTargets = useAddProjectTargets(activeProject, availableEnvironments);
   const onAddToMachine = (targetEnvironmentId: EnvironmentId | null) =>
     openAddProjectToMachine({ projectRef: activeProjectRef, targetEnvironmentId });
-  // A project on one machine still gets the picker when it can be added to another.
-  const hasMultipleEnvironments = (availableEnvironments?.length ?? 0) > 1 || addTargets.length > 0;
-  const showEnvironmentPicker = hasMultipleEnvironments && onEnvironmentChange !== undefined;
+  const draftTargetKey = composerTargetKey(draftId ?? threadRef);
+  const serverConfig = useServerConfigs().get(environmentId) ?? null;
+  const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
+  const cloudProviders = serverConfig?.settings.sandboxProviders ?? [];
+  const defaultCloudProviderId =
+    serverConfig?.settings.defaultSandboxProviderId ?? cloudProviders[0]?.id ?? null;
+  const serverDefaultSpec = serverConfig?.settings.defaultSandboxSpec ?? DEFAULT_SANDBOX_SPEC;
+  const armedCloudTarget = useDraftCloudTargetStore(
+    (store) => store.targetsByKey[draftTargetKey] ?? null,
+  );
+  const setDraftCloudTarget = useDraftCloudTargetStore((store) => store.setTarget);
+  const clearDraftCloudTarget = useDraftCloudTargetStore((store) => store.clearTarget);
+  const canUseCloudMode =
+    !isServerThread &&
+    !envLocked &&
+    serverConfig?.environment.capabilities.cloudSandboxes === true &&
+    canOperate &&
+    cloudProviders.length > 0;
+  const isCloudArmed = canUseCloudMode && armedCloudTarget !== null;
+  const handleSelectCloud = canUseCloudMode
+    ? () => {
+        const provider =
+          cloudProviders.find((entry) => entry.id === defaultCloudProviderId) ?? cloudProviders[0];
+        if (!provider) return;
+        setDraftCloudTarget(draftTargetKey, {
+          providerId: provider.id,
+          spec: provider.defaultSpec ?? serverDefaultSpec,
+          syncLocalWork: false,
+        });
+      }
+    : undefined;
+  const handleSelectEnvironment =
+    onEnvironmentChange || isCloudArmed
+      ? (nextEnvironmentId: EnvironmentId) => {
+          if (isCloudArmed) {
+            clearDraftCloudTarget(draftTargetKey);
+          }
+          if (nextEnvironmentId !== environmentId) {
+            onEnvironmentChange?.(nextEnvironmentId);
+          }
+        }
+      : undefined;
+  const handleAutoEnvironment = onAutoEnvironment
+    ? () => {
+        if (isCloudArmed) {
+          clearDraftCloudTarget(draftTargetKey);
+        }
+        onAutoEnvironment();
+      }
+    : undefined;
+  // A project on one machine still gets the picker when it can be added to another or launched in Cloud.
+  const hasMultipleEnvironments =
+    (availableEnvironments?.length ?? 0) > 1 || addTargets.length > 0 || canUseCloudMode;
+  const showEnvironmentPicker =
+    hasMultipleEnvironments &&
+    (handleSelectEnvironment !== undefined || handleSelectCloud !== undefined);
   const activeEnvironmentOption =
     availableEnvironments?.find((env) => env.environmentId === environmentId) ?? null;
   // Started threads get no handler but still show which machine they run on,
@@ -767,7 +857,10 @@ export const BranchToolbar = memo(function BranchToolbar({
   if (!activeProject) return null;
 
   const startsNewWorktree =
-    showGitControls && effectiveEnvMode === "worktree" && activeWorktreePath === null;
+    showGitControls &&
+    !isCloudArmed &&
+    effectiveEnvMode === "worktree" &&
+    activeWorktreePath === null;
   const offersRepositoryChoice =
     startsNewWorktree &&
     !isServerThread &&
@@ -782,16 +875,18 @@ export const BranchToolbar = memo(function BranchToolbar({
             displayMode="panel"
             workspaceRoot={activeProject.workspaceRoot}
             forceNewWorktree={forceNewWorktree}
-            offersWorkspaceModes={showGitControls}
+            offersWorkspaceModes={showGitControls && !isCloudArmed}
             autoEnvironmentLabel={autoEnvironmentLabel}
-            onAutoEnvironment={onAutoEnvironment}
+            onAutoEnvironment={handleAutoEnvironment}
+            cloudSelected={isCloudArmed}
+            onSelectCloud={handleSelectCloud}
             envLocked={envLocked}
             envModeLocked={envModeLocked}
             environmentId={environmentId}
             availableEnvironments={availableEnvironments}
             showEnvironmentPicker={showEnvironmentPicker}
-            showEnvironmentIndicator={activeEnvironmentOption !== null}
-            onEnvironmentChange={onEnvironmentChange}
+            showEnvironmentIndicator={activeEnvironmentOption !== null || isCloudArmed}
+            onEnvironmentChange={handleSelectEnvironment}
             effectiveEnvMode={effectiveEnvMode}
             activeWorktreePath={activeWorktreePath}
             onEnvModeChange={onEnvModeChange}
@@ -825,6 +920,19 @@ export const BranchToolbar = memo(function BranchToolbar({
   }
 
   const popupSide = bare ? "bottom" : "top";
+  const cloudOptionsControl = isCloudArmed ? (
+    <BranchToolbarCloudLauncher
+      popupSide={popupSide}
+      environmentId={environmentId}
+      projectId={projectId}
+      projectName={activeProject.title}
+      repoUrl={activeProject.repositoryIdentity?.locator.remoteUrl}
+      branch={activeThreadBranchOverride}
+      draftTargetKey={draftTargetKey}
+      sourceCwd={activeWorktreePath ?? activeProject.workspaceRoot}
+      isGitRepo={showGitControls}
+    />
+  ) : null;
 
   return (
     <ComposerSurface.ContextStrip
@@ -841,16 +949,18 @@ export const BranchToolbar = memo(function BranchToolbar({
           <RunContextSelector
             popupSide={popupSide}
             forceNewWorktree={forceNewWorktree}
-            offersWorkspaceModes={showGitControls}
+            offersWorkspaceModes={showGitControls && !isCloudArmed}
             autoEnvironmentLabel={autoEnvironmentLabel}
-            onAutoEnvironment={onAutoEnvironment}
+            onAutoEnvironment={handleAutoEnvironment}
+            cloudSelected={isCloudArmed}
+            onSelectCloud={handleSelectCloud}
             envLocked={envLocked}
             envModeLocked={envModeLocked}
             environmentId={environmentId}
             availableEnvironments={availableEnvironments}
             showEnvironmentPicker={showEnvironmentPicker}
             showEnvironmentIndicator={showEnvironmentIndicator}
-            onEnvironmentChange={onEnvironmentChange}
+            onEnvironmentChange={handleSelectEnvironment}
             effectiveEnvMode={effectiveEnvMode}
             activeWorktreePath={activeWorktreePath}
             onEnvModeChange={onEnvModeChange}
@@ -860,6 +970,7 @@ export const BranchToolbar = memo(function BranchToolbar({
             addTargets={addTargets}
             onAddToMachine={onAddToMachine}
           />
+          {cloudOptionsControl}
         </div>
       ) : null}
       {showGitControls || showEnvironmentIndicator ? (
@@ -875,14 +986,18 @@ export const BranchToolbar = memo(function BranchToolbar({
               <BranchToolbarEnvironmentSelector
                 popupSide={popupSide}
                 autoEnvironmentLabel={autoEnvironmentLabel}
-                onAutoEnvironment={onAutoEnvironment}
+                onAutoEnvironment={handleAutoEnvironment}
+                cloudSelected={isCloudArmed}
+                onSelectCloud={handleSelectCloud}
                 envLocked={envLocked}
                 environmentId={environmentId}
                 availableEnvironments={availableEnvironments}
-                {...(showEnvironmentPicker ? { onEnvironmentChange } : {})}
+                {...(showEnvironmentPicker && handleSelectEnvironment
+                  ? { onEnvironmentChange: handleSelectEnvironment }
+                  : {})}
                 {...(addTargets.length > 0 ? { onAddToMachine: () => onAddToMachine(null) } : {})}
               />
-              {showGitControls ? (
+              {showGitControls || isCloudArmed ? (
                 <Separator
                   orientation="vertical"
                   className="mx-0.5 h-3.5!"
@@ -891,7 +1006,9 @@ export const BranchToolbar = memo(function BranchToolbar({
               ) : null}
             </>
           )}
-          {showGitControls ? (
+          {isCloudArmed ? (
+            cloudOptionsControl
+          ) : showGitControls ? (
             <BranchToolbarEnvModeSelector
               popupSide={popupSide}
               forceNewWorktree={forceNewWorktree}
@@ -902,20 +1019,6 @@ export const BranchToolbar = memo(function BranchToolbar({
               previousWorktreeLabel={previousWorktreeLabel}
               previousWorktreeBranch={previousWorktreeSeed?.branch ?? null}
               onUsePreviousWorktree={onUsePreviousWorktree}
-            />
-          ) : null}
-          {!isServerThread && !envLocked ? (
-            <BranchToolbarCloudLauncher
-              environmentId={environmentId}
-              projectId={projectId}
-              projectName={activeProject?.title}
-              repoUrl={activeProject?.repositoryIdentity?.locator.remoteUrl}
-              branch={activeThreadBranchOverride}
-              threadId={threadId}
-              draftTargetKey={composerTargetKey(draftId ?? threadRef)}
-              sourceCwd={activeWorktreePath ?? activeProject?.workspaceRoot}
-              isGitRepo={showGitControls}
-              onEnvironmentChange={onEnvironmentChange}
             />
           ) : null}
         </div>

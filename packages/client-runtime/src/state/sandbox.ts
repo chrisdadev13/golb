@@ -6,6 +6,7 @@ import {
   BearerConnectionCredential,
   BearerConnectionProfile,
   BearerConnectionRegistration,
+  type ConnectionCatalogEntry,
 } from "../connection/catalog.ts";
 import { BearerConnectionTarget } from "../connection/model.ts";
 import * as EnvironmentRegistry from "../connection/registry.ts";
@@ -88,10 +89,30 @@ export function createSandboxEnvironmentAtoms<R, E>(
   };
 }
 
+const SANDBOX_CONNECTION_ID_PREFIX = "sandbox:";
+
+function isSandboxConnectionId(connectionId: string): boolean {
+  return connectionId.startsWith(SANDBOX_CONNECTION_ID_PREFIX);
+}
+
+export function isSandboxConnectionEntry(entry: ConnectionCatalogEntry): boolean {
+  if (
+    entry.target._tag === "BearerConnectionTarget" &&
+    isSandboxConnectionId(entry.target.connectionId)
+  ) {
+    return true;
+  }
+  return (entry.alternateRoutes ?? []).some(
+    (route) =>
+      route.target._tag === "BearerConnectionTarget" &&
+      isSandboxConnectionId(route.target.connectionId),
+  );
+}
+
 function buildSandboxConnectionRegistration(
   connection: SandboxConnectionBootstrap,
 ): BearerConnectionRegistration {
-  const connectionId = `sandbox:${connection.environmentId}`;
+  const connectionId = `${SANDBOX_CONNECTION_ID_PREFIX}${connection.environmentId}`;
   const target = new BearerConnectionTarget({
     environmentId: connection.environmentId,
     label: connection.label,
