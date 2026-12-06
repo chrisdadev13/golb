@@ -633,6 +633,49 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   will-change: var(--visible-animation-will-change, auto);
 }
 
+@keyframes working-grid-diagonal {
+  0% {
+    opacity: 1;
+  }
+  42.8571% {
+    opacity: 0.23;
+  }
+  100% {
+    opacity: 0.23;
+  }
+}
+
+@utility visible-animate-working-grid {
+  & > path {
+    animation: working-grid-diagonal 1120ms step-end infinite;
+    animation-play-state: var(--visible-animation-state, paused);
+  }
+  & > path:nth-child(2) {
+    animation-delay: -160ms;
+  }
+  & > path:nth-child(3) {
+    animation-delay: -320ms;
+  }
+  & > path:nth-child(4) {
+    animation-delay: -480ms;
+  }
+  & > path:nth-child(5) {
+    animation-delay: -640ms;
+  }
+  & > path:nth-child(6) {
+    animation-delay: -800ms;
+  }
+  & > path:nth-child(7) {
+    animation-delay: -960ms;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    & > path {
+      animation: none;
+    }
+  }
+}
+
 @keyframes live-activity-focus {
   from {
     transform: translateX(0);
