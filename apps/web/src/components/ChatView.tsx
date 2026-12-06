@@ -435,6 +435,7 @@ import {
   type RightPanelTabsHandle,
   type RightPanelTabsProps,
 } from "./RightPanelTabs";
+import { WorkspacePageHeader } from "./WorkspacePageHeader";
 import { useDraftEnvironmentRouting } from "./chat/useDraftEnvironmentRouting";
 import { branchMismatchBannerItem, extensionStatusBannerItem } from "./chat/ThreadActivityBanners";
 import { ThreadNow, ThreadSyncStatus } from "./chat/ThreadNow";
@@ -4645,6 +4646,8 @@ export default function ChatView(props: ChatViewProps) {
       />
     </div>
   );
+  const hideChatHeader =
+    isDraftHeroState && !rightPanelOpen && rightPanelState.surfaces.length === 0;
   return (
     <FileMetadataThreadProvider
       threadRef={activeThreadRef}
@@ -4656,36 +4659,42 @@ export default function ChatView(props: ChatViewProps) {
         content
       ) : (
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <header
-            ref={threadPanelPopoverAnchorRef}
-            data-chat-header
-            className={cn(
-              "flex h-[var(--workspace-topbar-height)] shrink-0 items-center border-b border-border bg-background pl-[calc(env(safe-area-inset-left)+0.375rem)] pr-(--workspace-gutter-end)",
-              isElectron && "drag-region",
-              isElectron &&
-                reserveTitleBarControlInset &&
-                "wco:pr-(--workspace-native-controls-inset)",
-              COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
-            )}
-          >
-            <RightPanelTabBar
-              key={activeThreadKey}
-              {...tabBarProps}
-              ref={rightPanelControlsInPanel ? null : rightPanelTabsRef}
-              mode="inline"
-              surfaces={rightPanelState.surfaces}
-              activeSurfaceId={activeRightPanelSurface?.id ?? null}
-              shortcutsEnabled={!backgroundThread && !rightPanelControlsInPanel}
-              onEnterTab={() => {
-                if (!activeThreadRef || rightPanelOpen) return;
-                const panel = useRightPanelStore.getState();
-                panel.setMaximized(activeThreadRef, true);
-                panel.show(activeThreadRef);
-              }}
-              chatTab={chatHeader}
-              layoutControls={panelLayoutControls}
-            />
-          </header>
+          {hideChatHeader ? (
+            isElectron ? (
+              <WorkspacePageHeader electron reserveNativeControls={reserveTitleBarControlInset} />
+            ) : null
+          ) : (
+            <header
+              ref={threadPanelPopoverAnchorRef}
+              data-chat-header
+              className={cn(
+                "flex h-[var(--workspace-topbar-height)] shrink-0 items-center border-b border-border bg-background pl-(--workspace-tabs-gutter-start) pr-(--workspace-gutter-end)",
+                isElectron && "drag-region",
+                isElectron &&
+                  reserveTitleBarControlInset &&
+                  "wco:pr-(--workspace-native-controls-inset)",
+                COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
+              )}
+            >
+              <RightPanelTabBar
+                key={activeThreadKey}
+                {...tabBarProps}
+                ref={rightPanelControlsInPanel ? null : rightPanelTabsRef}
+                mode="inline"
+                surfaces={rightPanelState.surfaces}
+                activeSurfaceId={activeRightPanelSurface?.id ?? null}
+                shortcutsEnabled={!backgroundThread && !rightPanelControlsInPanel}
+                onEnterTab={() => {
+                  if (!activeThreadRef || rightPanelOpen) return;
+                  const panel = useRightPanelStore.getState();
+                  panel.setMaximized(activeThreadRef, true);
+                  panel.show(activeThreadRef);
+                }}
+                chatTab={chatHeader}
+                layoutControls={panelLayoutControls}
+              />
+            </header>
+          )}
           {content}
         </div>
       )}
