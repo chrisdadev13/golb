@@ -2499,7 +2499,7 @@ code {
 
 .diff-render-surface diffs-container {
   border: 0;
-  border-radius: 0;
+  border-radius: var(--diff-card-radius, 0);
   overflow: clip;
   background: var(--code-background);
   color: var(--code-foreground);
