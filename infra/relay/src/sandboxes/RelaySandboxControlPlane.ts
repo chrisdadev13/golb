@@ -23,6 +23,7 @@ import type {
   RelaySandboxProviderRecord,
   RelaySandboxProviderUpsertRequest,
 } from "@t3tools/contracts/relay";
+import { cloneUrlForProtocol, withoutRemoteUrlCredentials } from "@t3tools/shared/cloneUrl";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
@@ -63,6 +64,14 @@ function shellQuote(value: string): string {
   return `'${value.replaceAll("'", "'\\''")}'`;
 }
 
+function normalizeRelayRepoUrl(repoUrl: string | undefined): string | undefined {
+  if (!repoUrl) return undefined;
+  const trimmed = repoUrl.trim();
+  if (trimmed.length === 0) return undefined;
+  const cleaned = withoutRemoteUrlCredentials(trimmed);
+  return cloneUrlForProtocol(cleaned, "https") ?? cleaned;
+}
+
 /**
  * Worker-safe POSIX sh bootstrap script executed inside a relay-provisioned sandbox VM.
  * Mirrors `apps/server/src/sandbox/sandboxBootstrap.ts` + tunnel fallback without Node deps.
@@ -71,6 +80,7 @@ export function buildRelaySandboxBootstrapScript(input: {
   readonly t3Port: number;
   readonly repoUrl?: string | undefined;
   readonly branch?: string | undefined;
+  readonly checkoutBranchOnExistingRepo?: boolean | undefined;
   readonly envVars?: ReadonlyArray<SandboxEnvEntry> | undefined;
   readonly ingressMode?: SandboxIngressMode | undefined;
 }): string {
@@ -83,20 +93,68 @@ export function buildRelaySandboxBootstrapScript(input: {
     'WORKSPACE_DIR="${T3_WORKSPACE_DIR:-$HOME/workspace}"',
     'mkdir -p "$WORKSPACE_DIR"',
   ];
+  let hasGithubToken = false;
   for (const entry of input.envVars ?? []) {
     lines.push(`export ${entry.name}=${shellQuote(entry.value)}`);
+    if ((entry.name === "GH_TOKEN" || entry.name === "GITHUB_TOKEN") && entry.value.length > 0) {
+      hasGithubToken = true;
+    }
   }
-  if (input.repoUrl) {
+  if (hasGithubToken) {
     lines.push(
-      `REPO_URL=${shellQuote(input.repoUrl)}`,
-      'if [ ! -d "$WORKSPACE_DIR/.git" ]; then',
-      input.branch
-        ? `  git clone --branch ${shellQuote(input.branch)} --single-branch "$REPO_URL" "$WORKSPACE_DIR" || (git clone "$REPO_URL" "$WORKSPACE_DIR" && git -C "$WORKSPACE_DIR" checkout -B ${shellQuote(input.branch)})`
-        : '  git clone "$REPO_URL" "$WORKSPACE_DIR"',
-      "else",
-      '  git -C "$WORKSPACE_DIR" fetch --all --prune || true',
-      "fi",
+      "cat <<'T3_GIT_ASKPASS_EOF' > /tmp/t3-git-askpass.sh",
+      "#!/bin/sh",
+      'case "$1" in',
+      '  *Username*|*username*) printf "%s\\n" "x-access-token" ;;',
+      '  *) printf "%s\\n" "${GH_TOKEN:-${GITHUB_TOKEN:-}}" ;;',
+      "esac",
+      "T3_GIT_ASKPASS_EOF",
+      "chmod 700 /tmp/t3-git-askpass.sh",
+      "export GIT_ASKPASS=/tmp/t3-git-askpass.sh",
+      "export GIT_TERMINAL_PROMPT=0",
     );
+  }
+  const repoUrl = normalizeRelayRepoUrl(input.repoUrl);
+  if (repoUrl) {
+    const branch = input.branch?.trim() || undefined;
+    lines.push(`REPO_URL=${shellQuote(repoUrl)}`, 'if [ ! -d "$WORKSPACE_DIR/.git" ]; then');
+    if (branch) {
+      const quotedBranch = shellQuote(branch);
+      lines.push(
+        `  if ! git clone --filter=blob:none --branch ${quotedBranch} --single-branch "$REPO_URL" "$WORKSPACE_DIR" 2>/dev/null; then`,
+        '    rm -rf "$WORKSPACE_DIR" && mkdir -p "$WORKSPACE_DIR"',
+        `    if ! git clone --branch ${quotedBranch} --single-branch "$REPO_URL" "$WORKSPACE_DIR" 2>/dev/null; then`,
+        '      rm -rf "$WORKSPACE_DIR" && mkdir -p "$WORKSPACE_DIR"',
+        '      git clone --filter=blob:none "$REPO_URL" "$WORKSPACE_DIR" || (rm -rf "$WORKSPACE_DIR" && mkdir -p "$WORKSPACE_DIR" && git clone "$REPO_URL" "$WORKSPACE_DIR")',
+        `      git -C "$WORKSPACE_DIR" -c core.hooksPath=/dev/null checkout -B ${quotedBranch}`,
+        "    fi",
+        "  fi",
+      );
+    } else {
+      lines.push(
+        '  git clone --filter=blob:none "$REPO_URL" "$WORKSPACE_DIR" || (rm -rf "$WORKSPACE_DIR" && mkdir -p "$WORKSPACE_DIR" && git clone "$REPO_URL" "$WORKSPACE_DIR")',
+      );
+    }
+    lines.push(
+      "else",
+      '  git -C "$WORKSPACE_DIR" remote set-url origin "$REPO_URL" 2>/dev/null || true',
+    );
+    if (branch && input.checkoutBranchOnExistingRepo) {
+      const quotedBranch = shellQuote(branch);
+      const remoteRef = `refs/remotes/origin/${branch}`;
+      const fetchSpec = `+refs/heads/${branch}:${remoteRef}`;
+      lines.push(
+        `  git -C "$WORKSPACE_DIR" fetch origin ${shellQuote(fetchSpec)} --prune || git -C "$WORKSPACE_DIR" fetch --all --prune || true`,
+        `  if git -C "$WORKSPACE_DIR" rev-parse --verify ${shellQuote(remoteRef)} >/dev/null 2>&1; then`,
+        `    git -C "$WORKSPACE_DIR" -c core.hooksPath=/dev/null checkout -B ${quotedBranch} ${shellQuote(remoteRef)} || true`,
+        "  else",
+        `    git -C "$WORKSPACE_DIR" -c core.hooksPath=/dev/null checkout -B ${quotedBranch} || true`,
+        "  fi",
+      );
+    } else {
+      lines.push('  git -C "$WORKSPACE_DIR" fetch --all --prune || true');
+    }
+    lines.push("fi");
   }
   lines.push(
     "if ! command -v t3 >/dev/null 2>&1; then",
@@ -423,6 +481,7 @@ const make = Effect.gen(function* () {
     const rawId = (yield* random.uuidV4()).replaceAll("-", "");
     const sandboxId = `sb-${rawId.slice(0, 16)}` as SandboxId;
     const createdAt = yield* nowIso;
+    const effectiveRepoUrl = normalizeRelayRepoUrl(input.repoUrl);
     const initialRecord: ManagedSandbox = {
       sandboxId,
       providerId: provider.providerId,
@@ -432,7 +491,7 @@ const make = Effect.gen(function* () {
       environmentId: null,
       projectId: input.projectId ?? null,
       projectTitle: input.projectTitle ?? null,
-      repoUrl: input.repoUrl ?? null,
+      repoUrl: effectiveRepoUrl ?? null,
       branch: input.branch ?? null,
       threadId: input.threadId ?? null,
       status: "creating",
@@ -463,8 +522,9 @@ const make = Effect.gen(function* () {
     const driver = yield* buildDriverForProvider(provider, "create");
     const bootstrapScript = buildRelaySandboxBootstrapScript({
       t3Port: RELAY_SANDBOX_T3_PORT,
-      repoUrl: input.repoUrl,
+      repoUrl: effectiveRepoUrl,
       branch: input.branch,
+      checkoutBranchOnExistingRepo: true,
       envVars: resolvedSpec.envVars,
       ingressMode: resolvedSpec.ingressMode,
     });

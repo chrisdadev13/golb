@@ -14,6 +14,11 @@ import {
   type SandboxProviderId,
   type SandboxSpec,
 } from "@t3tools/contracts";
+import {
+  cloneUrlForProtocol,
+  cloneUrlRepositoryPath,
+  withoutRemoteUrlCredentials,
+} from "@t3tools/shared/cloneUrl";
 import { useMessages } from "gt-react";
 import { create } from "zustand";
 
@@ -240,6 +245,25 @@ export async function findManagedSandboxForEnvironment(input: {
   return null;
 }
 
+function normalizeSandboxRepoComparisonKey(repoUrl: string): string {
+  const cleaned = withoutRemoteUrlCredentials(repoUrl.trim());
+  const normalized = cloneUrlForProtocol(cleaned, "https") ?? cleaned;
+  return normalized
+    .trim()
+    .replace(/\.git$/i, "")
+    .replace(/\/+$/, "")
+    .toLowerCase();
+}
+
+export function formatSandboxRepoLabel(repoUrl: string | undefined): string | null {
+  if (!repoUrl) return null;
+  const repoPath = cloneUrlRepositoryPath(withoutRemoteUrlCredentials(repoUrl));
+  if (!repoPath) return null;
+  return repoPath.toLowerCase().startsWith("github.com/")
+    ? repoPath.slice("github.com/".length)
+    : repoPath;
+}
+
 export function matchBaseSnapshotForProject(
   baseSnapshots: ReadonlyArray<SandboxBaseSnapshot>,
   input: {
@@ -255,19 +279,10 @@ export function matchBaseSnapshotForProject(
     if (byProject) return byProject;
   }
   if (input.repoUrl) {
-    const normalized = input.repoUrl
-      .trim()
-      .replace(/\.git$/i, "")
-      .replace(/\/+$/, "")
-      .toLowerCase();
+    const normalized = normalizeSandboxRepoComparisonKey(input.repoUrl);
     const byRepo = forProvider.find(
       (snap) =>
-        snap.repoUrl !== null &&
-        snap.repoUrl
-          .trim()
-          .replace(/\.git$/i, "")
-          .replace(/\/+$/, "")
-          .toLowerCase() === normalized,
+        snap.repoUrl !== null && normalizeSandboxRepoComparisonKey(snap.repoUrl) === normalized,
     );
     if (byRepo) return byRepo;
   }

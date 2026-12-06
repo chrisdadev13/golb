@@ -19,6 +19,8 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 
+import { normalizeSandboxRepoUrl } from "./sandboxGithubAuth.ts";
+
 const decodeSpec = Schema.decodeUnknownOption(Schema.fromJsonString(SandboxSpec));
 const encodeSpec = Schema.encodeSync(Schema.fromJsonString(SandboxSpec));
 const decodeProviderKind = Schema.decodeUnknownOption(SandboxProviderKind);
@@ -60,7 +62,8 @@ interface SandboxBaseSnapshotRow {
 }
 
 function normalizeBaseSnapshotRepoKey(repoUrl: string): string {
-  return repoUrl
+  const normalized = normalizeSandboxRepoUrl(repoUrl) ?? repoUrl;
+  return normalized
     .trim()
     .replace(/\.git$/i, "")
     .replace(/\/+$/, "")

@@ -14,6 +14,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 
+import { normalizeSandboxRepoUrl } from "./sandboxGithubAuth.ts";
 import { buildSandboxTunnelBootstrapSnippet } from "./sandboxTunnel.ts";
 
 export const T3_SANDBOX_PORT = 3773;
@@ -82,19 +83,53 @@ function appendEnvAndGitAuthLines(
 
 function appendCloneLines(
   lines: string[],
-  input: { readonly repoUrl?: string | undefined; readonly branch?: string | undefined },
+  input: {
+    readonly repoUrl?: string | undefined;
+    readonly branch?: string | undefined;
+    readonly checkoutBranchOnExistingRepo?: boolean | undefined;
+  },
 ): void {
-  if (!input.repoUrl) return;
+  const repoUrl = normalizeSandboxRepoUrl(input.repoUrl);
+  if (!repoUrl) return;
+  const branch = input.branch?.trim() || undefined;
+  lines.push(`REPO_URL=${shellQuote(repoUrl)}`, 'if [ ! -d "$WORKSPACE_DIR/.git" ]; then');
+  if (branch) {
+    const quotedBranch = shellQuote(branch);
+    lines.push(
+      `  if ! git clone --filter=blob:none --branch ${quotedBranch} --single-branch "$REPO_URL" "$WORKSPACE_DIR" 2>/dev/null; then`,
+      '    rm -rf "$WORKSPACE_DIR" && mkdir -p "$WORKSPACE_DIR"',
+      `    if ! git clone --branch ${quotedBranch} --single-branch "$REPO_URL" "$WORKSPACE_DIR" 2>/dev/null; then`,
+      '      rm -rf "$WORKSPACE_DIR" && mkdir -p "$WORKSPACE_DIR"',
+      '      git clone --filter=blob:none "$REPO_URL" "$WORKSPACE_DIR" || (rm -rf "$WORKSPACE_DIR" && mkdir -p "$WORKSPACE_DIR" && git clone "$REPO_URL" "$WORKSPACE_DIR")',
+      `      git -C "$WORKSPACE_DIR" -c core.hooksPath=/dev/null checkout -B ${quotedBranch}`,
+      "    fi",
+      "  fi",
+    );
+  } else {
+    lines.push(
+      '  git clone --filter=blob:none "$REPO_URL" "$WORKSPACE_DIR" || (rm -rf "$WORKSPACE_DIR" && mkdir -p "$WORKSPACE_DIR" && git clone "$REPO_URL" "$WORKSPACE_DIR")',
+    );
+  }
   lines.push(
-    `REPO_URL=${shellQuote(input.repoUrl)}`,
-    'if [ ! -d "$WORKSPACE_DIR/.git" ]; then',
-    input.branch
-      ? `  git clone --branch ${shellQuote(input.branch)} --single-branch "$REPO_URL" "$WORKSPACE_DIR" || (git clone "$REPO_URL" "$WORKSPACE_DIR" && git -C "$WORKSPACE_DIR" checkout -B ${shellQuote(input.branch)})`
-      : '  git clone "$REPO_URL" "$WORKSPACE_DIR"',
     "else",
-    '  git -C "$WORKSPACE_DIR" fetch --all --prune || true',
-    "fi",
+    '  git -C "$WORKSPACE_DIR" remote set-url origin "$REPO_URL" 2>/dev/null || true',
   );
+  if (branch && input.checkoutBranchOnExistingRepo) {
+    const quotedBranch = shellQuote(branch);
+    const remoteRef = `refs/remotes/origin/${branch}`;
+    const fetchSpec = `+refs/heads/${branch}:${remoteRef}`;
+    lines.push(
+      `  git -C "$WORKSPACE_DIR" fetch origin ${shellQuote(fetchSpec)} --prune || git -C "$WORKSPACE_DIR" fetch --all --prune || true`,
+      `  if git -C "$WORKSPACE_DIR" rev-parse --verify ${shellQuote(remoteRef)} >/dev/null 2>&1; then`,
+      `    git -C "$WORKSPACE_DIR" -c core.hooksPath=/dev/null checkout -B ${quotedBranch} ${shellQuote(remoteRef)} || true`,
+      "  else",
+      `    git -C "$WORKSPACE_DIR" -c core.hooksPath=/dev/null checkout -B ${quotedBranch} || true`,
+      "  fi",
+    );
+  } else {
+    lines.push('  git -C "$WORKSPACE_DIR" fetch --all --prune || true');
+  }
+  lines.push("fi");
 }
 
 function appendHandoffApplyLines(lines: string[], handoff: SandboxHandoffPayload): void {
@@ -128,6 +163,7 @@ export function buildSandboxBootstrapScript(input: {
   readonly restartIfRunning?: boolean | undefined;
   readonly repoUrl?: string | undefined;
   readonly branch?: string | undefined;
+  readonly checkoutBranchOnExistingRepo?: boolean | undefined;
   readonly envVars?: ReadonlyArray<SandboxEnvEntry> | undefined;
   readonly handoff?: SandboxHandoffPayload | undefined;
   readonly ingressMode?: SandboxIngressMode | undefined;
@@ -217,7 +253,7 @@ export function buildSandboxBaseSnapshotBakeScript(input: {
   ];
 
   const hasGitAskpass = appendEnvAndGitAuthLines(lines, input.envVars);
-  appendCloneLines(lines, input);
+  appendCloneLines(lines, { ...input, checkoutBranchOnExistingRepo: true });
 
   lines.push(
     "if ! command -v t3 >/dev/null 2>&1; then",

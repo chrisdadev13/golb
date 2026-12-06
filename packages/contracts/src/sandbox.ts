@@ -164,7 +164,7 @@ const SandboxProviderCommonFields = {
 
 export const SandboxCredentialForwardingProfile = Schema.Struct({
   /** Forward GitHub token as GH_TOKEN / GITHUB_TOKEN and configure HTTPS git auth. */
-  forwardGithubToken: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(false))),
+  forwardGithubToken: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(true))),
   githubToken: SettingsSecretValue.pipe(
     Schema.withDecodingDefaultKey(Effect.succeed("")),
     Schema.annotateKey({ settingsSecret: true }),
@@ -199,7 +199,7 @@ export const SandboxCredentialForwardingProfile = Schema.Struct({
 export type SandboxCredentialForwardingProfile = typeof SandboxCredentialForwardingProfile.Type;
 
 export const DEFAULT_SANDBOX_CREDENTIAL_FORWARDING: SandboxCredentialForwardingProfile = {
-  forwardGithubToken: false,
+  forwardGithubToken: true,
   githubToken: "",
   forwardAnthropicApiKey: false,
   anthropicApiKey: "",
@@ -337,9 +337,9 @@ export const SandboxCreateInput = Schema.Struct({
   threadId: Schema.optionalKey(ThreadId),
   label: Schema.optionalKey(TrimmedNonEmptyString),
   spec: Schema.optionalKey(SandboxSpec),
-  /** Optional local checkout / worktree path whose unpushed commits & dirty files are bundled into the sandbox. */
+  /** Optional local checkout / worktree path whose unpushed commits & dirty files are bundled into the sandbox when `syncLocalWork` is enabled. */
   sourceCwd: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(2048))),
-  /** When `sourceCwd` is set, defaults to true to bundle unpushed commits and dirty changes. */
+  /** Opt-in to bundle local unpushed commits and dirty changes on top of the cloned repository. Defaults to false (clean remote clone). */
   syncLocalWork: Schema.optionalKey(Schema.Boolean),
 });
 export type SandboxCreateInput = typeof SandboxCreateInput.Type;

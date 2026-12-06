@@ -4,10 +4,14 @@ import {
   type SandboxCredentialForwardingProfile,
   type SettingsSecretValue,
 } from "@t3tools/contracts";
-import { ShieldCheckIcon } from "lucide-react";
-import { T, useGT } from "gt-react";
+import { useNavigate } from "@tanstack/react-router";
+import * as Option from "effect/Option";
+import { CheckCircle2Icon, ShieldCheckIcon } from "lucide-react";
+import { T, Var, useGT, useMessages } from "gt-react";
 import { useState } from "react";
 
+import { useEnvironmentQuery } from "../../state/query";
+import { sourceControlEnvironment } from "../../state/sourceControl";
 import { Button } from "../ui/button";
 import { Switch } from "../ui/switch";
 import { SecretSourceInput, useSecretSources } from "./SecretSourceInput";
@@ -46,7 +50,20 @@ export function SandboxCredentialForwardingSection(props: {
   readonly onSave: (profile: SandboxCredentialForwardingProfile) => void;
 }) {
   const gt = useGT();
+  const navigate = useNavigate();
   const secretSources = useSecretSources(props.environmentId);
+  const discovery = useEnvironmentQuery(
+    sourceControlEnvironment.discovery({
+      environmentId: props.environmentId,
+      input: {},
+    }),
+    useMessages(),
+  );
+  const githubProvider = discovery.data?.sourceControlProviders.find(
+    (item) => item.kind === "github",
+  );
+  const githubAuthenticated = githubProvider?.auth.status === "authenticated";
+  const githubAccount = githubProvider ? Option.getOrNull(githubProvider.auth.account) : null;
 
   const [toggles, setToggles] = useState<Record<ToggleKeyField, boolean>>({
     forwardGithubToken: props.profile.forwardGithubToken,
@@ -76,10 +93,10 @@ export function SandboxCredentialForwardingSection(props: {
     {
       toggleField: "forwardGithubToken",
       secretField: "githubToken",
-      title: gt`GitHub token`,
+      title: gt`GitHub authentication`,
       // oxlint-disable-next-line t3code/no-untranslated-copy -- environment variable names
       envHint: "GH_TOKEN, GITHUB_TOKEN",
-      placeholder: gt`Optional PAT or secret reference (falls back to host GH_TOKEN)`,
+      placeholder: gt`Optional PAT override (reuses your T3 Code / gh CLI GitHub auth if blank)`,
     },
     {
       toggleField: "forwardAnthropicApiKey",
@@ -173,35 +190,73 @@ export function SandboxCredentialForwardingSection(props: {
                 />
               </label>
               {enabled ? (
-                <SecretSourceInput
-                  aria-label={row.title}
-                  environmentId={props.environmentId}
-                  disabled={props.saving}
-                  configured={draft.kind === "saved" && typeof savedSecret === "string"}
-                  value={inputValue}
-                  placeholder={row.placeholder}
-                  sources={secretSources}
-                  onChange={(event) => {
-                    const next = event.target.value;
-                    setSecretDrafts((prev) => ({
-                      ...prev,
-                      [row.secretField]: next
-                        ? { kind: "new", value: next }
-                        : savedSecret
-                          ? { kind: "saved" }
-                          : { kind: "cleared" },
-                    }));
-                  }}
-                  onSecretChange={(value) =>
-                    setSecretDrafts((prev) => ({
-                      ...prev,
-                      [row.secretField]: value ? { kind: "new", value } : { kind: "cleared" },
-                    }))
-                  }
-                  onValidityChange={(valid) =>
-                    setValidByField((prev) => ({ ...prev, [row.secretField]: valid }))
-                  }
-                />
+                <>
+                  {row.secretField === "githubToken" ? (
+                    <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                      <span className="flex min-w-0 items-center gap-1.5">
+                        {draft.kind === "saved" || draft.kind === "new" ? (
+                          <>
+                            <CheckCircle2Icon className="size-3.5 shrink-0 text-success" />
+                            <T>Using custom GitHub PAT override</T>
+                          </>
+                        ) : githubAuthenticated ? (
+                          <>
+                            <CheckCircle2Icon className="size-3.5 shrink-0 text-success" />
+                            {githubAccount ? (
+                              <T>
+                                Reusing connected GitHub account (<Var>@{githubAccount}</Var>)
+                              </T>
+                            ) : (
+                              <T>Reusing connected GitHub authentication</T>
+                            )}
+                          </>
+                        ) : (
+                          <T>
+                            No GitHub auth detected. Paste a PAT below or connect GitHub in Source
+                            control.
+                          </T>
+                        )}
+                      </span>
+                      <Button
+                        type="button"
+                        size="xs"
+                        variant="ghost"
+                        onClick={() => void navigate({ to: "/settings/source-control" })}
+                      >
+                        <T>Source control</T>
+                      </Button>
+                    </div>
+                  ) : null}
+                  <SecretSourceInput
+                    aria-label={row.title}
+                    environmentId={props.environmentId}
+                    disabled={props.saving}
+                    configured={draft.kind === "saved" && typeof savedSecret === "string"}
+                    value={inputValue}
+                    placeholder={row.placeholder}
+                    sources={secretSources}
+                    onChange={(event) => {
+                      const next = event.target.value;
+                      setSecretDrafts((prev) => ({
+                        ...prev,
+                        [row.secretField]: next
+                          ? { kind: "new", value: next }
+                          : savedSecret
+                            ? { kind: "saved" }
+                            : { kind: "cleared" },
+                      }));
+                    }}
+                    onSecretChange={(value) =>
+                      setSecretDrafts((prev) => ({
+                        ...prev,
+                        [row.secretField]: value ? { kind: "new", value } : { kind: "cleared" },
+                      }))
+                    }
+                    onValidityChange={(valid) =>
+                      setValidByField((prev) => ({ ...prev, [row.secretField]: valid }))
+                    }
+                  />
+                </>
               ) : null}
             </div>
           );
