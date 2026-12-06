@@ -1,5 +1,6 @@
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
+import * as SchemaTransformation from "effect/SchemaTransformation";
 
 import {
   EnvironmentId,
@@ -9,6 +10,7 @@ import {
   TrimmedNonEmptyString,
   TrimmedString,
 } from "./baseSchemas.ts";
+import { SecretReference } from "./secretReference.ts";
 import { SettingsSecretValue } from "./settingsSecretValue.ts";
 
 export const SandboxProviderId = TrimmedNonEmptyString.check(
@@ -29,6 +31,9 @@ export type SandboxPresetId = typeof SandboxPresetId.Type;
 export const SandboxIngressMode = Schema.Literals(["direct", "tunnel"]);
 export type SandboxIngressMode = typeof SandboxIngressMode.Type;
 
+export const SandboxRole = Schema.Literals(["environment", "ci-runner"]);
+export type SandboxRole = typeof SandboxRole.Type;
+
 export const SANDBOX_PRESETS = {
   small: { vcpus: 2, memoryMb: 4096, diskGb: 20 },
   medium: { vcpus: 4, memoryMb: 8192, diskGb: 40 },
@@ -36,14 +41,68 @@ export const SANDBOX_PRESETS = {
   xl: { vcpus: 16, memoryMb: 32768, diskGb: 160 },
 } as const;
 
+export const SandboxEnvironmentVariableName = TrimmedNonEmptyString.check(
+  Schema.isMaxLength(128),
+  Schema.isPattern(/^[A-Za-z_][A-Za-z0-9_]*$/),
+);
+export type SandboxEnvironmentVariableName = typeof SandboxEnvironmentVariableName.Type;
+
 export const SandboxEnvEntry = Schema.Struct({
-  name: TrimmedNonEmptyString.check(
-    Schema.isMaxLength(128),
-    Schema.isPattern(/^[A-Za-z_][A-Za-z0-9_]*$/),
-  ),
+  name: SandboxEnvironmentVariableName,
   value: Schema.String.check(Schema.isMaxLength(4096)),
 });
 export type SandboxEnvEntry = typeof SandboxEnvEntry.Type;
+
+const SandboxEnvironmentVariableValue = Schema.Struct({
+  name: SandboxEnvironmentVariableName,
+  value: Schema.Union([Schema.String.check(Schema.isMaxLength(4096)), SecretReference]),
+  sensitive: Schema.Boolean,
+  valueRedacted: Schema.optionalKey(Schema.Boolean),
+});
+
+// Encode secret references beside an empty string so older clients/servers still decode the array.
+const StoredSandboxEnvironmentVariable = Schema.Struct({
+  name: SandboxEnvironmentVariableName,
+  value: Schema.String.check(Schema.isMaxLength(4096)).pipe(
+    Schema.withDecodingDefault(Effect.succeed("")),
+  ),
+  sensitive: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  valueRedacted: Schema.optionalKey(Schema.Boolean),
+  secret: Schema.optionalKey(SecretReference),
+});
+
+export const SandboxEnvironmentVariable = StoredSandboxEnvironmentVariable.pipe(
+  Schema.decodeTo(
+    Schema.toType(SandboxEnvironmentVariableValue),
+    SchemaTransformation.transform<
+      typeof SandboxEnvironmentVariableValue.Type,
+      typeof StoredSandboxEnvironmentVariable.Type
+    >({
+      decode: ({ secret, ...variable }) =>
+        secret === undefined ? variable : { ...variable, value: secret, sensitive: true },
+      encode: ({ value, ...variable }) =>
+        typeof value === "string"
+          ? { ...variable, value }
+          : { ...variable, value: "", secret: value },
+    }),
+  ),
+);
+export type SandboxEnvironmentVariable = typeof SandboxEnvironmentVariable.Type;
+
+const uniqueSandboxEnvVarNames = Schema.makeFilter(
+  (variables: ReadonlyArray<{ readonly name: string }>) =>
+    new Set(variables.map((variable) => variable.name)).size === variables.length ||
+    "Sandbox environment variable names must be unique.",
+);
+
+export const SandboxEnvironmentVariables = Schema.Array(SandboxEnvironmentVariable).check(
+  Schema.isMaxLength(64),
+  uniqueSandboxEnvVarNames,
+);
+export type SandboxEnvironmentVariables = typeof SandboxEnvironmentVariables.Type;
+
+export const SandboxInstallScript = Schema.String.check(Schema.isMaxLength(16_384));
+export type SandboxInstallScript = typeof SandboxInstallScript.Type;
 
 export const SandboxSpec = Schema.Struct({
   preset: SandboxPresetId.pipe(Schema.withDecodingDefaultKey(Effect.succeed("medium" as const))),
@@ -297,6 +356,7 @@ export const ManagedSandbox = Schema.Struct({
   repoUrl: Schema.NullOr(Schema.String),
   branch: Schema.NullOr(Schema.String),
   threadId: Schema.NullOr(ThreadId),
+  role: Schema.optionalKey(SandboxRole),
   status: SandboxStatus,
   endpointUrl: Schema.NullOr(Schema.String),
   spec: SandboxSpec,
@@ -384,7 +444,7 @@ export const SandboxBakeBaseSnapshotInput = Schema.Struct({
   projectTitle: Schema.optionalKey(TrimmedNonEmptyString),
   repoUrl: Schema.optionalKey(TrimmedNonEmptyString),
   branch: Schema.optionalKey(TrimmedNonEmptyString),
-  installCommand: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(1024))),
+  installCommand: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(16_384))),
   spec: Schema.optionalKey(SandboxSpec),
 });
 export type SandboxBakeBaseSnapshotInput = typeof SandboxBakeBaseSnapshotInput.Type;
@@ -459,6 +519,68 @@ export const SandboxTestProviderResult = Schema.Struct({
 });
 export type SandboxTestProviderResult = typeof SandboxTestProviderResult.Type;
 
+export const ThreadCiModeConfig = Schema.Struct({
+  threadId: ThreadId,
+  enabled: Schema.Boolean,
+  providerId: Schema.optionalKey(SandboxProviderId),
+  spec: Schema.optionalKey(SandboxSpec),
+  strictLocalGuard: Schema.optionalKey(Schema.Boolean),
+  updatedAt: IsoDateTime,
+});
+export type ThreadCiModeConfig = typeof ThreadCiModeConfig.Type;
+
+export const SandboxGetThreadCiModeInput = Schema.Struct({
+  threadId: ThreadId,
+});
+export type SandboxGetThreadCiModeInput = typeof SandboxGetThreadCiModeInput.Type;
+
+export const SandboxGetThreadCiModeResult = Schema.Struct({
+  config: Schema.NullOr(ThreadCiModeConfig),
+  runner: Schema.NullOr(ManagedSandbox),
+});
+export type SandboxGetThreadCiModeResult = typeof SandboxGetThreadCiModeResult.Type;
+
+export const SandboxSetThreadCiModeInput = Schema.Struct({
+  threadId: ThreadId,
+  enabled: Schema.Boolean,
+  providerId: Schema.optionalKey(SandboxProviderId),
+  spec: Schema.optionalKey(SandboxSpec),
+  strictLocalGuard: Schema.optionalKey(Schema.Boolean),
+});
+export type SandboxSetThreadCiModeInput = typeof SandboxSetThreadCiModeInput.Type;
+
+export const SandboxSetThreadCiModeResult = Schema.Struct({
+  config: ThreadCiModeConfig,
+  runner: Schema.NullOr(ManagedSandbox),
+});
+export type SandboxSetThreadCiModeResult = typeof SandboxSetThreadCiModeResult.Type;
+
+export const SandboxCiExecInput = Schema.Struct({
+  threadId: ThreadId,
+  command: TrimmedNonEmptyString.check(Schema.isMaxLength(16_384)),
+  cwd: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(1024))),
+  timeoutMs: Schema.optionalKey(
+    Schema.Int.check(Schema.isBetween({ minimum: 1000, maximum: 1_800_000 })),
+  ),
+  syncBack: Schema.optionalKey(Schema.Boolean),
+});
+export type SandboxCiExecInput = typeof SandboxCiExecInput.Type;
+
+export const SandboxCiExecResult = Schema.Struct({
+  sandboxId: SandboxId,
+  exitCode: Schema.Int,
+  stdout: Schema.String,
+  stderr: Schema.String,
+  timedOut: Schema.Boolean,
+  durationMs: Schema.Int,
+  syncedUpCount: Schema.Int,
+  syncedBackFiles: Schema.Array(Schema.String),
+  syncConflicts: Schema.Array(Schema.String),
+  runnerBooted: Schema.Boolean,
+  runnerResumed: Schema.Boolean,
+});
+export type SandboxCiExecResult = typeof SandboxCiExecResult.Type;
+
 export class SandboxError extends Schema.TaggedError<SandboxError>()("SandboxError", {
   operation: Schema.Literals([
     "list",
@@ -471,6 +593,8 @@ export class SandboxError extends Schema.TaggedError<SandboxError>()("SandboxErr
     "bakeBaseSnapshot",
     "reconcile",
     "test",
+    "exec",
+    "ciMode",
   ]),
   code: Schema.Literals([
     "provider_not_found",

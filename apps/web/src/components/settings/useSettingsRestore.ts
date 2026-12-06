@@ -85,6 +85,16 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.notificationMode !== DEFAULT_UNIFIED_SETTINGS.notificationMode
       ? [gt`Thread notifications`]
       : []),
+    ...(settings.notificationCompletionSound !==
+    DEFAULT_UNIFIED_SETTINGS.notificationCompletionSound
+      ? [gt`Completion sound`]
+      : []),
+    ...(settings.notificationInputSound !== DEFAULT_UNIFIED_SETTINGS.notificationInputSound
+      ? [gt`Input and approval sound`]
+      : []),
+    ...(settings.notificationErrorSound !== DEFAULT_UNIFIED_SETTINGS.notificationErrorSound
+      ? [gt`Error sound`]
+      : []),
     ...(settings.inAppNotificationsEnabled !== DEFAULT_UNIFIED_SETTINGS.inAppNotificationsEnabled
       ? [gt`In-app notifications`]
       : []),
@@ -273,6 +283,9 @@ export function useSettingsRestore(onRestored?: () => void) {
       language: DEFAULT_UNIFIED_SETTINGS.language,
       timestampFormat: DEFAULT_UNIFIED_SETTINGS.timestampFormat,
       notificationMode: DEFAULT_UNIFIED_SETTINGS.notificationMode,
+      notificationCompletionSound: DEFAULT_UNIFIED_SETTINGS.notificationCompletionSound,
+      notificationInputSound: DEFAULT_UNIFIED_SETTINGS.notificationInputSound,
+      notificationErrorSound: DEFAULT_UNIFIED_SETTINGS.notificationErrorSound,
       inAppNotificationsEnabled: DEFAULT_UNIFIED_SETTINGS.inAppNotificationsEnabled,
       wordWrap: DEFAULT_UNIFIED_SETTINGS.wordWrap,
       persistComposerContextStrip: DEFAULT_UNIFIED_SETTINGS.persistComposerContextStrip,

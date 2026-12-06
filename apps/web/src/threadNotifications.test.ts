@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 const SOUND_SECONDS = 0.6;
 
-const audio = { currentTime: 0, started: 0 };
+const audio = { currentTime: 0, started: 0, stopped: 0 };
 
 class FakeAudioContext {
   state = "running";
@@ -19,9 +19,13 @@ class FakeAudioContext {
   createBufferSource() {
     return {
       buffer: null,
+      onended: null as (() => void) | null,
       connect() {},
       start() {
         audio.started += 1;
+      },
+      stop() {
+        audio.stopped += 1;
       },
     };
   }
@@ -29,7 +33,7 @@ class FakeAudioContext {
 
 async function loadUnlocked() {
   const notifications = await import("./threadNotifications");
-  notifications.unlockNotificationAudio();
+  notifications.unlockNotificationAudio(["staplebops-01", "staplebops-02", "nope-03"]);
   return notifications;
 }
 
@@ -37,6 +41,7 @@ beforeEach(() => {
   vi.resetModules();
   audio.currentTime = 0;
   audio.started = 0;
+  audio.stopped = 0;
   vi.stubGlobal("AudioContext", FakeAudioContext);
   vi.stubGlobal(
     "fetch",
@@ -49,13 +54,22 @@ afterEach(() => {
 });
 
 describe("playNotificationSound", () => {
-  it("preloads both sounds on unlock and reuses them for playback", async () => {
+  it("preloads configured sounds on unlock and reuses them for playback", async () => {
     const { unlockNotificationAudio, playNotificationSound } = await loadUnlocked();
-    expect(fetch).toHaveBeenCalledTimes(2);
-    unlockNotificationAudio();
-    await playNotificationSound("completion", () => true);
-    await playNotificationSound("input", () => true);
-    expect(fetch).toHaveBeenCalledTimes(2);
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(3));
+    unlockNotificationAudio(["staplebops-01", "staplebops-02", "nope-03"]);
+    await playNotificationSound("staplebops-01", () => true);
+    await playNotificationSound("staplebops-02", () => true);
+    await playNotificationSound("none", () => true);
+    expect(fetch).toHaveBeenCalledTimes(3);
     expect(audio.started).toBe(2);
+  });
+
+  it("stops an active preview when another chime is previewed", async () => {
+    const { previewNotificationSound } = await import("./threadNotifications");
+    await previewNotificationSound("staplebops-01");
+    await previewNotificationSound("bip-bop-01");
+    expect(audio.started).toBe(2);
+    expect(audio.stopped).toBe(1);
   });
 });

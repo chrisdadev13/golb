@@ -1,28 +1,36 @@
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import {
   AuthOrchestrationOperateScope,
   AuthProvidersManageScope,
   DEFAULT_SANDBOX_CREDENTIAL_FORWARDING,
   DEFAULT_SANDBOX_SPEC,
+  DEFAULT_SERVER_SETTINGS,
   resolveSandboxSpec,
   type EnvironmentId,
   type ManagedSandbox,
   type ProjectId,
   type SandboxCredentialForwardingProfile,
+  type SandboxEnvironmentVariables,
   type SandboxProviderConfig,
   type SandboxProviderId,
   type SandboxProviderKind,
   type SandboxSpec,
   type ServerSettingsPatch,
 } from "@t3tools/contracts";
+import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
+import { resolveNewThreadModelSelection } from "@t3tools/shared/usageLimits";
+import { useNavigate } from "@tanstack/react-router";
 import * as Cause from "effect/Cause";
 import {
+  BotIcon,
   CameraIcon,
   CheckIcon,
   ChevronDownIcon,
   ChevronRightIcon,
   CloudIcon,
   FolderGit2Icon,
+  InfoIcon,
   PauseIcon,
   PlayIcon,
   PlusIcon,
@@ -34,8 +42,13 @@ import {
 import { T, Var, msg, useGT, useMessages } from "gt-react";
 import { useState } from "react";
 
+import { useScratchProject } from "../../hooks/useScratchProject";
 import { m as resolveMessage } from "../../i18n/messages";
+import { newMessageId, newThreadId } from "../../lib/utils";
+import { resolveProjectDefaultProviderModelSelection } from "../../providerInstances";
+import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { useProjects } from "../../state/entities";
+import { environmentPresentations } from "../../state/presentation";
 import {
   matchBaseSnapshotForProject,
   registerSandboxConnectionCommand,
@@ -45,19 +58,27 @@ import {
 } from "../../state/sandbox";
 import { serverEnvironment } from "../../state/server";
 import { useEnvironmentScope } from "../../state/session";
+import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { buildThreadRouteParams } from "../../threadRoutes";
+import { DEFAULT_INTERACTION_MODE, DEFAULT_RUNTIME_MODE } from "../../types";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
+import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Spinner } from "../ui/spinner";
 import { Textarea } from "../ui/textarea";
 import { toastManager } from "../ui/toast";
 import { FoldedSettingsSection } from "./FoldedSettingsSection";
 import { SandboxCredentialForwardingSection } from "./SandboxCredentialForwardingSection";
+import { SandboxEnvironmentVariablesSection } from "./SandboxEnvironmentVariablesSection";
 import { SandboxProviderEditor, createDraftSandboxProvider } from "./SandboxProviderEditor";
 import { SandboxSpecFields } from "./SandboxSpecFields";
+import { buildCloudMachineSetupPrompt } from "./sandboxSetup.logic";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { SettingsPageContainer, SettingsSection } from "./settingsLayout";
+
+const currentTimeMs = () => Date.now();
 
 const failureMessage = (cause: Cause.Cause<unknown>) => {
   const error = Cause.squash(cause);
@@ -127,6 +148,8 @@ function countEnabledCredentials(profile: SandboxCredentialForwardingProfile): n
 export function CloudSandboxesSettings() {
   const gt = useGT();
   const m = useMessages();
+  const navigate = useNavigate();
+  const { openScratchProject } = useScratchProject();
   const { environment, connectedEnvironments } = useSettingsScope();
   const [selectedEnvironmentId, setSelectedEnvironmentId] = useState<EnvironmentId | null>(null);
   const targetEnvironment =
@@ -147,10 +170,13 @@ export function CloudSandboxesSettings() {
   const defaultSpec: SandboxSpec = serverSettings?.defaultSandboxSpec ?? DEFAULT_SANDBOX_SPEC;
   const credentialProfile: SandboxCredentialForwardingProfile =
     serverSettings?.sandboxCredentialForwarding ?? DEFAULT_SANDBOX_CREDENTIAL_FORWARDING;
+  const savedInstallScript = serverSettings?.sandboxInstallScript ?? "";
+  const sandboxEnvVars: SandboxEnvironmentVariables = serverSettings?.sandboxEnvVars ?? [];
 
   const allProjects = useProjects();
   const environmentProjects = allProjects.filter(
-    (project) => environmentId !== null && project.environmentId === environmentId,
+    (project) =>
+      environmentId !== null && project.environmentId === environmentId && !project.isScratch,
   );
 
   const {
@@ -164,6 +190,7 @@ export function CloudSandboxesSettings() {
   );
 
   const updateSettings = useAtomCommand(serverEnvironment.updateSettings, { reportFailure: false });
+  const startThreadTurn = useAtomCommand(threadEnvironment.startTurn, { reportFailure: false });
   const pauseSandbox = useAtomCommand(sandboxEnvironment.pause, { reportFailure: false });
   const resumeSandbox = useAtomCommand(sandboxEnvironment.resume, { reportFailure: false });
   const destroySandbox = useAtomCommand(sandboxEnvironment.destroy, { reportFailure: false });
@@ -181,13 +208,26 @@ export function CloudSandboxesSettings() {
     readonly isNew: boolean;
   } | null>(null);
   const [saving, setSaving] = useState(false);
+  const [launchingAgent, setLaunchingAgent] = useState(false);
   const [busySandboxId, setBusySandboxId] = useState<string | null>(null);
   const [bakingProjectId, setBakingProjectId] = useState<ProjectId | null>(null);
   const [selectedProjectId, setSelectedProjectId] = useState<ProjectId | null>(null);
   const [bakeProviderId, setBakeProviderId] = useState<SandboxProviderId | null>(null);
-  const [installScript, setInstallScript] = useState("");
+  const [installScriptDraft, setInstallScriptDraft] = useState<{
+    readonly envId: EnvironmentId | null;
+    readonly base: string;
+    readonly value: string;
+  } | null>(null);
   const [reconciling, setReconciling] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+
+  const installScript =
+    installScriptDraft !== null &&
+    installScriptDraft.envId === environmentId &&
+    installScriptDraft.base === savedInstallScript
+      ? installScriptDraft.value
+      : savedInstallScript;
+  const installScriptDirty = installScript !== savedInstallScript;
 
   const existingIds = new Set(providers.map((provider) => provider.id));
   const effectiveBakeProviderId =
@@ -394,8 +434,127 @@ export function CloudSandboxesSettings() {
     refreshBaseSnapshots();
   };
 
+  const handleSaveInstallScript = async () => {
+    const saved = await patchSettings(
+      { sandboxInstallScript: installScript },
+      gt`Saved install script`,
+    );
+    if (saved) setInstallScriptDraft(null);
+  };
+
+  const handleConfigureWithAgent = async () => {
+    if (!environmentId || !targetEnvironment || launchingAgent) return;
+    setLaunchingAgent(true);
+
+    const targetProject =
+      selectedProject ??
+      environmentProjects[0] ??
+      (await openScratchProject(environmentId, gt`Could not start cloud setup agent`));
+    if (!targetProject) {
+      setLaunchingAgent(false);
+      return;
+    }
+
+    const effectiveSettings = serverSettings ?? DEFAULT_SERVER_SETTINGS;
+    const serverProviders =
+      appAtomRegistry.get(environmentPresentations.providersByEnvironmentAtom).get(environmentId) ??
+      [];
+    const projectSettings = resolveProjectSettings(
+      effectiveSettings,
+      targetProject.id,
+      targetProject,
+    );
+    const configuredDefault = projectSettings.settings.defaultModelSelection ?? null;
+    const resolvedModel = resolveNewThreadModelSelection({
+      defaultSelection:
+        configuredDefault ??
+        resolveProjectDefaultProviderModelSelection(
+          serverProviders,
+          effectiveSettings,
+          targetProject.id,
+        ),
+      fallbackSelection: effectiveSettings.fallbackModelSelection ?? null,
+      providers: serverProviders,
+      settings: effectiveSettings,
+      projectId: targetProject.id,
+      now: currentTimeMs(),
+    });
+    const modelSelection = resolvedModel.selection ?? configuredDefault;
+    if (!modelSelection) {
+      setLaunchingAgent(false);
+      toastManager.add({
+        type: "error",
+        title: gt`No AI provider configured`,
+        description: gt`Enable an AI provider in Settings → Providers before configuring with an agent.`,
+      });
+      return;
+    }
+
+    const prompt = buildCloudMachineSetupPrompt({
+      environmentLabel: targetEnvironment.label,
+      projectTitle: targetProject.isScratch ? null : targetProject.title,
+      repoUrl: targetProject.repositoryIdentity?.locator.remoteUrl ?? null,
+      activeProvider,
+      existingEnvVarCount: sandboxEnvVars.length,
+      hasInstallScript: installScript.trim().length > 0,
+    });
+    const threadId = newThreadId();
+    const messageId = newMessageId();
+    const createdAt = new Date().toISOString();
+    const runtimeMode = projectSettings.settings.defaultRuntimeMode ?? DEFAULT_RUNTIME_MODE;
+    const threadTitle = gt`Configure cloud machine`;
+
+    const result = await startThreadTurn({
+      environmentId,
+      input: {
+        threadId,
+        message: {
+          messageId,
+          role: "user",
+          text: prompt,
+          attachments: [],
+        },
+        modelSelection,
+        titleSeed: threadTitle,
+        runtimeMode,
+        interactionMode: DEFAULT_INTERACTION_MODE,
+        bootstrap: {
+          createThread: {
+            projectId: targetProject.id,
+            title: threadTitle,
+            modelSelection,
+            runtimeMode,
+            interactionMode: DEFAULT_INTERACTION_MODE,
+            branch: null,
+            worktreePath: null,
+            createdAt,
+          },
+        },
+        createdAt,
+      },
+    });
+    setLaunchingAgent(false);
+    if (result._tag === "Failure") {
+      toastManager.add({
+        type: "error",
+        title: gt`Could not start setup agent`,
+        description: failureMessage(result.cause),
+      });
+      return;
+    }
+    void navigate({
+      to: "/$environmentId/$threadId",
+      params: buildThreadRouteParams(scopeThreadRef(environmentId, threadId)),
+    });
+  };
+
   const handleBakeSelectedProject = async () => {
     if (!environmentId || !effectiveBakeProviderId || !selectedProject) return;
+    if (installScriptDirty && canManageProviders) {
+      const saved = await patchSettings({ sandboxInstallScript: installScript });
+      if (!saved) return;
+      setInstallScriptDraft(null);
+    }
     setBakingProjectId(selectedProject.id);
     const repoUrl = selectedProject.repositoryIdentity?.locator.remoteUrl;
     const trimmedInstall = installScript.trim();
@@ -485,6 +644,28 @@ export function CloudSandboxesSettings() {
               </SelectPopup>
             </Select>
           </div>
+        </div>
+      ) : null}
+
+      {canOperate ? (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-col gap-0.5">
+            <p className="text-sm text-muted-foreground">
+              <T>
+                Let an agent inspect your repository, write your install script, and set up
+                environment variables.
+              </T>
+            </p>
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            disabled={launchingAgent}
+            onClick={() => void handleConfigureWithAgent()}
+          >
+            {launchingAgent ? <Spinner className="size-3.5" /> : <BotIcon className="size-3.5" />}
+            <T>Configure with an agent</T>
+          </Button>
         </div>
       ) : null}
 
@@ -607,6 +788,11 @@ export function CloudSandboxesSettings() {
                           <span className="truncate text-sm font-medium">
                             {sandbox.projectTitle ?? sandbox.sandboxId}
                           </span>
+                          {sandbox.role === "ci-runner" ? (
+                            <Badge variant="outline" size="sm">
+                              <T>CI runner</T>
+                            </Badge>
+                          ) : null}
                           <Badge variant={statusBadgeVariant(sandbox.status)} size="sm">
                             {sandbox.status}
                           </Badge>
@@ -975,6 +1161,7 @@ export function CloudSandboxesSettings() {
       </div>
 
       <SettingsSection
+        id="cloud-sandbox-install-script"
         title={gt`Install software`}
         description={
           <T>
@@ -988,23 +1175,117 @@ export function CloudSandboxesSettings() {
             <TerminalIcon className="size-3.5" />
             <T>Install script</T>
           </span>
-          <span>
-            <T>Runs when building a snapshot</T>
-          </span>
+          <div className="flex items-center gap-2">
+            <span>
+              <T>Runs when building a snapshot</T>
+            </span>
+            <Popover>
+              <PopoverTrigger
+                render={
+                  <Button type="button" size="xs" variant="ghost">
+                    <InfoIcon className="size-3.5" />
+                    <T>Environment info</T>
+                  </Button>
+                }
+              />
+              <PopoverPopup align="end" width="md">
+                <div className="flex flex-col gap-2.5 text-xs">
+                  <div className="font-medium text-foreground">
+                    <T>Pre-installed in base snapshots</T>
+                  </div>
+                  <ul className="flex list-disc flex-col gap-1 pl-4 text-muted-foreground">
+                    <li>
+                      <T>
+                        <code className="font-mono text-foreground">t3</code> CLI, Claude Code, and
+                        Codex
+                      </T>
+                    </li>
+                    <li>
+                      <T>
+                        Repository cloned into{" "}
+                        <code className="font-mono text-foreground">$HOME/workspace</code>
+                      </T>
+                    </li>
+                    <li>
+                      <T>
+                        Auto-detected package managers when blank:{" "}
+                        <code className="font-mono text-foreground">vp</code>,{" "}
+                        <code className="font-mono text-foreground">pnpm</code>,{" "}
+                        <code className="font-mono text-foreground">bun</code>,{" "}
+                        <code className="font-mono text-foreground">yarn</code>,{" "}
+                        <code className="font-mono text-foreground">npm</code>
+                      </T>
+                    </li>
+                    <li>
+                      <T>
+                        Forwarded credentials and configured environment variables are exported
+                        before this script runs
+                      </T>
+                    </li>
+                  </ul>
+                </div>
+              </PopoverPopup>
+            </Popover>
+          </div>
         </div>
-        <div className="rounded-b-xl bg-background/40 px-3.5 py-2.5 font-mono text-xs leading-relaxed">
+        <div className="bg-background/40 px-3.5 py-2.5 font-mono text-xs leading-relaxed">
           <Textarea
             unstyled
-            rows={3}
+            rows={4}
             spellCheck={false}
+            disabled={!canManageProviders || saving}
             aria-label={gt`Install script`}
             className="w-full"
             value={installScript}
             placeholder={gt`# Leave blank to auto-detect (vp i, pnpm, npm, yarn, bun)\nvp i`}
-            onChange={(event) => setInstallScript(event.target.value)}
+            onChange={(event) =>
+              setInstallScriptDraft({
+                envId: environmentId,
+                base: savedInstallScript,
+                value: event.target.value,
+              })
+            }
           />
         </div>
+        {installScriptDirty && canManageProviders ? (
+          <div className="flex items-center justify-between gap-2 px-3.5 py-2">
+            <span className="text-xs text-muted-foreground">
+              <T>Unsaved changes</T>
+            </span>
+            <div className="flex items-center gap-1.5">
+              <Button
+                type="button"
+                size="xs"
+                variant="ghost"
+                disabled={saving}
+                onClick={() => setInstallScriptDraft(null)}
+              >
+                <T>Discard</T>
+              </Button>
+              <Button
+                type="button"
+                size="xs"
+                disabled={saving}
+                onClick={() => void handleSaveInstallScript()}
+              >
+                <T>Save script</T>
+              </Button>
+            </div>
+          </div>
+        ) : null}
       </SettingsSection>
+
+      {environmentId ? (
+        <SandboxEnvironmentVariablesSection
+          environmentId={environmentId}
+          envVars={sandboxEnvVars}
+          canManage={canManageProviders}
+          saving={saving}
+          onSave={(nextEnvVars, successTitle) =>
+            patchSettings({ sandboxEnvVars: nextEnvVars }, successTitle)
+          }
+        />
+      ) : null}
 
       {editing && environmentId ? (
         <SandboxProviderEditor

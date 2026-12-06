@@ -8,8 +8,10 @@ import {
   SandboxId,
   SandboxProviderId,
   SandboxProviderKind,
+  SandboxRole,
   SandboxSpec,
   SandboxStatus,
+  type ThreadCiModeConfig,
   ThreadId,
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
@@ -24,6 +26,7 @@ import { normalizeSandboxRepoUrl } from "./sandboxGithubAuth.ts";
 const decodeSpec = Schema.decodeUnknownOption(Schema.fromJsonString(SandboxSpec));
 const encodeSpec = Schema.encodeSync(Schema.fromJsonString(SandboxSpec));
 const decodeProviderKind = Schema.decodeUnknownOption(SandboxProviderKind);
+const decodeRole = Schema.decodeUnknownOption(SandboxRole);
 const decodeStatus = Schema.decodeUnknownOption(SandboxStatus);
 
 interface ManagedSandboxRow {
@@ -38,6 +41,7 @@ interface ManagedSandboxRow {
   readonly repo_url: string | null;
   readonly branch: string | null;
   readonly thread_id: string | null;
+  readonly role: string;
   readonly status: string;
   readonly endpoint_url: string | null;
   readonly spec_json: string;
@@ -46,6 +50,15 @@ interface ManagedSandboxRow {
   readonly created_at: string;
   readonly updated_at: string;
   readonly last_active_at: string | null;
+}
+
+interface ThreadCiModeRow {
+  readonly thread_id: string;
+  readonly enabled: number;
+  readonly provider_id: string | null;
+  readonly spec_json: string | null;
+  readonly strict_local_guard: number;
+  readonly updated_at: string;
 }
 
 interface SandboxBaseSnapshotRow {
@@ -84,6 +97,7 @@ function rowToManagedSandbox(row: ManagedSandboxRow): ManagedSandbox {
     decodeProviderKind(row.provider_kind),
     () => "command" as const,
   );
+  const role = Option.getOrElse(decodeRole(row.role), () => "environment" as const);
   const status = Option.getOrElse(decodeStatus(row.status), () => "error" as const);
   const spec = Option.getOrElse(decodeSpec(row.spec_json), () => DEFAULT_SANDBOX_SPEC);
   return {
@@ -98,6 +112,7 @@ function rowToManagedSandbox(row: ManagedSandboxRow): ManagedSandbox {
     repoUrl: row.repo_url,
     branch: row.branch,
     threadId: row.thread_id as ThreadId | null,
+    ...(role === "environment" ? {} : { role }),
     status,
     endpointUrl: row.endpoint_url,
     spec,
@@ -106,6 +121,18 @@ function rowToManagedSandbox(row: ManagedSandboxRow): ManagedSandbox {
     createdAt: row.created_at as IsoDateTime,
     updatedAt: row.updated_at as IsoDateTime,
     lastActiveAt: row.last_active_at as IsoDateTime | null,
+  };
+}
+
+function rowToThreadCiMode(row: ThreadCiModeRow): ThreadCiModeConfig {
+  const spec = row.spec_json ? Option.getOrUndefined(decodeSpec(row.spec_json)) : undefined;
+  return {
+    threadId: row.thread_id as ThreadId,
+    enabled: row.enabled === 1,
+    ...(row.provider_id ? { providerId: row.provider_id as SandboxProviderId } : {}),
+    ...(spec ? { spec } : {}),
+    ...(row.strict_local_guard === 1 ? { strictLocalGuard: true } : {}),
+    updatedAt: row.updated_at as IsoDateTime,
   };
 }
 
@@ -136,6 +163,10 @@ export class ManagedSandboxStoreError extends Schema.TaggedError<ManagedSandboxS
       "listBaseSnapshots",
       "findBaseSnapshot",
       "upsertBaseSnapshot",
+      "getThreadCiMode",
+      "upsertThreadCiMode",
+      "deleteThreadCiMode",
+      "findCiRunnerForThread",
     ]),
     cause: Schema.Defect(),
   },
@@ -171,6 +202,18 @@ export class ManagedSandboxStore extends Context.Service<
     readonly upsertBaseSnapshot: (
       snapshot: SandboxBaseSnapshot,
     ) => Effect.Effect<void, ManagedSandboxStoreError>;
+    readonly getThreadCiMode: (
+      threadId: ThreadId,
+    ) => Effect.Effect<Option.Option<ThreadCiModeConfig>, ManagedSandboxStoreError>;
+    readonly upsertThreadCiMode: (
+      config: ThreadCiModeConfig,
+    ) => Effect.Effect<void, ManagedSandboxStoreError>;
+    readonly deleteThreadCiMode: (
+      threadId: ThreadId,
+    ) => Effect.Effect<void, ManagedSandboxStoreError>;
+    readonly findCiRunnerForThread: (
+      threadId: ThreadId,
+    ) => Effect.Effect<Option.Option<ManagedSandbox>, ManagedSandboxStoreError>;
   }
 >()("t3/sandbox/ManagedSandboxStore") {}
 
@@ -237,6 +280,7 @@ const make = Effect.gen(function* () {
 
   const upsert = Effect.fn("ManagedSandboxStore.upsert")(function* (sandbox: ManagedSandbox) {
     const specJson = encodeSpec(sandbox.spec);
+    const role = sandbox.role ?? "environment";
     yield* sql`
       INSERT INTO managed_sandboxes (
         sandbox_id,
@@ -250,6 +294,7 @@ const make = Effect.gen(function* () {
         repo_url,
         branch,
         thread_id,
+        role,
         status,
         endpoint_url,
         spec_json,
@@ -270,6 +315,7 @@ const make = Effect.gen(function* () {
         ${sandbox.repoUrl},
         ${sandbox.branch},
         ${sandbox.threadId},
+        ${role},
         ${sandbox.status},
         ${sandbox.endpointUrl},
         ${specJson},
@@ -290,6 +336,7 @@ const make = Effect.gen(function* () {
         repo_url = excluded.repo_url,
         branch = excluded.branch,
         thread_id = excluded.thread_id,
+        role = excluded.role,
         status = excluded.status,
         endpoint_url = excluded.endpoint_url,
         spec_json = excluded.spec_json,
@@ -417,6 +464,85 @@ const make = Effect.gen(function* () {
     );
   });
 
+  const getThreadCiMode = Effect.fn("ManagedSandboxStore.getThreadCiMode")(function* (
+    threadId: ThreadId,
+  ) {
+    const rows = yield* sql<ThreadCiModeRow>`
+      SELECT * FROM thread_ci_modes
+      WHERE thread_id = ${threadId}
+      LIMIT 1
+    `.pipe(
+      Effect.mapError(
+        (cause) => new ManagedSandboxStoreError({ operation: "getThreadCiMode", cause }),
+      ),
+    );
+    const row = rows[0];
+    return row === undefined ? Option.none() : Option.some(rowToThreadCiMode(row));
+  });
+
+  const upsertThreadCiMode = Effect.fn("ManagedSandboxStore.upsertThreadCiMode")(function* (
+    config: ThreadCiModeConfig,
+  ) {
+    const specJson = config.spec ? encodeSpec(config.spec) : null;
+    yield* sql`
+      INSERT INTO thread_ci_modes (
+        thread_id,
+        enabled,
+        provider_id,
+        spec_json,
+        strict_local_guard,
+        updated_at
+      ) VALUES (
+        ${config.threadId},
+        ${config.enabled ? 1 : 0},
+        ${config.providerId ?? null},
+        ${specJson},
+        ${config.strictLocalGuard === true ? 1 : 0},
+        ${config.updatedAt}
+      )
+      ON CONFLICT(thread_id) DO UPDATE SET
+        enabled = excluded.enabled,
+        provider_id = excluded.provider_id,
+        spec_json = excluded.spec_json,
+        strict_local_guard = excluded.strict_local_guard,
+        updated_at = excluded.updated_at
+    `.pipe(
+      Effect.mapError(
+        (cause) => new ManagedSandboxStoreError({ operation: "upsertThreadCiMode", cause }),
+      ),
+    );
+  });
+
+  const deleteThreadCiMode = Effect.fn("ManagedSandboxStore.deleteThreadCiMode")(function* (
+    threadId: ThreadId,
+  ) {
+    yield* sql`
+      DELETE FROM thread_ci_modes
+      WHERE thread_id = ${threadId}
+    `.pipe(
+      Effect.mapError(
+        (cause) => new ManagedSandboxStoreError({ operation: "deleteThreadCiMode", cause }),
+      ),
+    );
+  });
+
+  const findCiRunnerForThread = Effect.fn("ManagedSandboxStore.findCiRunnerForThread")(function* (
+    threadId: ThreadId,
+  ) {
+    const rows = yield* sql<ManagedSandboxRow>`
+      SELECT * FROM managed_sandboxes
+      WHERE thread_id = ${threadId} AND role = 'ci-runner' AND status != 'destroyed'
+      ORDER BY updated_at DESC
+      LIMIT 1
+    `.pipe(
+      Effect.mapError(
+        (cause) => new ManagedSandboxStoreError({ operation: "findCiRunnerForThread", cause }),
+      ),
+    );
+    const row = rows[0];
+    return row === undefined ? Option.none() : Option.some(rowToManagedSandbox(row));
+  });
+
   return ManagedSandboxStore.of({
     list,
     listByThreadId,
@@ -426,6 +552,10 @@ const make = Effect.gen(function* () {
     listBaseSnapshots,
     findBaseSnapshot,
     upsertBaseSnapshot,
+    getThreadCiMode,
+    upsertThreadCiMode,
+    deleteThreadCiMode,
+    findCiRunnerForThread,
   });
 });
 

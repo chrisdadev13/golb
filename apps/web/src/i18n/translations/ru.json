@@ -6846,6 +6846,10 @@
   "6218c3fb8624cbcd": "Только уведомления",
   "763ad513af5fa9d2": "Только звук",
   "9dd3469b2a5a9163": "Уведомления со звуком",
+  "c1adec43d921f9da": "Нет",
+  "ea0d09d162a69dab": "Классический (завершение)",
+  "3ed5eb23717e2452": "Классический (ввод)",
+  "8cfa4b9e1675419a": "Классический",
   "19b2e495ea84d16a": "Загрузка сообщений...",
   "4998b32b94fbd13b": "Синхронизация сообщений...",
   "b93a0fc300745519": "Не удалось синхронизировать сообщения",
@@ -7145,8 +7149,46 @@
     },
     "»"
   ],
+  "85d05a42214cd9bc": "Could not update CI Mode",
   "12e35e5a378df62f": "Could not bake base snapshot",
   "ee2c801d49dd6cdb": "Base snapshot ready",
+  "e60b9a846520b3fb": "Could not pause CI runner",
+  "a2f7d8ea467d46ba": "Could not destroy CI runner",
+  "2bdcfa82d3fdfb15": ["CI Mode on · ", ["provider"], " (", ["vcpus"], " vCPU)"],
+  "c346f094ccb9d7ae": "CI Mode on",
+  "61b94e6266a66a40": "CI Mode · Run builds, tests & git hooks in the cloud",
+  "0554094c75ff286e": "CI Mode",
+  "c062b5f804b60565": "CI · Running",
+  "526b69581e8b57aa": "CI · Sleeping",
+  "721db03607aeb4e8": "CI Mode",
+  "df70e90bdb3c2adc": "CI",
+  "d02d3885b7326a98": "On",
+  "bc002a7e685d2734": "Keep code and agent local; offload tests, builds, and git hooks to a cloud runner.",
+  "8a135e63b19b5636": "Settings",
+  "d032105f9712d6db": "Enable cloud CI runner",
+  "06057252f951c3da": "Runner provider",
+  "d7f5e0987d8601a8": "Redirect heavy local commands",
+  "d8388c64527fe504": "Allows local git/search commands while blocking heavy builds or test runners from running on your machine.",
+  "bade9a01462e73bb": [
+    "Base snapshot ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "3dd5fc82a3e357ed": "No base snapshot yet",
+  "83daddc7e1576253": "Baking…",
+  "a2a8d60f52d36f2b": "Re-bake",
+  "a01cd83603fff096": "Создать",
+  "a635c68774e2eaed": [
+    "Runner: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "a2bf1741b07701ca": "Runner boots lazily on first CI command",
+  "6848686ec40ee487": "Pause",
   "9c1c04101695bc36": [["provider"], " · ", ["vcpus"], " vCPU"],
   "bcd20dcd9b550324": "Параметры облачной машины",
   "24e09759011b3a12": [
@@ -7170,7 +7212,6 @@
   ],
   "46ae487e6550f268": "Новая облачная машина",
   "73dcd7aba031d51e": "Запускает новую машину для этой ветки при отправке.",
-  "8a135e63b19b5636": "Settings",
   "2c9f15303f6643dd": "Провайдер",
   "03c5955b422faf6a": "Credential forwarding off · public repos only",
   "df0b13d74a5eae90": "Enable",
@@ -7189,17 +7230,7 @@
   "ec321402cb96e178": "Clones from GitHub",
   "2af8a808247f2269": "Include unpushed local edits",
   "2961b39b200056b7": "Bundles local commits & edits up to 2 MiB on top of the clone. Push larger changes to GitHub instead.",
-  "bade9a01462e73bb": [
-    "Base snapshot ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "8f4a7e2ebc24bd47": "No project base snapshot yet",
-  "83daddc7e1576253": "Baking…",
-  "a2a8d60f52d36f2b": "Re-bake",
-  "a01cd83603fff096": "Создать",
   "d4b2f7ee5a355f8b": "Рабочая область",
   "52fe31800606ec22": "Добавить на другую машину",
   "73aa44f35aa128cb": "Инсайт",
@@ -13433,10 +13464,6 @@
   "b69b7d542a6b90d3": "Повторить загрузку диффа",
   "77b6eadd6d957a32": "Частичный предпросмотр диффа",
   "d0cb6c38a4897276": "Файл слишком большой, чтобы показать его полностью. Счётчики учитывают все изменения.",
-  "5ada4dd68270c9ff": "Добавлен",
-  "a994d4e4accede16": "Удалён",
-  "5796d94c638231e7": "Переименован",
-  "d1358a12d37ed061": "Изменён",
   "fa327bfae95210d9": "Просмотрено",
   "33fc5bb6177811ae": "Сортировать изменённые файлы",
   "df53d06f99cf4778": "Сортировать файлы",
@@ -17016,6 +17043,7 @@
   "2c2a108aee32383b": ["Загрузка ", ["name"]],
   "cdcb2966c3be8c9f": ["Подготовка ", ["name"]],
   "616ec985c9a18180": ["Добавить ", ["name"]],
+  "5ada4dd68270c9ff": "Добавлен",
   "74c9bbb10516e2f7": "Добавить",
   "25a62c0f3cb82bf9": "Выберите агента",
   "38c1697744ef934b": "Ввести вручную",
@@ -17749,6 +17777,12 @@
     " untracked remote machines detected."
   ],
   "f8919bf774803df9": [["updated"], " updated."],
+  "ffd717d14d4104c8": "Saved install script",
+  "913db528c052a0f9": "Could not start cloud setup agent",
+  "06cb3d21d46178ff": "No AI provider configured",
+  "37479954e9dd799a": "Enable an AI provider in Settings → Providers before configuring with an agent.",
+  "eb8b6c8db48baccf": "Configure cloud machine",
+  "b737a8a839ad2af4": "Could not start setup agent",
   "63be8171cdd3dace": "Base snapshot saved",
   "0f6d7b77cbec7dc4": "Cloud machines",
   "79ced56b4e01c735": "Updated default cloud provider",
@@ -17760,6 +17794,8 @@
   "1a0c999db1e9896a": "Добавить провайдера",
   "482a1b22286ec009": "Connect an environment to configure cloud sandbox machines.",
   "cb28e09e358d88b8": "Orchestrating environment",
+  "3f128a80ac59b7fb": "Let an agent inspect your repository, write your install script, and set up environment variables.",
+  "3db6cd8b3ec5483a": "Configure with an agent",
   "54c9e4f7fc7fdab5": "Restart your T3 server to activate cloud machine orchestration.",
   "5c0beef6435569b4": "Connect a cloud provider to spin up isolated agent machines.",
   "c7efb1e76f663bb7": [
@@ -17790,6 +17826,7 @@
   "24ff6e2760fd26d8": "Sync",
   "989b65cb11eb5700": "Loading cloud machines…",
   "604ddb719730779e": "No active machines or saved snapshots yet.",
+  "57a5dbadaa504e80": "CI runner",
   "99327116722f324d": [
     {
       "i": 1,
@@ -17803,7 +17840,6 @@
     },
     " GB RAM"
   ],
-  "6848686ec40ee487": "Pause",
   "01b216e751886bce": "Snapshot",
   "5c3e33c17a1c7cf2": "Разбудить",
   "43b533cf551955cc": "Choose a cloud provider to run agent sandboxes",
@@ -17845,6 +17881,66 @@
   "3af6bdd7c4df9d57": "Base snapshots pre-install T3, Claude Code, Codex, and your repository dependencies. Add extra setup commands below, or leave blank to auto-detect your package manager.",
   "eab3eef90a9c8e76": "Install script",
   "6967107d1026d6ff": "Runs when building a snapshot",
+  "f0e6acd6b733e6da": "Environment info",
+  "85f8521a07f6a14d": "Pre-installed in base snapshots",
+  "704fbd34ba0b7990": [
+    {
+      "t": "code",
+      "i": 1,
+      "c": "t3"
+    },
+    " CLI, Claude Code, and Codex"
+  ],
+  "1b29e989923f8372": [
+    "Repository cloned into",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "$HOME/workspace"
+    }
+  ],
+  "f760902f5f51a59c": [
+    "Auto-detected package managers when blank:",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "vp"
+    },
+    ",",
+    " ",
+    {
+      "t": "code",
+      "i": 2,
+      "c": "pnpm"
+    },
+    ",",
+    " ",
+    {
+      "t": "code",
+      "i": 3,
+      "c": "bun"
+    },
+    ",",
+    " ",
+    {
+      "t": "code",
+      "i": 4,
+      "c": "yarn"
+    },
+    ",",
+    " ",
+    {
+      "t": "code",
+      "i": 5,
+      "c": "npm"
+    }
+  ],
+  "86b244747cb38d36": "Forwarded credentials and configured environment variables are exported before this script runs",
+  "f1c2b5efcc7cc7e7": "Unsaved changes",
+  "97585565390197f6": "Отменить",
+  "ba25a53c09c574a3": "Save script",
   "73076e4b1abe7154": "Модель OpenRouter",
   "3dd684fce2f7fd48": "Поиск моделей расшифровки",
   "d6a83a50104ff552": "Не удалось сохранить изменение. Проверьте подключение и повторите попытку.",
@@ -19598,6 +19694,18 @@
   "ef17f1556922239b": "Уведомления недоступны в этом браузере. Режим «Только звук» по-прежнему доступен.",
   "9ee6f063bf6f5ed6": "Разрешите уведомления в настройках браузера или системы, затем снова выберите этот вариант. Режим «Только звук» по-прежнему доступен.",
   "492e983fffbd2d95": "Уведомления тредов",
+  "f0e0f98edaa3d603": "Звук, который воспроизводится при завершении треда или руководства по ревью.",
+  "8cfa965ca3e0c6d3": "Звук завершения",
+  "ad38a573ab5428af": "Сбросить звук завершения на значение по умолчанию",
+  "590fbde8bafec602": "Прослушать звук завершения",
+  "ad6a7a17c6de324b": "Звук, который воспроизводится, когда тред ждёт ввод или подтверждение либо достигает лимита использования.",
+  "b2da2f6ee41de3cd": "Звук ввода и подтверждения",
+  "5e734e6e592827d1": "Сбросить звук ввода и подтверждения на значение по умолчанию",
+  "c3e826710486852d": "Прослушать звук ввода и подтверждения",
+  "5fedfa256197e00c": "Звук, который воспроизводится при сбое треда или руководства по ревью.",
+  "752cdc1a8f237b32": "Звук ошибки",
+  "d8ae96620b451b35": "Сбросить звук ошибки на значение по умолчанию",
+  "3b90550ee7cb9e00": "Прослушать звук ошибки",
   "6fecb28c9edcca49": ["Запрос манифеста лицензий завершился со статусом ", ["status"], "."],
   "3da7bd7eaf07f4f9": "Не удалось загрузить манифест лицензий.",
   "fde6363e9a175991": "Манифест лицензий загружался слишком долго.",
@@ -20398,6 +20506,75 @@
   "7a5b4b6a44264be8": "No GitHub auth detected. Paste a PAT below or connect GitHub in Source control.",
   "9a4d512061499c95": "Source control",
   "ab439a8942da1c89": "Save credential profile",
+  "bf879a4e973393ad": "Leave blank to keep stored secret, or enter a new value",
+  "c026a02e766e35a5": "Paste secret value or pick from a secret provider",
+  "77f1ba25c470634b": "Enter value",
+  "52a4df564c4de49a": ".env contents",
+  "0cc7fb4dd1ee116f": "Updated environment variable",
+  "a1d5996fc663f0f7": "Added environment variable",
+  "5c7bbbc5a4ee4e60": "Removed environment variable",
+  "71852bc724dcef3e": ["Imported ", ["count"], " environment variables"],
+  "4b7cb4af9d067cb2": "Stored encrypted",
+  "8b03cb50b35c5a36": ["Hide ", ["name"]],
+  "a317dff4904ede13": ["Reveal ", ["name"]],
+  "263a68303cccdf1c": ["Actions for ", ["name"]],
+  "ac8c64f40283ba73": "Edit environment variable",
+  "fafb4e6874bee127": "Add environment variable",
+  "543dc56998ac51e5": "Injected into cloud machines you create and refreshed when they wake or build snapshots.",
+  "ac12b20b5ae7b2de": "Use letters, numbers, and underscores starting with a letter or underscore.",
+  "fdd8cf4fe92824d5": "An environment variable with this name already exists.",
+  "7585edae0cd524a4": "Sensitive secret",
+  "2b770d21222c7570": "Store encrypted in the secret store and redact from bootstrap logs.",
+  "cabc718fa1a5c436": "Value",
+  "c898a529bff29711": "Save variable",
+  "4c92bd82d699e929": "Import .env",
+  "7cf0106a96433d1d": [
+    "Paste ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": ".env"
+    },
+    " lines or upload a file. Secret-like keys are marked sensitive automatically and stored encrypted."
+  ],
+  "dcf44bc10462867a": ".env contents",
+  "083c9be902a47197": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " variables ready to import"
+  ],
+  "4b25c6e467230bac": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " skipped"
+  ],
+  "f38ce92f33044dde": "Overwrite",
+  "950e36bc54984e6d": "No valid KEY=value entries found yet.",
+  "5f36aea4f06d3c95": [
+    "Import ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "e30b840393c5dc4c": "Import",
+  "7afebfb54fb78790": "Applied to cloud machines you create and refreshed when they wake. Sensitive values are stored encrypted and redacted from logs.",
+  "81dd3669559cf2c8": [
+    "No custom environment variables configured yet. Add API keys, git author emails, or import a ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": ".env"
+    },
+    " file."
+  ],
+  "95726543455dc013": "Secret ref",
+  "a351ff93c0a527c3": "Stored encrypted on server",
+  "aba29e77e52bca46": "Delete",
   "0a2f0ec8f559ced1": "Custom sandbox command",
   "1385dbf1d12edecf": "Medium",
   "0d352acf15ed0d13": "XL",
@@ -21990,7 +22167,6 @@
       }
     }
   ],
-  "97585565390197f6": "Отменить",
   "9d751177d2dfe094": "Подключение",
   "1be0173cb31a7f78": "Использовать",
   "55691ca2a2110600": "Заголовки тредов и другой генерируемый текст",
@@ -22960,7 +23136,10 @@
   "3792d438dd71b999": "пул-реквест слияние закрыт автоматически боковая панель",
   "6481013eafb34fdb": "пул-реквест бездействие авторазбор слияние закрытие боковая панель",
   "f1c5283ef348ebb4": "тред тайм-аут активность боковая панель",
-  "06fc34ffaa476b64": "уведомление звук сигнал завершение ввод подтверждение рабочий стол",
+  "2dc06e9a4d6ba67a": "уведомление звук сигнал аудио оповещение завершение ввод подтверждение рабочий стол opencode",
+  "123785c056b2895c": "уведомление сигнал аудио оповещение завершено готово opencode staplebops bip-bop yup",
+  "1d373e3f3c2ac814": "уведомление сигнал аудио оповещение вопрос разрешение opencode staplebops bip-bop",
+  "da45783fd2115c82": "уведомление сигнал аудио оповещение сбой ошибка opencode nope",
   "e53926e46882fb86": "уведомление всплывающее окно завершение ввод подтверждение ошибка",
   "5ac8ffe5a0115823": "локаль перевод english английский deutsch немецкий español испанский français французский português португальский brasil бразильский chinese китайский 中文 japanese японский 日本語 korean корейский 한국어 russian русский шведский swedish svenska sprache idioma langue 语言 言語 언어 язык",
   "3ac964c639e5b2de": "Формат времени",
@@ -23082,13 +23261,16 @@
   "c9830652a255727f": "подключения сервер бэкенд локальный удалённый доступ административные разрешения область ссылки сопряжения qr-код авторизованные клиенты сеансы отозвать конечная точка",
   "7a08bf5ecf7df3eb": "привязать другой компьютер vps агенты работают там передача код сопряжения",
   "e20f0878193be8ee": "добавить сопряжение бэкенд хост код ssh конфигурация агент туннель сохранённые t3 connect",
-  "b4343149378d100c": "cloud sandbox machine boat vercel microvm vm vcpu ram specs snapshot remote conductor",
+  "fc0485ea2ba6096c": "cloud sandbox machine boat vercel microvm vm vcpu ram specs snapshot remote conductor configure agent ai setup",
   "56131effacac385d": "Default machine specs",
   "4d0f887e34b0f56c": "cloud sandbox vcpu memory disk region snapshot idle sleep lifetime",
   "a41a63276e4f74ac": "Project base snapshots",
   "4ced10926b2b3aa3": "cloud sandbox bake base snapshot prewarm dependencies fast boot",
   "b831f654c903fa0f": "Credential forwarding",
   "a9727dec507da932": "cloud sandbox credentials github token api key anthropic openai gemini",
+  "9827fa153f68412f": "cloud sandbox install script setup commands snapshot preinstall",
+  "4684d41a42f29f8e": "Environment variables",
+  "dd6bc28183966bab": "cloud sandbox environment variables env dotenv import secrets",
   "4bfcc5874edbfbc4": "Балансировка нагрузки",
   "71d313d6073a3f20": "автоматически компьютер окружение ресурсы cpu память мощность предпочтение вес общие проекты",
   "27c0cd860622936f": "Общий доступ к пул-реквестам",

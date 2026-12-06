@@ -13,6 +13,7 @@ export function FoldedSettingsSection({
   summary,
   control,
   headerPlacement = "inside",
+  variant = "grouped",
   collapsedContent,
   children,
 }: {
@@ -22,6 +23,7 @@ export function FoldedSettingsSection({
   readonly summary?: string | null;
   readonly control?: ReactNode;
   readonly headerPlacement?: "inside" | "outside";
+  readonly variant?: "grouped" | "flat";
   /** Shown under the header only while folded. */
   readonly collapsedContent?: ReactNode;
   readonly children: ReactNode;
@@ -71,16 +73,27 @@ export function FoldedSettingsSection({
     );
   }
 
+  const isFlat = variant === "flat";
+
   return (
     <section id={id} ref={targetRef} tabIndex={-1} className="outline-none">
-      <Collapsible open={open} onOpenChange={setOpen} render={<SettingsGroup divided={false} />}>
+      <Collapsible
+        open={open}
+        onOpenChange={setOpen}
+        render={isFlat ? undefined : <SettingsGroup divided={false} />}
+      >
         {/* On a narrow screen the controls drop below the title instead of covering it. */}
-        <div className="flex flex-wrap items-center gap-x-4 px-4">
-          <CollapsibleTrigger className="flex min-h-12 min-w-0 flex-1 basis-40 cursor-pointer items-center gap-2 rounded-md py-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+        <div
+          className={cn(
+            "flex flex-wrap items-center gap-x-4 px-4 transition-colors hover:bg-muted/25",
+            !isFlat && (open || collapsedContent ? "rounded-t-xl" : "rounded-xl"),
+          )}
+        >
+          <CollapsibleTrigger className="group/fold-trigger flex min-h-12 min-w-0 flex-1 basis-40 cursor-pointer items-center gap-2 rounded-md py-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
             <ChevronRightIcon
               aria-hidden
               className={cn(
-                "size-3.5 shrink-0 text-muted-foreground transition-transform duration-150 motion-reduce:transition-none",
+                "size-3.5 shrink-0 text-muted-foreground transition-[transform,color] duration-150 group-hover/fold-trigger:text-foreground motion-reduce:transition-none",
                 open && "rotate-90",
               )}
             />
@@ -99,7 +112,12 @@ export function FoldedSettingsSection({
           <div className="border-t border-border/55 empty:hidden">{collapsedContent}</div>
         ) : null}
         <CollapsiblePanel>
-          <div className="border-t border-border/55 *:not-first:border-t *:not-first:border-border/55">
+          <div
+            className={cn(
+              "border-t border-border/55 *:not-first:border-t *:not-first:border-border/55",
+              isFlat && "bg-muted/15 [&>[data-slot=settings-row]]:rounded-none",
+            )}
+          >
             {children}
           </div>
         </CollapsiblePanel>

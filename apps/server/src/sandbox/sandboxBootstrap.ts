@@ -405,6 +405,47 @@ export function buildSandboxBaseSnapshotBakeScript(input: {
 }
 
 /**
+ * Generates a lightweight POSIX sh script to prepare a CI runner VM's workspace
+ * without installing or starting `t3 serve` (used by CI Mode).
+ */
+export function buildCiRunnerWorkspaceInitScript(input: {
+  readonly repoUrl?: string | undefined;
+  readonly branch?: string | undefined;
+  readonly envVars?: ReadonlyArray<SandboxEnvEntry> | undefined;
+  readonly handoff?: SandboxHandoffPayload | undefined;
+}): string {
+  const lines: string[] = [
+    "set -eu",
+    'export PATH="$HOME/.local/bin:$HOME/.t3/bin:/usr/local/bin:$PATH"',
+    'WORKSPACE_DIR="${T3_WORKSPACE_DIR:-$HOME/workspace}"',
+    'mkdir -p "$WORKSPACE_DIR"',
+  ];
+
+  const hasGitAskpass = appendEnvAndGitAuthLines(lines, input.envVars);
+  appendCloneLines(lines, {
+    repoUrl: input.repoUrl,
+    branch: input.branch,
+    checkoutBranchOnExistingRepo: input.handoff === undefined,
+  });
+
+  if (input.handoff) {
+    appendHandoffApplyLines(lines, input.handoff);
+  }
+
+  lines.push(
+    'if [ ! -d "$WORKSPACE_DIR/.git" ]; then',
+    '  git -C "$WORKSPACE_DIR" init --quiet',
+    "fi",
+  );
+
+  if (hasGitAskpass) {
+    lines.push("rm -f /tmp/t3-git-askpass.sh");
+  }
+
+  return lines.join("\n");
+}
+
+/**
  * Polls a sandbox's `/.well-known/t3/environment` endpoint until `t3 serve` is ready
  * (within a bounded timeout), then exchanges the one-time `bootstrapToken` at `/oauth/token`
  * for a scoped bearer session token.

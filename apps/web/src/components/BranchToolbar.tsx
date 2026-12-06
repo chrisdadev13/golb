@@ -66,6 +66,7 @@ import { openAddProjectToMachine } from "./AddProjectToMachineDialog";
 import { type AddProjectTarget, useAddProjectTargets } from "../hooks/useAddProjectTargets";
 import { BranchToolbarEnvModeSelector } from "./BranchToolbarEnvModeSelector";
 import { BranchToolbarCloudLauncher } from "./BranchToolbarCloudLauncher";
+import { BranchToolbarCiModeControl } from "./BranchToolbarCiModeControl";
 import { PreviousWorktreeItemContent } from "./PreviousWorktreeItemContent";
 import { WorktreeRepositoriesControl } from "./WorktreeRepositoriesControl";
 import { useWorktreeBaseBranch } from "../worktreeRepositoryChoiceStore";
@@ -941,6 +942,22 @@ export const BranchToolbar = memo(function BranchToolbar({
       isGitRepo={showGitControls}
     />
   ) : null;
+  const ciModeControl =
+    !isCloudArmed &&
+    serverConfig?.environment.capabilities.cloudSandboxes === true &&
+    canOperate &&
+    cloudProviders.length > 0 ? (
+      <BranchToolbarCiModeControl
+        popupSide={popupSide}
+        environmentId={environmentId}
+        projectId={projectId}
+        projectName={activeProject.title}
+        repoUrl={activeProject.repositoryIdentity?.locator.remoteUrl}
+        branch={activeThreadBranchOverride}
+        draftTargetKey={draftTargetKey}
+        serverThreadId={isServerThread ? threadId : null}
+      />
+    ) : null;
 
   return (
     <ComposerSurface.ContextStrip
@@ -979,6 +996,7 @@ export const BranchToolbar = memo(function BranchToolbar({
             onAddToMachine={onAddToMachine}
           />
           {cloudOptionsControl}
+          {ciModeControl}
         </div>
       ) : null}
       {showGitControls || showEnvironmentIndicator ? (
@@ -1017,18 +1035,23 @@ export const BranchToolbar = memo(function BranchToolbar({
           {isCloudArmed ? (
             cloudOptionsControl
           ) : showGitControls ? (
-            <BranchToolbarEnvModeSelector
-              popupSide={popupSide}
-              forceNewWorktree={forceNewWorktree}
-              envLocked={envModeLocked}
-              effectiveEnvMode={effectiveEnvMode}
-              activeWorktreePath={activeWorktreePath}
-              onEnvModeChange={onEnvModeChange}
-              previousWorktreeLabel={previousWorktreeLabel}
-              previousWorktreeBranch={previousWorktreeSeed?.branch ?? null}
-              onUsePreviousWorktree={onUsePreviousWorktree}
-            />
-          ) : null}
+            <>
+              <BranchToolbarEnvModeSelector
+                popupSide={popupSide}
+                forceNewWorktree={forceNewWorktree}
+                envLocked={envModeLocked}
+                effectiveEnvMode={effectiveEnvMode}
+                activeWorktreePath={activeWorktreePath}
+                onEnvModeChange={onEnvModeChange}
+                previousWorktreeLabel={previousWorktreeLabel}
+                previousWorktreeBranch={previousWorktreeSeed?.branch ?? null}
+                onUsePreviousWorktree={onUsePreviousWorktree}
+              />
+              {ciModeControl}
+            </>
+          ) : (
+            ciModeControl
+          )}
         </div>
       ) : null}
 

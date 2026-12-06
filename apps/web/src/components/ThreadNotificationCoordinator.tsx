@@ -29,6 +29,7 @@ import {
   hasDesktopNotifications,
   hasNotificationSound,
   playNotificationSound,
+  preloadNotificationSounds,
   setNotificationBadge,
   threadNotificationTag,
   unlockNotificationAudio,
@@ -145,7 +146,13 @@ export function startThreadNotifications(
         .has(threadKey({ environmentId, threadId: thread.id }))
     )
       return;
-    const { notificationMode: mode, inAppNotificationsEnabled } = getClientSettings();
+    const {
+      notificationMode: mode,
+      notificationCompletionSound,
+      notificationInputSound,
+      notificationErrorSound,
+      inAppNotificationsEnabled,
+    } = getClientSettings();
     const active = activeThread();
     const title =
       kind === "completion"
@@ -160,7 +167,13 @@ export function startThreadNotifications(
                 ? m(msg("Guest request"))
                 : m(msg("Input needed"));
     if (hasNotificationSound(mode)) {
-      void playNotificationSound(kind, () =>
+      const soundId =
+        kind === "completion"
+          ? notificationCompletionSound
+          : status === "failed"
+            ? notificationErrorSound
+            : notificationInputSound;
+      void playNotificationSound(soundId, () =>
         hasNotificationSound(getClientSettings().notificationMode),
       );
     }
@@ -391,12 +404,25 @@ export function startThreadNotifications(
     if (count !== pending.size) setNotificationBadge(pending.size);
   };
 
+  const configuredSounds = () => {
+    const settings = getClientSettings();
+    return [
+      settings.notificationCompletionSound,
+      settings.notificationInputSound,
+      settings.notificationErrorSound,
+    ] as const;
+  };
+  const unlockConfiguredAudio = () => unlockNotificationAudio(configuredSounds());
+
   // Listeners that only exist for some notification modes, rebuilt when the mode changes.
   let appliedMode: ClientSettings["notificationMode"] | null = null;
   let stopModeListeners = () => {};
   const applyMode = () => {
     const nextMode = getClientSettings().notificationMode;
-    if (nextMode === appliedMode) return;
+    if (nextMode === appliedMode) {
+      if (hasNotificationSound(nextMode)) preloadNotificationSounds(configuredSounds());
+      return;
+    }
     appliedMode = nextMode;
     stopModeListeners();
     clearPending();
@@ -412,12 +438,12 @@ export function startThreadNotifications(
     }
     if (hasNotificationSound(nextMode)) {
       // Electron's default autoplay policy needs no gesture, unlike browsers.
-      if (window.desktopBridge) unlockNotificationAudio();
-      document.addEventListener("pointerdown", unlockNotificationAudio);
-      document.addEventListener("keydown", unlockNotificationAudio);
+      if (window.desktopBridge) unlockConfiguredAudio();
+      document.addEventListener("pointerdown", unlockConfiguredAudio);
+      document.addEventListener("keydown", unlockConfiguredAudio);
       stops.push(() => {
-        document.removeEventListener("pointerdown", unlockNotificationAudio);
-        document.removeEventListener("keydown", unlockNotificationAudio);
+        document.removeEventListener("pointerdown", unlockConfiguredAudio);
+        document.removeEventListener("keydown", unlockConfiguredAudio);
       });
     }
     stopModeListeners = () => {

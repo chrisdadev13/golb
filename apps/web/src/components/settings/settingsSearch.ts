@@ -926,7 +926,34 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "thread-notifications",
     title: msg("Thread notifications"),
     to: "/settings/general",
-    searchTerms: [msg("notification sound alert completion input approval desktop")],
+    searchTerms: [
+      msg("notification sound chime audio alert completion input approval desktop opencode"),
+    ],
+  },
+  {
+    id: "notification-completion-sound",
+    title: msg("Completion sound"),
+    to: "/settings/general",
+    targetId: "thread-notifications",
+    searchTerms: [
+      msg("notification chime audio alert finished done opencode staplebops bip-bop yup"),
+    ],
+  },
+  {
+    id: "notification-input-sound",
+    title: msg("Input and approval sound"),
+    to: "/settings/general",
+    targetId: "thread-notifications",
+    searchTerms: [
+      msg("notification chime audio alert question permission opencode staplebops bip-bop"),
+    ],
+  },
+  {
+    id: "notification-error-sound",
+    title: msg("Error sound"),
+    to: "/settings/general",
+    targetId: "thread-notifications",
+    searchTerms: [msg("notification chime audio alert failure failed opencode nope")],
   },
   {
     id: "in-app-notifications",
@@ -1690,7 +1717,9 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/sandboxes",
     targetId: "cloud-sandbox-providers",
     searchTerms: [
-      msg("cloud sandbox machine boat vercel microvm vm vcpu ram specs snapshot remote conductor"),
+      msg(
+        "cloud sandbox machine boat vercel microvm vm vcpu ram specs snapshot remote conductor configure agent ai setup",
+      ),
     ],
   },
   {
@@ -1713,6 +1742,20 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/sandboxes",
     targetId: "cloud-sandbox-credentials",
     searchTerms: [msg("cloud sandbox credentials github token api key anthropic openai gemini")],
+  },
+  {
+    id: "cloud-sandbox-install-script",
+    title: msg("Install software"),
+    to: "/settings/sandboxes",
+    targetId: "cloud-sandbox-install-script",
+    searchTerms: [msg("cloud sandbox install script setup commands snapshot preinstall")],
+  },
+  {
+    id: "cloud-sandbox-env-vars",
+    title: msg("Environment variables"),
+    to: "/settings/sandboxes",
+    targetId: "cloud-sandbox-env-vars",
+    searchTerms: [msg("cloud sandbox environment variables env dotenv import secrets")],
   },
   {
     id: "load-balancing",

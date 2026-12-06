@@ -128,7 +128,8 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --glass-opacity: 80%;
   --glass-saturation: 1.14;
   --desktop-window-right-resize-inset: 0px;
-  --workspace-topbar-height: 52px;
+  --workspace-shell-topbar-height: 52px;
+  --workspace-topbar-height: var(--workspace-shell-topbar-height);
   --workspace-controls-top: 0px;
   --workspace-controls-left: calc(env(safe-area-inset-left) + 0.75rem);
   --workspace-controls-right: calc(env(safe-area-inset-right) + 0.75rem);
@@ -164,7 +165,8 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 
 .wco {
   --native-titlebar-height: env(titlebar-area-height, 0px);
-  --workspace-topbar-height: max(40px, env(titlebar-area-height, 52px));
+  --workspace-shell-topbar-height: max(40px, env(titlebar-area-height, 52px));
+  --workspace-topbar-height: var(--workspace-shell-topbar-height);
   --workspace-controls-top: env(titlebar-area-y, 0px);
   --workspace-controls-left: calc(env(titlebar-area-x, 0px) + 0.75rem);
   --workspace-controls-right: calc(
@@ -631,6 +633,49 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   animation: var(--animate-spin);
   animation-play-state: var(--visible-animation-state, paused);
   will-change: var(--visible-animation-will-change, auto);
+}
+
+@keyframes working-grid-diagonal {
+  0% {
+    opacity: 1;
+  }
+  42.8571% {
+    opacity: 0.23;
+  }
+  100% {
+    opacity: 0.23;
+  }
+}
+
+@utility visible-animate-working-grid {
+  & > path {
+    animation: working-grid-diagonal 1120ms step-end infinite;
+    animation-play-state: var(--visible-animation-state, paused);
+  }
+  & > path:nth-child(2) {
+    animation-delay: -160ms;
+  }
+  & > path:nth-child(3) {
+    animation-delay: -320ms;
+  }
+  & > path:nth-child(4) {
+    animation-delay: -480ms;
+  }
+  & > path:nth-child(5) {
+    animation-delay: -640ms;
+  }
+  & > path:nth-child(6) {
+    animation-delay: -800ms;
+  }
+  & > path:nth-child(7) {
+    animation-delay: -960ms;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    & > path {
+      animation: none;
+    }
+  }
 }
 
 @keyframes live-activity-focus {
@@ -1337,6 +1382,16 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   }
 }
 
+/* Match the outer inset frame to the app sidebar's dark true-black surface when unthemed. */
+html:not([data-theme-id]),
+html[data-theme-id=""] {
+  & [data-slot="sidebar-wrapper"]:has([data-app-sidebar]) {
+    @variant dark {
+      --sidebar: #000;
+    }
+  }
+}
+
 /* Modified files get a muted blue so added and deleted files lead. Built from the info token,
    which themes do not override, so it stays blue in every theme. */
 :root {
@@ -1363,7 +1418,8 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 /* Sections in the provider detail pane sit flat in its card instead of nesting cards inside
    it. Headings and row dividers still separate them. */
 [data-provider-detail] [data-slot="settings-group"] {
-  border-color: transparent;
+  border: 0;
+  border-radius: 0;
   background: transparent;
   box-shadow: none;
 }

@@ -122,6 +122,8 @@ import { MessageToolkit } from "./toolkits/message/tools.ts";
 import * as MessageHandlers from "./toolkits/message/handlers.ts";
 import { SandboxToolkit } from "./toolkits/sandbox/tools.ts";
 import * as SandboxHandlers from "./toolkits/sandbox/handlers.ts";
+import { CiToolkit } from "./toolkits/ci/tools.ts";
+import * as CiHandlers from "./toolkits/ci/handlers.ts";
 import { HtmlPreviewTool, HtmlPreviewToolkit, HtmlRenderToolkit } from "./toolkits/html/tools.ts";
 import { MCP_HTTP_PATH } from "../httpCors.ts";
 import { requestUrl } from "../requestUrl.ts";
@@ -1552,7 +1554,11 @@ const layerWorkflowToolkit = toolkitRegistration(WorkflowToolkit, WorkflowHandle
 
 export const layerMessageToolkit = toolkitRegistration(MessageToolkit, MessageHandlers.layer);
 
-export const layerSandboxToolkit = toolkitRegistration(SandboxToolkit, SandboxHandlers.layer);
+export const layerSandboxToolkit = toolkitRegistration(SandboxToolkit, SandboxHandlers.layer).pipe(
+  Layer.provide(ThreadCommandExecutor.layer),
+);
+
+const layerCiToolkit = toolkitRegistration(CiToolkit, CiHandlers.layer);
 
 const layerWorktreeToolkitRegistration = toolkitRegistration(
   WorktreeToolkit,
@@ -1661,6 +1667,7 @@ export const layerTools = Layer.mergeAll(
   layerHtmlToolkit,
   layerMessageToolkit,
   layerSandboxToolkit,
+  layerCiToolkit,
 );
 
 const enabledWhenFallbackClient = {

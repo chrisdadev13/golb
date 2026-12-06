@@ -12,6 +12,7 @@ import {
   type SandboxConnectionBootstrap,
   type SandboxProviderId,
   type SandboxSpec,
+  type ThreadCiModeConfig,
   type ThreadId,
 } from "@t3tools/contracts";
 import {
@@ -97,6 +98,143 @@ export function useSandboxBaseSnapshots(
     refresh: query.refresh,
   };
 }
+
+export function useThreadCiMode(
+  environmentId: EnvironmentId | null,
+  threadId: ThreadId | null,
+): {
+  readonly config: ThreadCiModeConfig | null;
+  readonly runner: ManagedSandbox | null;
+  readonly loaded: boolean;
+  readonly error: string | null;
+  readonly refresh: () => void;
+} {
+  const resolve = useMessages();
+  const query = useEnvironmentQuery(
+    environmentId === null || threadId === null
+      ? null
+      : sandboxEnvironment.getThreadCiModeQuery({
+          environmentId,
+          input: { threadId },
+        }),
+    resolve,
+  );
+  return {
+    config: query.data?.config ?? null,
+    runner: query.data?.runner ?? null,
+    loaded: query.data !== null,
+    error: query.error,
+    refresh: query.refresh,
+  };
+}
+
+export interface DraftCiModeTarget {
+  readonly enabled: boolean;
+  readonly providerId: SandboxProviderId;
+  readonly spec?: SandboxSpec | undefined;
+  readonly strictLocalGuard: boolean;
+}
+
+const CI_MODE_PROJECT_DEFAULTS_STORAGE_KEY = "t3code:ci-mode-defaults:v1";
+
+function loadSavedProjectCiModeDefaults(): Readonly<Record<string, DraftCiModeTarget>> {
+  const storage = readBrowserLocalStorage();
+  if (!storage) return {};
+  try {
+    const raw = storage.getItem(CI_MODE_PROJECT_DEFAULTS_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return {};
+    const result: Record<string, DraftCiModeTarget> = {};
+    for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
+      if (typeof value !== "object" || value === null || Array.isArray(value)) continue;
+      const entry = value as Record<string, unknown>;
+      if (typeof entry.providerId !== "string") continue;
+      const spec =
+        typeof entry.spec === "object" && entry.spec !== null && !Array.isArray(entry.spec)
+          ? (entry.spec as SandboxSpec)
+          : undefined;
+      result[key] = {
+        enabled: entry.enabled === true,
+        providerId: entry.providerId as SandboxProviderId,
+        ...(spec ? { spec } : {}),
+        strictLocalGuard: entry.strictLocalGuard === true,
+      };
+    }
+    return result;
+  } catch {
+    return {};
+  }
+}
+
+function persistProjectCiModeDefaults(defaults: Readonly<Record<string, DraftCiModeTarget>>): void {
+  const storage = readBrowserLocalStorage();
+  if (!storage) return;
+  try {
+    if (Object.keys(defaults).length === 0) {
+      storage.removeItem(CI_MODE_PROJECT_DEFAULTS_STORAGE_KEY);
+    } else {
+      storage.setItem(CI_MODE_PROJECT_DEFAULTS_STORAGE_KEY, JSON.stringify(defaults));
+    }
+  } catch {
+    // Ignore storage quota / privacy mode errors.
+  }
+}
+
+interface DraftCiModeStoreState {
+  readonly targetsByKey: Readonly<Record<string, DraftCiModeTarget>>;
+  readonly projectDefaultsByKey: Readonly<Record<string, DraftCiModeTarget>>;
+  readonly setProjectDefault: (
+    projectKey: string,
+    draftKey: string | undefined,
+    target: DraftCiModeTarget,
+  ) => void;
+  readonly clearTarget: (key: string) => void;
+  readonly resolveTarget: (
+    draftKey: string,
+    projectKey: string,
+    validProviderIds: ReadonlySet<SandboxProviderId>,
+  ) => DraftCiModeTarget | null;
+}
+
+export const useDraftCiModeStore = create<DraftCiModeStoreState>((set, get) => ({
+  targetsByKey: {},
+  projectDefaultsByKey: loadSavedProjectCiModeDefaults(),
+  setProjectDefault: (projectKey, draftKey, target) =>
+    set((state) => {
+      const normalized: DraftCiModeTarget = {
+        enabled: target.enabled,
+        providerId: target.providerId,
+        ...(target.spec ? { spec: target.spec } : {}),
+        strictLocalGuard: target.strictLocalGuard,
+      };
+      const nextDefaults = {
+        ...state.projectDefaultsByKey,
+        [projectKey]: normalized,
+      };
+      persistProjectCiModeDefaults(nextDefaults);
+      if (draftKey && draftKey in state.targetsByKey) {
+        const { [draftKey]: _omit, ...restTargets } = state.targetsByKey;
+        return { projectDefaultsByKey: nextDefaults, targetsByKey: restTargets };
+      }
+      return { projectDefaultsByKey: nextDefaults };
+    }),
+  clearTarget: (key) =>
+    set((state) => {
+      if (!(key in state.targetsByKey)) return state;
+      const { [key]: _omit, ...rest } = state.targetsByKey;
+      return { targetsByKey: rest };
+    }),
+  resolveTarget: (draftKey, projectKey, validProviderIds) => {
+    const state = get();
+    const candidate =
+      state.targetsByKey[draftKey] ?? state.projectDefaultsByKey[projectKey] ?? null;
+    if (!candidate || !candidate.enabled || !validProviderIds.has(candidate.providerId)) {
+      return null;
+    }
+    return candidate;
+  },
+}));
 
 export interface DraftCloudTarget {
   readonly mode: "new";
