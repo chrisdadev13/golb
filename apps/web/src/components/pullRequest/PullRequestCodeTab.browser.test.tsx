@@ -91,6 +91,25 @@ const diffAtoms = await vi.hoisted(async () => {
         nextCursor: null,
       }),
     ),
+    markdownDiffAtom: Atom.make(
+      AsyncResult.success({
+        patch:
+          [
+            "diff --git a/AGENTS.md b/AGENTS.md",
+            "index 1111111..2222222 100644",
+            "--- a/AGENTS.md",
+            "+++ b/AGENTS.md",
+            "@@ -1,3 +1,3 @@",
+            " ## Indicators",
+            " ",
+            "-All run in the browser.",
+            "+They are computed with Decimal in the browser.",
+            "",
+          ].join("\n") + filePatch("src/indicators.ts"),
+        truncated: false,
+        nextCursor: null,
+      }),
+    ),
     pagedDiffAtom,
   };
 });
@@ -100,6 +119,7 @@ const {
   onlyTestFilesDiffAtom,
   leadingSpaceDiffAtom,
   testFileDiffAtom,
+  markdownDiffAtom,
   pagedDiffAtom,
 } = diffAtoms;
 
@@ -107,6 +127,7 @@ const mocks = vi.hoisted(() => ({
   paged: false,
   shortPages: false,
   withTestFile: false,
+  withMarkdownFile: false,
   onlyTestFiles: false,
   whitespaceOnly: false,
   withLeadingSpaceFile: false,
@@ -161,6 +182,7 @@ vi.mock(import("~/state/pullRequests"), async (original) => {
       diff: (({ input }: { input: { cursor?: string; commit?: string } }) => {
         mocks.diffCommits.push(input.commit);
         if (mocks.paged) return pagedDiffAtom(mocks.shortPages)(input.cursor ?? "first");
+        if (mocks.withMarkdownFile) return markdownDiffAtom;
         if (mocks.onlyTestFiles) return onlyTestFilesDiffAtom;
         if (mocks.whitespaceOnly) return whitespaceOnlyDiffAtom;
         if (mocks.withLeadingSpaceFile) return leadingSpaceDiffAtom;
@@ -230,6 +252,7 @@ function setup({ paged }: { paged: boolean }) {
   mocks.paged = paged;
   mocks.shortPages = false;
   mocks.withTestFile = false;
+  mocks.withMarkdownFile = false;
   mocks.onlyTestFiles = false;
   mocks.whitespaceOnly = false;
   mocks.withLeadingSpaceFile = false;
@@ -399,4 +422,52 @@ it("keeps an unfinished inline comment when a background refresh changes another
 
   await expect.element(screen.getByText("4 files", { exact: true })).toBeVisible();
   await expect.element(input()).toHaveValue("Unsent review note");
+});
+
+it("sorts markdown files after source files, renders them as rich markdown diffs, and toggles back to source", async () => {
+  setup({ paged: false });
+  mocks.withMarkdownFile = true;
+  __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, diffFilesCollapsed: false });
+  using _preferences = {
+    [Symbol.dispose]() {
+      __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
+    },
+  };
+  const container = document.createElement("div");
+  container.className = "flex h-[600px] w-[900px]";
+  await using screen = await render(tab(0), { container });
+
+  const codeHeader = screen.getByText("src/indicators.ts", { exact: true }).first();
+  const markdownHeader = screen.getByText("AGENTS.md", { exact: true }).first();
+  await expect.element(codeHeader).toBeVisible();
+  await expect.element(markdownHeader).toBeVisible();
+  // Source code appears before Markdown docs in relevance order.
+  expect(codeHeader.element().getBoundingClientRect().top).toBeLessThan(
+    markdownHeader.element().getBoundingClientRect().top,
+  );
+
+  // Markdown renders rich HTML with inline diff spans by default.
+  await vi.waitFor(() => {
+    const markdownView = container.querySelector("[data-markdown-diff]");
+    expect(markdownView).not.toBeNull();
+    expect(markdownView?.querySelector("h2")?.textContent).toBe("Indicators");
+    expect(markdownView?.querySelector('del[data-md-diff="removed"]')?.textContent).toContain(
+      "All run",
+    );
+    expect(markdownView?.querySelector('ins[data-md-diff="added"]')?.textContent).toContain(
+      "They are computed with Decimal",
+    );
+  });
+
+  // Switching to Source diff hides the rendered Markdown view and shows source lines.
+  await screen.getByRole("button", { name: "Source diff" }).click();
+  await vi.waitFor(() => {
+    expect(container.querySelector("[data-markdown-diff]")).toBeNull();
+  });
+
+  // Switching back restores the rendered Markdown diff.
+  await screen.getByRole("button", { name: "Rendered Markdown diff" }).click();
+  await vi.waitFor(() => {
+    expect(container.querySelector("[data-markdown-diff]")).not.toBeNull();
+  });
 });

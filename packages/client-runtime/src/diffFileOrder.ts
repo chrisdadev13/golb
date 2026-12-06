@@ -1,32 +1,12 @@
+import { classifyChangedFile } from "@t3tools/shared/changedFileKind";
+
 interface OrderableDiffFile {
   readonly additionLines: ReadonlyArray<string>;
   readonly deletionLines: ReadonlyArray<string>;
 }
 
-type DiffFileTier = "source" | "test" | "generated";
+type DiffFileTier = "source" | "config" | "test" | "docs" | "generated";
 
-const GENERATED_FILE_NAMES = new Set([
-  "pnpm-lock.yaml",
-  "yarn.lock",
-  "package-lock.json",
-  "npm-shrinkwrap.json",
-  "bun.lock",
-  "bun.lockb",
-  "deno.lock",
-  "Cargo.lock",
-  "go.sum",
-  "gradle.lockfile",
-  "composer.lock",
-  "Gemfile.lock",
-  "packages.lock.json",
-  "Pipfile.lock",
-  "poetry.lock",
-  "uv.lock",
-  "flake.lock",
-  "Podfile.lock",
-  "pubspec.lock",
-  "mix.lock",
-]);
 const GENERATED_DIRECTORIES = new Set([
   "__snapshots__",
   "__generated__",
@@ -34,28 +14,44 @@ const GENERATED_DIRECTORIES = new Set([
   "build",
   "vendor",
 ]);
-const TEST_DIRECTORIES = new Set(["__tests__", "tests", "test"]);
+const CONFIG_DIRECTORIES = new Set([
+  ".github",
+  ".gitlab",
+  ".circleci",
+  ".vscode",
+  ".devcontainer",
+  ".husky",
+]);
+const CONFIG_EXTENSION = /\.(?:json|jsonc|json5|ya?ml|toml|ini|cfg|conf|properties)$/i;
+const CONFIG_NAME =
+  /^(?:dockerfile(?:\..+)?|makefile|procfile|brewfile|license(?:\..+)?|\.env(?:\..+)?|\.(?:gitignore|gitattributes|dockerignore|npmrc|nvmrc|node-version|python-version|tool-versions|editorconfig|prettierrc.*|eslintrc.*))$/i;
 // `.mts` also ends in `.ts`, so longer extensions come first.
 const MODULE_EXTENSIONS = [".mts", ".cts", ".mjs", ".cjs", ".tsx", ".jsx", ".ts", ".js"];
 
 function diffFileTier(path: string): DiffFileTier {
   const segments = path.split("/");
   const name = segments.at(-1) ?? "";
+  const dirs = segments.slice(0, -1);
+  const kind = classifyChangedFile(path);
   if (
-    GENERATED_FILE_NAMES.has(name) ||
+    kind === "generated" ||
     name.endsWith(".snap") ||
-    name.endsWith(".min.js") ||
-    name.endsWith(".min.css") ||
-    /\.generated\./.test(name) ||
-    segments.slice(0, -1).some((segment) => GENERATED_DIRECTORIES.has(segment))
+    dirs.some((segment) => GENERATED_DIRECTORIES.has(segment))
   ) {
     return "generated";
   }
-  if (
-    /\.(?:test|spec)\./.test(name) ||
-    segments.slice(0, -1).some((segment) => TEST_DIRECTORIES.has(segment))
-  ) {
+  if (kind === "docs") {
+    return "docs";
+  }
+  if (kind === "tests" || kind === "mocks") {
     return "test";
+  }
+  if (
+    CONFIG_EXTENSION.test(name) ||
+    CONFIG_NAME.test(name) ||
+    dirs.some((segment) => CONFIG_DIRECTORIES.has(segment.toLowerCase()))
+  ) {
+    return "config";
   }
   return "source";
 }
@@ -278,7 +274,14 @@ function orderByImportsAndTier<F extends OrderableDiffFile>(
       .flatMap((file) => [...file.additionLines, ...file.deletionLines]);
     imports.set(path, importedPaths(path, lines, exactPaths, byModulePath, byModuleName));
   }
-  const orderedSource = orderByImports(sourcePaths, imports);
+  const orderedSource = orderLikeTree(orderByImports(sourcePaths, imports), (path) => path);
+
+  const orderedConfig = orderLikeTree(
+    [...byPath.keys()]
+      .filter((path) => tiers.get(path) === "config")
+      .sort((left, right) => left.localeCompare(right)),
+    (path) => path,
+  );
 
   const sourcePositions = new Map<string, number>();
   const pathPositions = new Map<string, number>();
@@ -296,13 +299,27 @@ function orderByImportsAndTier<F extends OrderableDiffFile>(
       );
     });
 
-  const orderedGenerated = [...byPath.keys()]
-    .filter((path) => tiers.get(path) === "generated")
-    .sort((left, right) => left.localeCompare(right));
-
-  return [...orderedSource, ...orderedTests, ...orderedGenerated].flatMap((path) =>
-    byPath.get(path)!,
+  const orderedDocs = orderLikeTree(
+    [...byPath.keys()]
+      .filter((path) => tiers.get(path) === "docs")
+      .sort((left, right) => left.localeCompare(right)),
+    (path) => path,
   );
+
+  const orderedGenerated = orderLikeTree(
+    [...byPath.keys()]
+      .filter((path) => tiers.get(path) === "generated")
+      .sort((left, right) => left.localeCompare(right)),
+    (path) => path,
+  );
+
+  return [
+    ...orderedSource,
+    ...orderedConfig,
+    ...orderedTests,
+    ...orderedDocs,
+    ...orderedGenerated,
+  ].flatMap((path) => byPath.get(path)!);
 }
 
 /** Where each file, and each directory (with a trailing slash), first appears in `paths`. */
@@ -346,13 +363,13 @@ function orderLikeTree<F>(files: ReadonlyArray<F>, pathOf: (file: F) => string):
 }
 
 /**
- * Review order shared by every client: dependencies before dependents, tests after their source,
- * generated files last, then regrouped so each directory stays contiguous and a file tree built
- * from `diffFileTreePositions` lists files in the same order.
+ * Relevance-based review order shared by every client: production source first (dependencies before
+ * dependents, grouped by directory), then config/manifests, then tests paired with the source they
+ * cover, then Markdown and documentation, then generated/lockfile changes at the very bottom.
  */
 export function orderDiffFilesForReview<F extends OrderableDiffFile>(
   files: ReadonlyArray<F>,
   pathOf: (file: F) => string,
 ): ReadonlyArray<F> {
-  return orderLikeTree(orderByImportsAndTier(files, pathOf), pathOf);
+  return orderByImportsAndTier(files, pathOf);
 }

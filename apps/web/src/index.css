@@ -2799,3 +2799,110 @@ code {
 .messages-timeline-scroll:focus-visible {
   outline: none;
 }
+
+.pr-markdown-diff {
+  --pr-md-added-bg: light-dark(rgba(34, 197, 94, 0.14), rgba(34, 197, 94, 0.16));
+  --pr-md-added-inline-bg: light-dark(rgba(34, 197, 94, 0.2), rgba(34, 197, 94, 0.24));
+  --pr-md-added-bar: light-dark(#16a34a, #4ade80);
+  --pr-md-removed-bg: light-dark(rgba(239, 68, 68, 0.12), rgba(239, 68, 68, 0.16));
+  --pr-md-removed-inline-bg: light-dark(rgba(239, 68, 68, 0.17), rgba(239, 68, 68, 0.24));
+  --pr-md-removed-bar: light-dark(#dc2626, #f87171);
+  --pr-md-modified-bar: light-dark(#ca8a04, #eab308);
+}
+
+.pr-markdown-diff .pr-md-block {
+  position: relative;
+  margin-block: 0.5rem;
+}
+
+.pr-markdown-diff .pr-md-block > :first-child {
+  margin-top: 0;
+}
+
+.pr-markdown-diff .pr-md-block > :last-child {
+  margin-bottom: 0;
+}
+
+.pr-markdown-diff .pr-md-block[data-md-block-diff] {
+  margin-inline-start: -0.75rem;
+  padding-inline-start: 0.75rem;
+  border-inline-start: 2.5px solid transparent;
+  border-radius: 0 0.25rem 0.25rem 0;
+}
+
+.pr-markdown-diff .pr-md-block[data-md-block-diff="modified"] {
+  border-inline-start-color: var(--pr-md-modified-bar);
+}
+
+.pr-markdown-diff .pr-md-block[data-md-block-diff="added"] {
+  border-inline-start-color: var(--pr-md-added-bar);
+  background-color: var(--pr-md-added-bg);
+  padding-block: 0.25rem;
+  padding-inline-end: 0.5rem;
+}
+
+.pr-markdown-diff .pr-md-block[data-md-block-diff="new-file"] {
+  border-inline-start-color: color-mix(in srgb, var(--pr-md-added-bar) 45%, transparent);
+}
+
+.pr-markdown-diff .pr-md-block[data-md-block-diff="removed"],
+.pr-markdown-diff .pr-md-block[data-md-block-diff="deleted-file"] {
+  border-inline-start-color: var(--pr-md-removed-bar);
+  background-color: var(--pr-md-removed-bg);
+  padding-block: 0.25rem;
+  padding-inline-end: 0.5rem;
+}
+
+.pr-markdown-diff ins[data-md-diff="added"] {
+  text-decoration: none;
+  background-color: var(--pr-md-added-inline-bg);
+  border-radius: 0.2rem;
+  padding: 0.05rem 0.15rem;
+  box-decoration-break: clone;
+}
+
+.pr-markdown-diff del[data-md-diff="removed"] {
+  text-decoration: none;
+  background-color: var(--pr-md-removed-inline-bg);
+  border-radius: 0.2rem;
+  padding: 0.05rem 0.15rem;
+  box-decoration-break: clone;
+}
+
+.pr-markdown-diff tr[data-md-diff="added"] > :is(td, th),
+.pr-markdown-diff :is(td, th)[data-md-diff="added"] {
+  background-color: var(--pr-md-added-bg);
+}
+
+.pr-markdown-diff tr[data-md-diff="removed"] > :is(td, th),
+.pr-markdown-diff :is(td, th)[data-md-diff="removed"] {
+  background-color: var(--pr-md-removed-bg);
+}
+
+.pr-markdown-diff li[data-md-diff="added"] {
+  background-color: var(--pr-md-added-bg);
+  border-radius: 0.25rem;
+  padding: 0.1rem 0.35rem;
+}
+
+.pr-markdown-diff li[data-md-diff="removed"] {
+  background-color: var(--pr-md-removed-bg);
+  border-radius: 0.25rem;
+  padding: 0.1rem 0.35rem;
+}
+
+.pr-markdown-diff .pr-md-code-line {
+  display: block;
+  margin-inline: -0.75rem;
+  padding-inline: 0.75rem;
+}
+
+.pr-markdown-diff .pr-md-code-line[data-md-diff="added"],
+.pr-markdown-diff .pr-md-line-added {
+  background-color: var(--pr-md-added-bg);
+}
+
+.pr-markdown-diff .pr-md-code-line[data-md-diff="removed"],
+.pr-markdown-diff .pr-md-line-removed {
+  background-color: var(--pr-md-removed-bg);
+}
