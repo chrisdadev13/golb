@@ -4657,7 +4657,7 @@ export default function ChatView(props: ChatViewProps) {
       {embedded ? (
         content
       ) : (
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
           {hideChatHeader ? (
             isElectron ? (
               <WorkspacePageHeader electron reserveNativeControls={reserveTitleBarControlInset} />
