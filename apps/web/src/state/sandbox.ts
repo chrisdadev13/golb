@@ -12,6 +12,7 @@ import {
   type SandboxConnectionBootstrap,
   type SandboxProviderId,
   type SandboxSpec,
+  type ThreadId,
 } from "@t3tools/contracts";
 import {
   cloneUrlForProtocol,
@@ -28,6 +29,7 @@ import { environmentPresentations } from "./presentation";
 import { environmentProjects, projectEnvironment } from "./projects";
 import { useEnvironmentQuery } from "./query";
 import { environmentServerConfigsAtom, serverEnvironment } from "./server";
+import { environmentSession } from "./session";
 import { environmentShell } from "./shell";
 import { waitForAtomValue } from "./waitForAtomValue";
 
@@ -97,20 +99,92 @@ export function useSandboxBaseSnapshots(
 }
 
 export interface DraftCloudTarget {
+  readonly mode: "new";
   readonly providerId: SandboxProviderId;
-  readonly spec: SandboxSpec;
+  readonly spec?: SandboxSpec | undefined;
   readonly syncLocalWork: boolean;
+}
+
+const CLOUD_PROJECT_DEFAULTS_STORAGE_KEY = "t3code:cloud-target-defaults:v1";
+
+export function cloudProjectDefaultKey(environmentId: EnvironmentId, projectId: ProjectId): string {
+  return `${environmentId}:${projectId}`;
+}
+
+function readBrowserLocalStorage(): Storage | null {
+  try {
+    return typeof window !== "undefined" ? window.localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
+function loadSavedProjectCloudDefaults(): Readonly<Record<string, DraftCloudTarget>> {
+  const storage = readBrowserLocalStorage();
+  if (!storage) return {};
+  try {
+    const raw = storage.getItem(CLOUD_PROJECT_DEFAULTS_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return {};
+    const result: Record<string, DraftCloudTarget> = {};
+    for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
+      if (typeof value !== "object" || value === null || Array.isArray(value)) continue;
+      const entry = value as Record<string, unknown>;
+      if (entry.mode !== "new" || typeof entry.providerId !== "string") continue;
+      const spec =
+        typeof entry.spec === "object" && entry.spec !== null && !Array.isArray(entry.spec)
+          ? (entry.spec as SandboxSpec)
+          : undefined;
+      result[key] = {
+        mode: "new",
+        providerId: entry.providerId as SandboxProviderId,
+        ...(spec ? { spec } : {}),
+        syncLocalWork: entry.syncLocalWork === true,
+      };
+    }
+    return result;
+  } catch {
+    return {};
+  }
+}
+
+function persistProjectCloudDefaults(defaults: Readonly<Record<string, DraftCloudTarget>>): void {
+  const storage = readBrowserLocalStorage();
+  if (!storage) return;
+  try {
+    if (Object.keys(defaults).length === 0) {
+      storage.removeItem(CLOUD_PROJECT_DEFAULTS_STORAGE_KEY);
+    } else {
+      storage.setItem(CLOUD_PROJECT_DEFAULTS_STORAGE_KEY, JSON.stringify(defaults));
+    }
+  } catch {
+    // Ignore storage quota / privacy mode errors.
+  }
 }
 
 interface DraftCloudTargetStoreState {
   readonly targetsByKey: Readonly<Record<string, DraftCloudTarget>>;
+  readonly projectDefaultsByKey: Readonly<Record<string, DraftCloudTarget>>;
   readonly setTarget: (key: string, target: DraftCloudTarget) => void;
   readonly clearTarget: (key: string) => void;
+  readonly setProjectDefault: (
+    projectKey: string,
+    draftKey: string | undefined,
+    target: DraftCloudTarget,
+  ) => void;
+  readonly clearProjectDefault: (projectKey: string, draftKey: string | undefined) => void;
   readonly getTarget: (key: string) => DraftCloudTarget | null;
+  readonly resolveTarget: (
+    draftKey: string,
+    projectKey: string,
+    validProviderIds: ReadonlySet<SandboxProviderId>,
+  ) => DraftCloudTarget | null;
 }
 
 export const useDraftCloudTargetStore = create<DraftCloudTargetStoreState>((set, get) => ({
   targetsByKey: {},
+  projectDefaultsByKey: loadSavedProjectCloudDefaults(),
   setTarget: (key, target) =>
     set((state) => ({
       targetsByKey: {
@@ -124,7 +198,187 @@ export const useDraftCloudTargetStore = create<DraftCloudTargetStoreState>((set,
       const { [key]: _omit, ...rest } = state.targetsByKey;
       return { targetsByKey: rest };
     }),
+  setProjectDefault: (projectKey, draftKey, target) =>
+    set((state) => {
+      const normalized: DraftCloudTarget = {
+        mode: "new",
+        providerId: target.providerId,
+        ...(target.spec ? { spec: target.spec } : {}),
+        syncLocalWork: target.syncLocalWork,
+      };
+      const nextDefaults = {
+        ...state.projectDefaultsByKey,
+        [projectKey]: normalized,
+      };
+      persistProjectCloudDefaults(nextDefaults);
+      if (draftKey && draftKey in state.targetsByKey) {
+        const { [draftKey]: _omit, ...restTargets } = state.targetsByKey;
+        return { projectDefaultsByKey: nextDefaults, targetsByKey: restTargets };
+      }
+      return { projectDefaultsByKey: nextDefaults };
+    }),
+  clearProjectDefault: (projectKey, draftKey) =>
+    set((state) => {
+      const hasDefault = projectKey in state.projectDefaultsByKey;
+      const hasDraft = Boolean(draftKey && draftKey in state.targetsByKey);
+      if (!hasDefault && !hasDraft) return state;
+      let nextDefaults = state.projectDefaultsByKey;
+      if (hasDefault) {
+        const { [projectKey]: _omitDefault, ...restDefaults } = state.projectDefaultsByKey;
+        nextDefaults = restDefaults;
+        persistProjectCloudDefaults(nextDefaults);
+      }
+      let nextTargets = state.targetsByKey;
+      if (draftKey && hasDraft) {
+        const { [draftKey]: _omitDraft, ...restTargets } = state.targetsByKey;
+        nextTargets = restTargets;
+      }
+      return { projectDefaultsByKey: nextDefaults, targetsByKey: nextTargets };
+    }),
   getTarget: (key) => get().targetsByKey[key] ?? null,
+  resolveTarget: (draftKey, projectKey, validProviderIds) => {
+    const state = get();
+    const candidate =
+      state.targetsByKey[draftKey] ?? state.projectDefaultsByKey[projectKey] ?? null;
+    if (!candidate || !validProviderIds.has(candidate.providerId)) return null;
+    return candidate;
+  },
+}));
+
+export type CloudLaunchStepId = "provision" | "connect" | "workspace" | "start";
+export type CloudLaunchStepStatus = "pending" | "running" | "done" | "failed";
+
+export interface CloudLaunchStep {
+  readonly id: CloudLaunchStepId;
+  readonly status: CloudLaunchStepStatus;
+  readonly startedAt: string | null;
+  readonly endedAt: string | null;
+}
+
+export interface CloudLaunchProgress {
+  readonly routeThreadKey: string;
+  readonly draftId: string | null;
+  readonly environmentId: EnvironmentId;
+  readonly threadId: ThreadId;
+  readonly mode: "new" | "existing";
+  readonly providerLabel: string;
+  readonly projectTitle: string;
+  readonly branch: string | null;
+  readonly title: string;
+  readonly promptPreview: string;
+  readonly startedAt: string;
+  readonly steps: ReadonlyArray<CloudLaunchStep>;
+}
+
+const CLOUD_LAUNCH_STEP_ORDER: ReadonlyArray<CloudLaunchStepId> = [
+  "provision",
+  "connect",
+  "workspace",
+  "start",
+];
+
+interface CloudLaunchProgressStoreState {
+  readonly launchesByKey: Readonly<Record<string, CloudLaunchProgress>>;
+  readonly startLaunch: (input: {
+    readonly routeThreadKey: string;
+    readonly draftId: string | null;
+    readonly environmentId: EnvironmentId;
+    readonly threadId: ThreadId;
+    readonly mode: "new" | "existing";
+    readonly providerLabel: string;
+    readonly projectTitle: string;
+    readonly branch: string | null;
+    readonly title: string;
+    readonly promptPreview: string;
+  }) => void;
+  readonly advanceStep: (routeThreadKey: string, nextStep: CloudLaunchStepId) => void;
+  readonly transferLaunch: (
+    fromRouteKey: string,
+    toRouteKey: string,
+    remoteEnvironmentId: EnvironmentId,
+  ) => void;
+  readonly clearLaunch: (routeThreadKey: string) => void;
+}
+
+export const useCloudLaunchProgressStore = create<CloudLaunchProgressStoreState>((set) => ({
+  launchesByKey: {},
+  startLaunch: (input) =>
+    set((state) => {
+      const now = new Date().toISOString();
+      return {
+        launchesByKey: {
+          ...state.launchesByKey,
+          [input.routeThreadKey]: {
+            ...input,
+            startedAt: now,
+            steps: CLOUD_LAUNCH_STEP_ORDER.map((id, index) => ({
+              id,
+              status: index === 0 ? "running" : "pending",
+              startedAt: index === 0 ? now : null,
+              endedAt: null,
+            })),
+          },
+        },
+      };
+    }),
+  advanceStep: (routeThreadKey, nextStep) =>
+    set((state) => {
+      const current = state.launchesByKey[routeThreadKey];
+      if (!current) return state;
+      const now = new Date().toISOString();
+      const targetIndex = CLOUD_LAUNCH_STEP_ORDER.indexOf(nextStep);
+      if (targetIndex < 0) return state;
+      return {
+        launchesByKey: {
+          ...state.launchesByKey,
+          [routeThreadKey]: {
+            ...current,
+            steps: current.steps.map((step, index) => {
+              if (index < targetIndex) {
+                return {
+                  ...step,
+                  status: "done",
+                  startedAt: step.startedAt ?? now,
+                  endedAt: step.endedAt ?? now,
+                };
+              }
+              if (index === targetIndex) {
+                return {
+                  ...step,
+                  status: "running",
+                  startedAt: step.startedAt ?? now,
+                  endedAt: null,
+                };
+              }
+              return step;
+            }),
+          },
+        },
+      };
+    }),
+  transferLaunch: (fromRouteKey, toRouteKey, remoteEnvironmentId) =>
+    set((state) => {
+      const current = state.launchesByKey[fromRouteKey];
+      if (!current) return state;
+      const { [fromRouteKey]: _omit, ...rest } = state.launchesByKey;
+      return {
+        launchesByKey: {
+          ...rest,
+          [toRouteKey]: {
+            ...current,
+            routeThreadKey: toRouteKey,
+            draftId: null,
+            environmentId: remoteEnvironmentId,
+          },
+        },
+      };
+    }),
+  clearLaunch: (routeThreadKey) =>
+    set((state) => {
+      if (!(routeThreadKey in state.launchesByKey)) return state;
+      const { [routeThreadKey]: _omit, ...rest } = state.launchesByKey;
+      return { launchesByKey: rest };
+    }),
 }));
 
 export function isSleepingManagedSandboxStatus(status: ManagedSandbox["status"]): boolean {
@@ -135,12 +389,24 @@ export async function waitForSandboxEnvironmentConnected(
   environmentId: EnvironmentId,
   timeoutMs = 30_000,
 ): Promise<boolean> {
-  return waitForAtomValue({
+  const deadline = Date.now() + timeoutMs;
+  const connected = await waitForAtomValue({
     registry: appAtomRegistry,
     atom: environmentPresentations.presentationAtom(environmentId),
     predicate: (presentation) =>
       presentation?.connection.phase === "connected" && presentation.serverConfig !== null,
     timeoutMs,
+  });
+  if (!connected) return false;
+
+  // Orchestration mutations check cached session scopes synchronously; ensure session state
+  // has loaded before returning so freshly paired sandboxes are not rejected as unauthorized.
+  const remainingMs = Math.max(0, deadline - Date.now());
+  return waitForAtomValue({
+    registry: appAtomRegistry,
+    atom: environmentSession.sessionStateAtom(environmentId),
+    predicate: (result) => result._tag === "Success",
+    timeoutMs: remainingMs,
   });
 }
 

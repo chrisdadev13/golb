@@ -9605,6 +9605,19 @@
     }
   ],
   "1b1131295f62c44c": "O processo do provedor não existe mais. Interrompa ou reinicie a thread filha para responder.",
+  "96ed8f45d3732f4a": "Waking cloud machine",
+  "4ecaf2f951e4a2c4": "Setting up environment",
+  "218664e7288697ef": "Connecting to machine",
+  "a91eb59d070a9d88": "Setting up repository",
+  "7c98fda3790e75db": "Starting agent",
+  "8201db6703da1a00": "Woke cloud machine",
+  "fb0d1af446608597": "Provisioned cloud machine",
+  "4f4e91660ef95282": "Connected to machine",
+  "a270ed795a4e2ca4": "Prepared repository workspace",
+  "973697068c3d6eed": "Started agent",
+  "37ff0fd82e5598c3": "Waking machine",
+  "6a4577256e504ea4": "Cloud machine launch progress",
+  "2e718052fdaaf1fc": "Just now",
   "410ca2b79a82f31f": [
     "Não foi possível carregar a saída: ",
     {
@@ -11562,8 +11575,6 @@
   "bae08e8a0a01c39a": "Envie uma mensagem antes de enviar feedback.",
   "7d90f8c7db46c3e9": "Escolha um projeto primeiro",
   "b9d6cc05ed639b3c": "Este rascunho não aponta mais para um projeto disponível.",
-  "2c4895456832ddc6": "Provisioning cloud machine…",
-  "0ccd7cfd2c8954b8": "Your prompt will start automatically once the machine connects.",
   "5144b914d6205263": "Could not launch cloud machine.",
   "78062b5eca7a9644": "Cloud machine started, but did not return live auto-pairing credentials.",
   "b6b5914f1f3818eb": "Timed out waiting for the cloud machine to connect.",
@@ -16479,25 +16490,6 @@
   "43b533cf551955cc": "Choose a cloud provider to run agent sandboxes",
   "d292627e33bc2cc2": "Personalizado",
   "affaa9baf4210546": "Default",
-  "54c40b8b0cc7ac02": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " vCPU ·",
-    " ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    " GB RAM · max",
-    " ",
-    {
-      "i": 3,
-      "v": "v"
-    },
-    " active"
-  ],
   "ac57aac2e368ef70": "Set default",
   "f5b66c481aa3e4df": "Editar",
   "eaa16bb8e3e81374": [
@@ -19083,41 +19075,22 @@
   ],
   "a144a319eb03d6e5": "Forward credentials",
   "90959920c16e4368": "Inject enabled GitHub and API keys into launched sandboxes.",
-  "3aa27450e21171db": [
-    "Customized · max ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "7381fe6275be1173": [
+  "2006d3c13e1679ae": "Customized",
+  "2fd5e84f900112d3": [
     {
       "i": 1,
       "v": "v"
     },
-    " · max ",
+    " · ",
     {
       "i": 2,
-      "v": "v"
-    },
-    " ·",
-    " ",
-    {
-      "i": 3,
       "v": "v"
     },
     "m sleep"
   ],
-  "002cc26149ff9f6c": [
-    "max ",
+  "adbab3d1817a85ce": [
     {
       "i": 1,
-      "v": "v"
-    },
-    " ·",
-    " ",
-    {
-      "i": 2,
       "v": "v"
     },
     "m sleep"
@@ -19132,7 +19105,6 @@
   "4b47996e2a4d35d1": "Working directory",
   "b56c8c003c79841d": "Region",
   "9f3905cad9f82fa2": "Default snapshot ID",
-  "e01c024d6235aa3e": "Max concurrent",
   "f13f555ab419b843": "Idle sleep (min)",
   "2866036d7b5b5b64": "Max lifetime (min)",
   "fa7e2e160af7cef2": "vCPUs",

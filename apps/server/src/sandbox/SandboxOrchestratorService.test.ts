@@ -13,7 +13,6 @@ import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretReso
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
@@ -28,6 +27,7 @@ import * as ServerSettingsService from "../serverSettings.ts";
 import { mapSettingsSecrets, SECRET_REDACTED } from "../settingsSecrets.ts";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
 import * as ManagedSandboxStore from "./ManagedSandboxStore.ts";
+import { buildSandboxEndpointUrl, formatBootstrapFailureSummary } from "./sandboxBootstrap.ts";
 import { normalizeSandboxRepoUrl, resolveSandboxGithubToken } from "./sandboxGithubAuth.ts";
 import * as SandboxOrchestratorService from "./SandboxOrchestratorService.ts";
 
@@ -201,9 +201,10 @@ describe("SandboxOrchestratorService", () => {
           );
           expect(created.connection?.wsBaseUrl).toMatch(/^wss:\/\//);
 
-          // Concurrency cap is 1: creating a second active sandbox must fail cleanly.
-          const secondExit = yield* Effect.exit(orchestrator.create({ label: "Second" }));
-          expect(Exit.isFailure(secondExit)).toBe(true);
+          // Creating a second active sandbox is not artificially capped by maxConcurrentSandboxes.
+          const secondCreated = yield* orchestrator.create({ label: "Second" });
+          expect(secondCreated.sandbox.status).toBe("running");
+          yield* orchestrator.destroy({ sandboxId: secondCreated.sandbox.sandboxId });
 
           // Read model exposes metadata only (no session token).
           const listed = yield* orchestrator.list();
@@ -783,5 +784,370 @@ describe("SandboxOrchestratorService", () => {
       });
       expect(gitlabRes).toBeNull();
     }),
+  );
+
+  it.live(
+    "requests public Boat hosts, preserves query strings on fallback URLs, and falls back to t3 pair for upstream binaries",
+    () =>
+      Effect.gen(function* () {
+        expect(
+          buildSandboxEndpointUrl(
+            "https://box-1.on.boat.dev?_token=tok123&_generation=1",
+            "/.well-known/t3/environment",
+          ),
+        ).toBe("https://box-1.on.boat.dev/.well-known/t3/environment?_token=tok123&_generation=1");
+
+        const hostBodies: Array<Record<string, unknown>> = [];
+        const seenWellKnownUrls: Array<string> = [];
+        const seenSubjectTokens: Array<string> = [];
+
+        const mockHttp = HttpClient.make((request) => {
+          const url = new URL(request.url);
+          const rawBody =
+            request.body._tag === "Uint8Array"
+              ? new TextDecoder().decode(request.body.body)
+              : undefined;
+
+          if (
+            url.hostname === "boat.test" &&
+            request.method === "POST" &&
+            url.pathname === "/sandboxes"
+          ) {
+            return Effect.succeed(
+              HttpClientResponse.fromWeb(
+                request,
+                new Response(JSON.stringify({ id: "boat-q-1", state: "running" }), { status: 202 }),
+              ),
+            );
+          }
+          if (
+            url.hostname === "boat.test" &&
+            request.method === "POST" &&
+            url.pathname === "/sandboxes/boat-q-1/host"
+          ) {
+            const parsed = JSON.parse(rawBody ?? "{}") as Record<string, unknown>;
+            hostBodies.push(parsed);
+            if (parsed.public === true) {
+              return Effect.succeed(
+                HttpClientResponse.fromWeb(
+                  request,
+                  new Response(JSON.stringify({ error: "policy" }), { status: 400 }),
+                ),
+              );
+            }
+            return Effect.succeed(
+              HttpClientResponse.fromWeb(
+                request,
+                new Response(
+                  JSON.stringify({
+                    url: "https://boat-q-1.vm.test?_token=edge_tok&_generation=1",
+                  }),
+                  { status: 200 },
+                ),
+              ),
+            );
+          }
+          if (
+            url.hostname === "boat.test" &&
+            request.method === "POST" &&
+            url.pathname === "/sandboxes/boat-q-1/commands"
+          ) {
+            const parsed = JSON.parse(rawBody ?? "{}") as {
+              readonly detached?: boolean;
+              readonly command?: string;
+            };
+            if (parsed.detached) {
+              return Effect.succeed(
+                HttpClientResponse.fromWeb(
+                  request,
+                  new Response(JSON.stringify({ type: "command.started", processId: 101 }), {
+                    status: 200,
+                  }),
+                ),
+              );
+            }
+            return Effect.succeed(
+              HttpClientResponse.fromWeb(
+                request,
+                new Response(
+                  JSON.stringify({
+                    exitCode: 0,
+                    stdout: "Pairing with Boat VM.\nToken: minted-pair-code-xyz\n",
+                    stderr: "",
+                  }),
+                  { status: 200 },
+                ),
+              ),
+            );
+          }
+          if (
+            url.hostname === "boat-q-1.vm.test" &&
+            url.pathname === "/.well-known/t3/environment"
+          ) {
+            seenWellKnownUrls.push(request.url);
+            return Effect.succeed(
+              HttpClientResponse.fromWeb(
+                request,
+                new Response(
+                  JSON.stringify({
+                    environmentId: "env-boat-q-1",
+                    label: "Boat VM",
+                    serverVersion: "0.1.14",
+                    orchestrationProtocolVersion: 2,
+                    platform: { os: "linux", arch: "x64", machine: "cloud" },
+                    capabilities: { repositoryIdentity: true },
+                  }),
+                  { status: 200 },
+                ),
+              ),
+            );
+          }
+          if (url.hostname === "boat-q-1.vm.test" && url.pathname === "/oauth/token") {
+            const params = new URLSearchParams(rawBody ?? "");
+            const subjectToken = params.get("subject_token") ?? "";
+            seenSubjectTokens.push(subjectToken);
+            if (subjectToken !== "minted-pair-code-xyz") {
+              return Effect.succeed(
+                HttpClientResponse.fromWeb(
+                  request,
+                  new Response(JSON.stringify({ error: "invalid_grant" }), { status: 400 }),
+                ),
+              );
+            }
+            return Effect.succeed(
+              HttpClientResponse.fromWeb(
+                request,
+                new Response(
+                  JSON.stringify({
+                    access_token: "upstream-paired-session-token",
+                    issued_token_type: "urn:ietf:params:oauth:token-type:access_token",
+                    token_type: "Bearer",
+                    expires_in: 3600,
+                    scope: "orchestration:read orchestration:operate",
+                  }),
+                  { status: 200 },
+                ),
+              ),
+            );
+          }
+          return Effect.succeed(
+            HttpClientResponse.fromWeb(request, new Response("not found", { status: 404 })),
+          );
+        });
+
+        const providerId = "boat-fallback" as SandboxProviderId;
+        const settingsRef = yield* Ref.make(
+          decodeDefaultSettings({
+            sandboxProviders: [
+              {
+                kind: "boat",
+                id: providerId,
+                label: "Boat Fallback",
+                apiKey: "boat_test_key",
+                apiBaseUrl: "https://boat.test",
+                defaultSpec: DEFAULT_SANDBOX_SPEC,
+                maxConcurrentSandboxes: 5,
+                defaultIdleSleepMinutes: 15,
+                maxLifetimeMinutes: 120,
+              },
+            ],
+            defaultSandboxProviderId: providerId,
+          }),
+        );
+
+        yield* Effect.gen(function* () {
+          const orchestrator = yield* SandboxOrchestratorService.SandboxOrchestratorService;
+          const created = yield* orchestrator.create({
+            providerId,
+            label: "Upstream Binary",
+          });
+          expect(hostBodies).toEqual([{ port: 3773, public: true }, { port: 3773 }]);
+          expect(seenWellKnownUrls).toEqual([
+            "https://boat-q-1.vm.test/.well-known/t3/environment?_token=edge_tok&_generation=1",
+          ]);
+          expect(seenSubjectTokens).toHaveLength(2);
+          expect(seenSubjectTokens[1]).toBe("minted-pair-code-xyz");
+          expect(created.connection?.token).toBe("upstream-paired-session-token");
+          expect(created.sandbox.errorMessage).toBeNull();
+        }).pipe(Effect.provide(makeTestLayer(settingsRef, { httpClient: mockHttp })));
+      }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.live(
+    "aborts Boat pairing immediately on non-zero bootstrap exit and enriches redacted git auth errors",
+    () =>
+      Effect.gen(function* () {
+        expect(
+          formatBootstrapFailureSummary(
+            "Token: secret-pair-tok\nGH_TOKEN=ghp_supersecret123\nfatal: could not read Username for 'https://github.com': No such device or address",
+            ["ghp_supersecret123"],
+          ),
+        ).toBe(
+          "GH_TOKEN=[redacted] fatal: could not read Username for 'https://github.com': No such device or address",
+        );
+
+        let wellKnownProbes = 0;
+        let stopCalled = false;
+        let resumeBody: Record<string, unknown> | null = null;
+        const mockHttp = HttpClient.make((request) => {
+          const url = new URL(request.url);
+          const rawBody =
+            request.body._tag === "Uint8Array"
+              ? new TextDecoder().decode(request.body.body)
+              : undefined;
+          if (
+            url.hostname === "boat.test" &&
+            request.method === "POST" &&
+            url.pathname === "/sandboxes"
+          ) {
+            return Effect.succeed(
+              HttpClientResponse.fromWeb(
+                request,
+                new Response(JSON.stringify({ id: "boat-fail-1", state: "running" }), {
+                  status: 202,
+                }),
+              ),
+            );
+          }
+          if (
+            url.hostname === "boat.test" &&
+            request.method === "POST" &&
+            url.pathname === "/sandboxes/boat-fail-1/stop"
+          ) {
+            stopCalled = true;
+            return Effect.succeed(
+              HttpClientResponse.fromWeb(
+                request,
+                new Response(JSON.stringify({ id: "boat-fail-1", state: "stopped" }), {
+                  status: 200,
+                }),
+              ),
+            );
+          }
+          if (
+            url.hostname === "boat.test" &&
+            request.method === "POST" &&
+            url.pathname === "/sandboxes/boat-fail-1/resume"
+          ) {
+            resumeBody = JSON.parse(rawBody ?? "{}") as Record<string, unknown>;
+            return Effect.succeed(
+              HttpClientResponse.fromWeb(
+                request,
+                new Response(JSON.stringify({ id: "boat-fail-1", state: "running" }), {
+                  status: 200,
+                }),
+              ),
+            );
+          }
+          if (
+            url.hostname === "boat.test" &&
+            request.method === "POST" &&
+            url.pathname === "/sandboxes/boat-fail-1/host"
+          ) {
+            return Effect.succeed(
+              HttpClientResponse.fromWeb(
+                request,
+                new Response(JSON.stringify({ url: "https://boat-fail-1.vm.test" }), {
+                  status: 200,
+                }),
+              ),
+            );
+          }
+          if (
+            url.hostname === "boat.test" &&
+            request.method === "POST" &&
+            url.pathname === "/sandboxes/boat-fail-1/commands"
+          ) {
+            return Effect.succeed(
+              HttpClientResponse.fromWeb(
+                request,
+                new Response(JSON.stringify({ type: "command.started", processId: 42 }), {
+                  status: 200,
+                }),
+              ),
+            );
+          }
+          if (
+            url.hostname === "boat.test" &&
+            request.method === "GET" &&
+            url.pathname === "/sandboxes/boat-fail-1/commands/42"
+          ) {
+            return Effect.succeed(
+              HttpClientResponse.fromWeb(
+                request,
+                new Response(
+                  JSON.stringify({
+                    type: "command.status",
+                    running: false,
+                    exitCode: 128,
+                    stdout: "",
+                    stderr: [
+                      "Cloning into '/home/user/workspace'...",
+                      "remote: Repository not found.",
+                      "fatal: repository 'https://github.com/acme/private.git/' not found",
+                    ].join("\n"),
+                  }),
+                  { status: 200 },
+                ),
+              ),
+            );
+          }
+          if (url.hostname === "boat-fail-1.vm.test") {
+            wellKnownProbes += 1;
+            return Effect.succeed(
+              HttpClientResponse.fromWeb(request, new Response("not ready", { status: 502 })),
+            );
+          }
+          return Effect.succeed(
+            HttpClientResponse.fromWeb(request, new Response("not found", { status: 404 })),
+          );
+        });
+
+        const providerId = "boat-fail" as SandboxProviderId;
+        const settingsRef = yield* Ref.make(
+          decodeDefaultSettings({
+            sandboxProviders: [
+              {
+                kind: "boat",
+                id: providerId,
+                label: "Boat.dev",
+                apiKey: "boat_test_key",
+                apiBaseUrl: "https://boat.test",
+                defaultSpec: DEFAULT_SANDBOX_SPEC,
+                maxConcurrentSandboxes: 5,
+                defaultIdleSleepMinutes: 15,
+                maxLifetimeMinutes: 120,
+                forwardCredentials: false,
+              },
+            ],
+            defaultSandboxProviderId: providerId,
+          }),
+        );
+
+        yield* Effect.gen(function* () {
+          const orchestrator = yield* SandboxOrchestratorService.SandboxOrchestratorService;
+          const created = yield* orchestrator.create({
+            providerId,
+            repoUrl: "git@github.com:acme/private.git",
+            label: "Private Repo",
+          });
+          expect(DEFAULT_SANDBOX_SPEC.maxLifetimeMinutes).toBe(30);
+          expect(wellKnownProbes).toBe(1);
+          expect(stopCalled).toBe(true);
+          expect(created.connection).toBeNull();
+          expect(created.sandbox.status).toBe("sleeping");
+          expect(created.sandbox.externalId).toBe("boat-fail-1");
+          expect(created.sandbox.errorMessage).toContain("Sandbox bootstrap exited with code 128:");
+          expect(created.sandbox.errorMessage).toContain("Repository not found.");
+          expect(created.sandbox.errorMessage).toContain(
+            'Enable Credential forwarding for "Boat.dev" in Settings → Cloud Machines',
+          );
+
+          // Resuming passes the configured TTL so Boat applies the same auto-stop window.
+          const resumed = yield* orchestrator.resume({ sandboxId: created.sandbox.sandboxId });
+          expect(resumeBody).toEqual({ ttlSeconds: 30 * 60 });
+          expect(resumed.sandbox.status).toBe("sleeping");
+        }).pipe(Effect.provide(makeTestLayer(settingsRef, { httpClient: mockHttp })));
+      }).pipe(Effect.provide(NodeServices.layer)),
   );
 });

@@ -307,8 +307,16 @@ export function CloudSandboxesSettings() {
       });
       return;
     }
-    if (result._tag === "Success" && result.value.connection) {
-      await registerConnection(result.value.connection);
+    if (result._tag === "Success") {
+      if (result.value.connection) {
+        await registerConnection(result.value.connection);
+      } else if (result.value.sandbox.errorMessage) {
+        toastManager.add({
+          type: "error",
+          title: gt`Could not wake cloud machine`,
+          description: result.value.sandbox.errorMessage,
+        });
+      }
     }
     refresh();
   };
@@ -767,8 +775,7 @@ export function CloudSandboxesSettings() {
                     <span className="text-xs text-muted-foreground">
                       <T>
                         <Var>{resolved.vcpus}</Var> vCPU ·{" "}
-                        <Var>{Math.round(resolved.memoryMb / 1024)}</Var> GB RAM · max{" "}
-                        <Var>{provider.maxConcurrentSandboxes}</Var> active
+                        <Var>{Math.round(resolved.memoryMb / 1024)}</Var> GB RAM
                       </T>
                     </span>
                   </div>

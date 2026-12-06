@@ -43,7 +43,7 @@ import { flushSync } from "react-dom";
 import { composerTargetKey, useComposerDraftStore, type DraftId } from "../composerDraftStore";
 import { EnvironmentMachineIcon } from "./EnvironmentMachineIcon";
 import { useProject, useServerConfigs, useThreadShellsForProjectRefs } from "../state/entities";
-import { useDraftCloudTargetStore } from "../state/sandbox";
+import { cloudProjectDefaultKey, useDraftCloudTargetStore } from "../state/sandbox";
 import { useEnvironmentScope } from "../state/session";
 import {
   ADD_TO_MACHINE_LABEL_CLASS,
@@ -788,17 +788,24 @@ export const BranchToolbar = memo(function BranchToolbar({
   const onAddToMachine = (targetEnvironmentId: EnvironmentId | null) =>
     openAddProjectToMachine({ projectRef: activeProjectRef, targetEnvironmentId });
   const draftTargetKey = composerTargetKey(draftId ?? threadRef);
+  const projectDefaultKey = cloudProjectDefaultKey(environmentId, projectId);
   const serverConfig = useServerConfigs().get(environmentId) ?? null;
   const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const cloudProviders = serverConfig?.settings.sandboxProviders ?? [];
   const defaultCloudProviderId =
     serverConfig?.settings.defaultSandboxProviderId ?? cloudProviders[0]?.id ?? null;
   const serverDefaultSpec = serverConfig?.settings.defaultSandboxSpec ?? DEFAULT_SANDBOX_SPEC;
-  const armedCloudTarget = useDraftCloudTargetStore(
-    (store) => store.targetsByKey[draftTargetKey] ?? null,
+  const rawArmedCloudTarget = useDraftCloudTargetStore(
+    (store) =>
+      store.targetsByKey[draftTargetKey] ?? store.projectDefaultsByKey[projectDefaultKey] ?? null,
   );
-  const setDraftCloudTarget = useDraftCloudTargetStore((store) => store.setTarget);
-  const clearDraftCloudTarget = useDraftCloudTargetStore((store) => store.clearTarget);
+  const armedCloudTarget =
+    rawArmedCloudTarget &&
+    cloudProviders.some((entry) => entry.id === rawArmedCloudTarget.providerId)
+      ? rawArmedCloudTarget
+      : null;
+  const setProjectCloudDefault = useDraftCloudTargetStore((store) => store.setProjectDefault);
+  const clearProjectCloudDefault = useDraftCloudTargetStore((store) => store.clearProjectDefault);
   const canUseCloudMode =
     !isServerThread &&
     !envLocked &&
@@ -811,7 +818,8 @@ export const BranchToolbar = memo(function BranchToolbar({
         const provider =
           cloudProviders.find((entry) => entry.id === defaultCloudProviderId) ?? cloudProviders[0];
         if (!provider) return;
-        setDraftCloudTarget(draftTargetKey, {
+        setProjectCloudDefault(projectDefaultKey, draftTargetKey, {
+          mode: "new",
           providerId: provider.id,
           spec: provider.defaultSpec ?? serverDefaultSpec,
           syncLocalWork: false,
@@ -822,7 +830,7 @@ export const BranchToolbar = memo(function BranchToolbar({
     onEnvironmentChange || isCloudArmed
       ? (nextEnvironmentId: EnvironmentId) => {
           if (isCloudArmed) {
-            clearDraftCloudTarget(draftTargetKey);
+            clearProjectCloudDefault(projectDefaultKey, draftTargetKey);
           }
           if (nextEnvironmentId !== environmentId) {
             onEnvironmentChange?.(nextEnvironmentId);
@@ -832,7 +840,7 @@ export const BranchToolbar = memo(function BranchToolbar({
   const handleAutoEnvironment = onAutoEnvironment
     ? () => {
         if (isCloudArmed) {
-          clearDraftCloudTarget(draftTargetKey);
+          clearProjectCloudDefault(projectDefaultKey, draftTargetKey);
         }
         onAutoEnvironment();
       }

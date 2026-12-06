@@ -67,14 +67,17 @@ export const SandboxSpec = Schema.Struct({
 });
 export type SandboxSpec = typeof SandboxSpec.Type;
 
+export const DEFAULT_SANDBOX_IDLE_SLEEP_MINUTES = 15;
+export const DEFAULT_SANDBOX_MAX_LIFETIME_MINUTES = 30;
+
 export const DEFAULT_SANDBOX_SPEC: SandboxSpec = {
   preset: "medium",
   vcpus: SANDBOX_PRESETS.medium.vcpus,
   memoryMb: SANDBOX_PRESETS.medium.memoryMb,
   diskGb: SANDBOX_PRESETS.medium.diskGb,
   persistent: true,
-  idleSleepMinutes: 15,
-  maxLifetimeMinutes: 240,
+  idleSleepMinutes: DEFAULT_SANDBOX_IDLE_SLEEP_MINUTES,
+  maxLifetimeMinutes: DEFAULT_SANDBOX_MAX_LIFETIME_MINUTES,
   destroyOnSettle: true,
 };
 
@@ -127,12 +130,12 @@ export function resolveSandboxSpec(
       spec?.idleSleepMinutes ??
       defaults?.spec?.idleSleepMinutes ??
       defaults?.idleSleepMinutes ??
-      15,
+      DEFAULT_SANDBOX_IDLE_SLEEP_MINUTES,
     maxLifetimeMinutes:
       spec?.maxLifetimeMinutes ??
       defaults?.spec?.maxLifetimeMinutes ??
       defaults?.maxLifetimeMinutes ??
-      240,
+      DEFAULT_SANDBOX_MAX_LIFETIME_MINUTES,
     destroyOnSettle: spec?.destroyOnSettle ?? defaults?.spec?.destroyOnSettle ?? true,
     ingressMode:
       spec?.ingressMode ?? defaults?.spec?.ingressMode ?? defaults?.ingressMode ?? "direct",
@@ -153,10 +156,10 @@ const SandboxProviderCommonFields = {
     Schema.withDecodingDefaultKey(Effect.succeed(5)),
   ),
   defaultIdleSleepMinutes: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1440 })).pipe(
-    Schema.withDecodingDefaultKey(Effect.succeed(15)),
+    Schema.withDecodingDefaultKey(Effect.succeed(DEFAULT_SANDBOX_IDLE_SLEEP_MINUTES)),
   ),
   maxLifetimeMinutes: Schema.Int.check(Schema.isBetween({ minimum: 5, maximum: 10_080 })).pipe(
-    Schema.withDecodingDefaultKey(Effect.succeed(240)),
+    Schema.withDecodingDefaultKey(Effect.succeed(DEFAULT_SANDBOX_MAX_LIFETIME_MINUTES)),
   ),
   /** Explicit opt-in to forward the settings-level credential profile into this provider's sandboxes. */
   forwardCredentials: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(false))),

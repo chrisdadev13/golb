@@ -107,12 +107,14 @@ import {
 } from "../../lib/composerContextRecords";
 import { environmentServerConfigsAtom, serverEnvironment } from "../../state/server";
 import {
+  cloudProjectDefaultKey,
   ensureSandboxProjectReady,
   findManagedSandboxForEnvironment,
   isSleepingManagedSandboxStatus,
   projectEnvironment,
   registerSandboxConnectionCommand,
   sandboxEnvironment,
+  useCloudLaunchProgressStore,
   useDraftCloudTargetStore,
   waitForSandboxEnvironmentConnected,
 } from "../../state/sandbox";
@@ -599,6 +601,16 @@ export function useComposerSend(input: ComposerSendInput) {
           if (resumed._tag === "Success") {
             if (resumed.value.connection) {
               await registerSandboxConnection(resumed.value.connection);
+            } else if (resumed.value.sandbox.errorMessage) {
+              sendInFlightRef.current = false;
+              toastManager.add(
+                stackedThreadToast({
+                  type: "error",
+                  title: m(msg("Could not wake cloud machine")),
+                  description: resumed.value.sandbox.errorMessage,
+                }),
+              );
+              return;
             }
             wokeSleepingSandbox = await waitForSandboxEnvironmentConnected(environmentId, 30_000);
           } else {
@@ -1094,9 +1106,21 @@ export function useComposerSend(input: ComposerSendInput) {
     } = sendSnapshot;
 
     const draftCloudTargetKey = composerTargetKey(composerDraftTarget);
-    const armedCloudTarget = isLocalDraftThread
-      ? useDraftCloudTargetStore.getState().getTarget(draftCloudTargetKey)
-      : null;
+    const hostServerConfig = readEnvironmentPresentation(environmentId)?.serverConfig ?? null;
+    const validSandboxProviderIds =
+      hostServerConfig?.environment.capabilities.cloudSandboxes === true
+        ? new Set(hostServerConfig.settings.sandboxProviders.map((entry) => entry.id))
+        : null;
+    const armedCloudTarget =
+      isLocalDraftThread && validSandboxProviderIds !== null
+        ? useDraftCloudTargetStore
+            .getState()
+            .resolveTarget(
+              draftCloudTargetKey,
+              cloudProjectDefaultKey(environmentId, activeProject.id),
+              validSandboxProviderIds,
+            )
+        : null;
     if (isLocalDraftThread && armedCloudTarget !== null) {
       const cloudMessageId = newMessageId();
       const cloudCreatedAt = new Date().toISOString();
@@ -1114,11 +1138,29 @@ export function useComposerSend(input: ComposerSendInput) {
         ctxSelectedModelSelection.options,
       );
 
+      const cloudProviderLabel =
+        appAtomRegistry
+          .get(serverEnvironment.configValueAtom(environmentId))
+          ?.settings.sandboxProviders.find((p) => p.id === armedCloudTarget.providerId)?.label ??
+        "";
+
       sendInFlightRef.current = true;
+      useCloudLaunchProgressStore.getState().startLaunch({
+        routeThreadKey,
+        draftId,
+        environmentId,
+        threadId: threadIdForSend,
+        mode: "new",
+        providerLabel: cloudProviderLabel,
+        projectTitle: activeProject.title,
+        branch: activeThreadBranch,
+        title: cloudTitle,
+        promptPreview: messageTextForSend.trim(),
+      });
       if (isCurrentRouteThread()) {
         beginLocalDispatch({
           providerInstanceId: ctxSelectedModelSelection.instanceId,
-          preparingWorktree: true,
+          preparingWorktree: false,
           submissionIntent: "foreground",
         });
       }
@@ -1127,13 +1169,6 @@ export function useComposerSend(input: ComposerSendInput) {
         promptRef.current = "";
         composerRef.current?.resetCursorState();
       }
-      toastManager.add(
-        stackedThreadToast({
-          type: "info",
-          title: m(msg("Provisioning cloud machine…")),
-          description: m(msg("Your prompt will start automatically once the machine connects.")),
-        }),
-      );
 
       let remoteEnvironmentId: EnvironmentId | null = null;
       let cloudFailureMessage: string | null = null;
@@ -1148,7 +1183,7 @@ export function useComposerSend(input: ComposerSendInput) {
           ...(repoUrl ? { repoUrl } : {}),
           ...(activeThreadBranch ? { branch: activeThreadBranch } : {}),
           threadId: threadIdForSend,
-          spec: armedCloudTarget.spec,
+          ...(armedCloudTarget.spec ? { spec: armedCloudTarget.spec } : {}),
           ...(armedCloudTarget.syncLocalWork && isGitRepo
             ? {
                 sourceCwd: activeThread.worktreePath ?? activeProject.workspaceRoot,
@@ -1167,12 +1202,13 @@ export function useComposerSend(input: ComposerSendInput) {
         await registerSandboxConnection(created.value.connection);
         remoteEnvironmentId = created.value.connection.environmentId;
       } else {
-        cloudFailureMessage = m(
-          msg("Cloud machine started, but did not return live auto-pairing credentials."),
-        );
+        cloudFailureMessage =
+          created.value.sandbox.errorMessage ??
+          m(msg("Cloud machine started, but did not return live auto-pairing credentials."));
       }
 
       if (cloudFailureMessage === null && remoteEnvironmentId !== null) {
+        useCloudLaunchProgressStore.getState().advanceStep(routeThreadKey, "connect");
         const connected = await waitForSandboxEnvironmentConnected(remoteEnvironmentId, 45_000);
         if (!connected) {
           cloudFailureMessage = m(msg("Timed out waiting for the cloud machine to connect."));
@@ -1181,6 +1217,7 @@ export function useComposerSend(input: ComposerSendInput) {
 
       let remoteProjectId: typeof activeProject.id | null = null;
       if (cloudFailureMessage === null && remoteEnvironmentId !== null) {
+        useCloudLaunchProgressStore.getState().advanceStep(routeThreadKey, "workspace");
         remoteProjectId = await ensureSandboxProjectReady({
           environmentId: remoteEnvironmentId,
           projectTitle: activeProject.title,
@@ -1196,6 +1233,7 @@ export function useComposerSend(input: ComposerSendInput) {
         remoteEnvironmentId !== null &&
         remoteProjectId !== null
       ) {
+        useCloudLaunchProgressStore.getState().advanceStep(routeThreadKey, "start");
         const remoteStart = await startThreadTurn({
           environmentId: remoteEnvironmentId,
           input: {
@@ -1233,13 +1271,24 @@ export function useComposerSend(input: ComposerSendInput) {
               ? (thrownErrorMessage(error, m) ?? error.message)
               : m(msg("Could not start thread on the cloud machine."));
         } else {
+          const remoteThreadRef = scopeThreadRef(remoteEnvironmentId, threadIdForSend);
           useDraftCloudTargetStore.getState().clearTarget(draftCloudTargetKey);
-          finalizePromotedDraftThreadByRef(scopeThreadRef(environmentId, threadIdForSend));
+          useCloudLaunchProgressStore
+            .getState()
+            .transferLaunch(routeThreadKey, scopedThreadKey(remoteThreadRef), remoteEnvironmentId);
+          if (draftId !== null) {
+            const draftStore = useComposerDraftStore.getState();
+            draftStore.markDraftThreadPromoting(draftId, remoteThreadRef);
+            draftStore.finalizePromotedDraftThread(draftId);
+          } else {
+            finalizePromotedDraftThreadByRef(scopeThreadRef(environmentId, threadIdForSend));
+          }
           sendInFlightRef.current = false;
           if (isCurrentRouteThread()) resetLocalDispatch();
           void navigate({
             to: "/$environmentId/$threadId",
-            params: buildThreadRouteParams(scopeThreadRef(remoteEnvironmentId, threadIdForSend)),
+            params: buildThreadRouteParams(remoteThreadRef),
+            replace: true,
           });
           void recordPromptSent(remoteEnvironmentId);
           return;
@@ -1247,6 +1296,7 @@ export function useComposerSend(input: ComposerSendInput) {
       }
 
       // Restore the user's draft so nothing is lost when cloud launch fails.
+      useCloudLaunchProgressStore.getState().clearLaunch(routeThreadKey);
       const retryImages = restoreComposerDraft(composerDraftTarget, sendSnapshot);
       if (currentRouteThreadKeyRef.current === routeThreadKey) {
         promptRef.current = sendSnapshot.draftText;

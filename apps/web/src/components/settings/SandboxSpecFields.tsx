@@ -1,4 +1,6 @@
 import {
+  DEFAULT_SANDBOX_IDLE_SLEEP_MINUTES,
+  DEFAULT_SANDBOX_MAX_LIFETIME_MINUTES,
   DEFAULT_SANDBOX_SPEC,
   SANDBOX_PRESETS,
   resolveSandboxSpec,
@@ -228,7 +230,7 @@ export function SandboxSpecFields(props: {
                       event.target.value,
                       1,
                       1440,
-                      DEFAULT_SANDBOX_SPEC.idleSleepMinutes ?? 15,
+                      DEFAULT_SANDBOX_SPEC.idleSleepMinutes ?? DEFAULT_SANDBOX_IDLE_SLEEP_MINUTES,
                     ),
                   })
                 }
@@ -251,7 +253,8 @@ export function SandboxSpecFields(props: {
                       event.target.value,
                       5,
                       10080,
-                      DEFAULT_SANDBOX_SPEC.maxLifetimeMinutes ?? 240,
+                      DEFAULT_SANDBOX_SPEC.maxLifetimeMinutes ??
+                        DEFAULT_SANDBOX_MAX_LIFETIME_MINUTES,
                     ),
                   })
                 }

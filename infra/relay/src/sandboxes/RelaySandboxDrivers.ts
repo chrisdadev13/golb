@@ -82,7 +82,11 @@ export interface RelaySandboxDriver {
   ) => Effect.Effect<RelaySandboxDriverInstanceResult, SandboxError>;
   readonly resume: (
     externalId: string,
-    input: { readonly t3Port: number; readonly bootstrapScript: string },
+    input: {
+      readonly t3Port: number;
+      readonly bootstrapScript: string;
+      readonly maxLifetimeMinutes?: number | undefined;
+    },
   ) => Effect.Effect<RelaySandboxDriverInstanceResult, SandboxError>;
   readonly snapshot: (
     externalId: string,
@@ -254,6 +258,28 @@ function makeRelayBoatDriver(
     return decoded.value;
   });
 
+  const exposeHost = (operation: "create" | "resume", externalId: string, port: number) =>
+    requestJson(
+      operation,
+      "POST",
+      `/sandboxes/${encodeURIComponent(externalId)}/host`,
+      BoatHostResponse,
+      { port, public: true },
+    ).pipe(
+      Effect.catchIf(
+        (error) => error.code !== "missing_credentials",
+        () =>
+          requestJson(
+            operation,
+            "POST",
+            `/sandboxes/${encodeURIComponent(externalId)}/host`,
+            BoatHostResponse,
+            { port },
+          ),
+      ),
+      Effect.option,
+    );
+
   return {
     create: Effect.fn("RelayBoatSandboxDriver.create")(function* (input) {
       const created = yield* requestJson("create", "POST", "/sandboxes", BoatSandboxEnvelope, {
@@ -268,13 +294,7 @@ function makeRelayBoatDriver(
       });
       const box = created.sandbox ?? created;
       const externalId = box.id ?? input.sandboxId;
-      const hostRes = yield* requestJson(
-        "create",
-        "POST",
-        `/sandboxes/${encodeURIComponent(externalId)}/host`,
-        BoatHostResponse,
-        { port: input.t3Port },
-      ).pipe(Effect.option);
+      const hostRes = yield* exposeHost("create", externalId, input.t3Port);
       const endpointUrl = Option.match(hostRes, {
         onNone: () => box.hostUrl ?? box.url ?? null,
         onSome: (res) => normalizeBoatHost(res) ?? box.hostUrl ?? box.url ?? null,
@@ -315,16 +335,10 @@ function makeRelayBoatDriver(
         "POST",
         `/sandboxes/${encodeURIComponent(externalId)}/resume`,
         BoatSandboxEnvelope,
-        {},
+        input.maxLifetimeMinutes !== undefined ? { ttlSeconds: input.maxLifetimeMinutes * 60 } : {},
       );
       const box = res.sandbox ?? res;
-      const hostRes = yield* requestJson(
-        "resume",
-        "POST",
-        `/sandboxes/${encodeURIComponent(externalId)}/host`,
-        BoatHostResponse,
-        { port: input.t3Port },
-      ).pipe(Effect.option);
+      const hostRes = yield* exposeHost("resume", externalId, input.t3Port);
       const endpointUrl = Option.match(hostRes, {
         onNone: () => box.hostUrl ?? box.url ?? null,
         onSome: (h) => normalizeBoatHost(h) ?? box.hostUrl ?? box.url ?? null,

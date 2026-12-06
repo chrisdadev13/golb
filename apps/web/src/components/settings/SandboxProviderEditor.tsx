@@ -1,5 +1,7 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import {
+  DEFAULT_SANDBOX_IDLE_SLEEP_MINUTES,
+  DEFAULT_SANDBOX_MAX_LIFETIME_MINUTES,
   DEFAULT_SANDBOX_SPEC,
   SANDBOX_PRESETS,
   isSecretReference,
@@ -147,8 +149,8 @@ export function createDraftSandboxProvider(
     label: defaultLabelForKind(kind),
     defaultSpec: DEFAULT_SANDBOX_SPEC,
     maxConcurrentSandboxes: 5,
-    defaultIdleSleepMinutes: 15,
-    maxLifetimeMinutes: 240,
+    defaultIdleSleepMinutes: DEFAULT_SANDBOX_IDLE_SLEEP_MINUTES,
+    maxLifetimeMinutes: DEFAULT_SANDBOX_MAX_LIFETIME_MINUTES,
     forwardCredentials: true,
   };
   if (kind === "vercel") {
@@ -237,7 +239,6 @@ export function SandboxProviderEditor(props: {
   });
 
   const [numericText, setNumericText] = useState({
-    maxConcurrent: String(draft.maxConcurrentSandboxes),
     idleSleep: String(resolvedSpec.idleSleepMinutes),
     maxLifetime: String(resolvedSpec.maxLifetimeMinutes),
     vcpus: String(resolvedSpec.vcpus),
@@ -293,9 +294,8 @@ export function SandboxProviderEditor(props: {
 
   const hasCustomizedAdvanced =
     draft.defaultSpec.preset === "custom" ||
-    draft.maxConcurrentSandboxes !== 5 ||
-    resolvedSpec.idleSleepMinutes !== 15 ||
-    resolvedSpec.maxLifetimeMinutes !== 240 ||
+    resolvedSpec.idleSleepMinutes !== DEFAULT_SANDBOX_IDLE_SLEEP_MINUTES ||
+    resolvedSpec.maxLifetimeMinutes !== DEFAULT_SANDBOX_MAX_LIFETIME_MINUTES ||
     !resolvedSpec.persistent ||
     !resolvedSpec.destroyOnSettle ||
     Boolean(resolvedSpec.region) ||
@@ -747,17 +747,13 @@ export function SandboxProviderEditor(props: {
                   </span>
                   <span className="truncate text-2xs tabular-nums text-muted-foreground">
                     {hasCustomizedAdvanced ? (
-                      <T>
-                        Customized · max <Var>{draft.maxConcurrentSandboxes}</Var>
-                      </T>
+                      <T>Customized</T>
                     ) : props.isNew ? (
                       <T>
-                        <Var>{draft.id}</Var> · max <Var>{draft.maxConcurrentSandboxes}</Var> ·{" "}
-                        <Var>{resolvedSpec.idleSleepMinutes}</Var>m sleep
+                        <Var>{draft.id}</Var> · <Var>{resolvedSpec.idleSleepMinutes}</Var>m sleep
                       </T>
                     ) : (
                       <T>
-                        max <Var>{draft.maxConcurrentSandboxes}</Var> ·{" "}
                         <Var>{resolvedSpec.idleSleepMinutes}</Var>m sleep
                       </T>
                     )}
@@ -960,43 +956,7 @@ export function SandboxProviderEditor(props: {
                       </label>
                     </div>
 
-                    <div className="grid grid-cols-3 gap-2">
-                      <label className="flex flex-col gap-1">
-                        <span className="text-2xs font-medium text-muted-foreground">
-                          <T>Max concurrent</T>
-                        </span>
-                        <Input
-                          size="compact"
-                          type="number"
-                          min={1}
-                          max={50}
-                          value={numericText.maxConcurrent}
-                          onChange={(event) => {
-                            const raw = event.target.value;
-                            setNumericText((prev) => ({ ...prev, maxConcurrent: raw }));
-                            const parsed = Number.parseInt(raw, 10);
-                            if (Number.isFinite(parsed)) {
-                              setDraft({
-                                ...draft,
-                                maxConcurrentSandboxes: Math.min(50, Math.max(1, parsed)),
-                              });
-                            }
-                          }}
-                          onBlur={() => {
-                            const clamped = clampInt(
-                              numericText.maxConcurrent,
-                              1,
-                              50,
-                              draft.maxConcurrentSandboxes,
-                            );
-                            setNumericText((prev) => ({
-                              ...prev,
-                              maxConcurrent: String(clamped),
-                            }));
-                            setDraft({ ...draft, maxConcurrentSandboxes: clamped });
-                          }}
-                        />
-                      </label>
+                    <div className="grid grid-cols-2 gap-2">
                       <label className="flex flex-col gap-1">
                         <span className="text-2xs font-medium text-muted-foreground">
                           <T>Idle sleep (min)</T>

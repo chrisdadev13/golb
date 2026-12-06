@@ -27,6 +27,7 @@ import { m as resolveMessage } from "../i18n/messages";
 import { useServerConfigs } from "../state/entities";
 import { useEnvironmentQuery } from "../state/query";
 import {
+  cloudProjectDefaultKey,
   formatSandboxRepoLabel,
   matchBaseSnapshotForProject,
   sandboxEnvironment,
@@ -91,10 +92,16 @@ export const BranchToolbarCloudLauncher = memo(function BranchToolbarCloudLaunch
     serverConfig?.settings.defaultSandboxProviderId ?? providers[0]?.id ?? null;
   const serverDefaultSpec = serverConfig?.settings.defaultSandboxSpec ?? DEFAULT_SANDBOX_SPEC;
 
-  const armedCloudTarget = useDraftCloudTargetStore(
-    (store) => store.targetsByKey[draftTargetKey] ?? null,
+  const projectDefaultKey = cloudProjectDefaultKey(environmentId, projectId);
+  const rawArmedCloudTarget = useDraftCloudTargetStore(
+    (store) =>
+      store.targetsByKey[draftTargetKey] ?? store.projectDefaultsByKey[projectDefaultKey] ?? null,
   );
-  const setDraftCloudTarget = useDraftCloudTargetStore((store) => store.setTarget);
+  const armedCloudTarget =
+    rawArmedCloudTarget && providers.some((entry) => entry.id === rawArmedCloudTarget.providerId)
+      ? rawArmedCloudTarget
+      : null;
+  const setProjectCloudDefault = useDraftCloudTargetStore((store) => store.setProjectDefault);
 
   const [open, setOpen] = useState(false);
   const [baking, setBaking] = useState(false);
@@ -161,7 +168,8 @@ export const BranchToolbarCloudLauncher = memo(function BranchToolbarCloudLaunch
     readonly syncLocalWork?: boolean;
   }) => {
     if (!activeProvider) return;
-    setDraftCloudTarget(draftTargetKey, {
+    setProjectCloudDefault(projectDefaultKey, draftTargetKey, {
+      mode: "new",
       providerId: overrides.providerId ?? activeProvider.id,
       spec: overrides.spec ?? effectiveSpec,
       syncLocalWork: overrides.syncLocalWork ?? effectiveSyncLocalWork,
