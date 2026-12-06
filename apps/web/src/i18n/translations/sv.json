@@ -13231,7 +13231,7 @@
   "4c55f95d7bf70897": "Kunde inte läsa inställningarna",
   "a88b5d1676f9a308": "Ansluter fortfarande",
   "a57764994115b134": "Dina sparade inställningar kunde inte läsas in.",
-  "ea18b97c64846a15": "T3 Code kunde inte bekräfta den här arbetsytan.",
+  "4c68ef311ee8777e": "golb could not confirm this workspace.",
   "cc423ba542c74378": "Läs in igen",
   "d3552539c76d387a": "Sökgränsen nåddes. Vissa projekt eller konversationer kan saknas.",
   "27e2c59b9e59f246": "Den här anslutningen kan inte importera projekt eller trådhistorik.",
@@ -13314,7 +13314,7 @@
   ],
   "7f07dbeb56cf7789": ["Kunde inte kontrollera projekten igen. ", ["error"]],
   "37594e7aadec2c39": "Telefon",
-  "a561dea696a57dbd": "T3 Code-appen för iPhone och Android",
+  "372fda5bb935812a": "golb app for iPhone and Android",
   "d555ef79e7e50037": "Kontrollera T3 Connect",
   "13cf23e550bff7c3": "T3 Connect är på, men appen kan inte nå den här datorn.",
   "2a87380f9cfca8b4": "Inloggad. Dela den här datorn så att appen kan nå den.",
@@ -13365,7 +13365,7 @@
     ]
   ],
   "e91952ce5869d80c": "nu",
-  "edf393ff951b533a": "Välkommen till T3 Code",
+  "a64211efbb8b998b": "Welcome to golb",
   "85e54785ad23f0a9": [
     "Konfigurerar",
     " ",
@@ -13381,15 +13381,15 @@
   ],
   "216ab7514aea1d61": "Starta utan agent",
   "501ce2d99da8bfd1": "Konfigurera en agent för att starta.",
-  "b089e0792d542bed": [
-    "T3 Code samlar in pseudonyma produktanvändningsdata för att förbättra appen. Se",
+  "ed1c16f31ceb6979": [
+    "golb collects pseudonymous product usage data to improve the app. To opt out, see the",
     " ",
     {
       "t": "a",
       "i": 1,
-      "c": "integritetspolicyn"
+      "c": "privacy policy"
     },
-    " för att välja bort det."
+    "."
   ],
   "b33f35083757b42c": [
     "Se",
@@ -13414,13 +13414,13 @@
   "41c978af6006ea19": "Fler agenter i ACP Registry",
   "2e2db5059c528f47": "Bläddra",
   "53d6f3510e1d2505": "Ta med dina projekt",
-  "01c6bbc1f4d6794d": [
-    "T3 Code kan läsa din sessionshistorik från ",
+  "24abbf6c2f7bdafe": [
+    "golb can read your ",
     {
       "i": 1,
       "v": "v"
     },
-    " för att hitta mapparna du arbetat i och deras git-remotes."
+    " session history to find the folders you worked in, and their git remotes."
   ],
   "f38cfff76578bff1": "Hitta mina projekt",
   "1c90379ba4454864": "Visa även min användningsstatistik från dessa agenter, vilket kan läsa deras inloggning för att kontrollera gränser",
@@ -13440,7 +13440,7 @@
     },
     "-historik"
   ],
-  "0070a15f6b693068": "Använd T3 Code på telefonen",
+  "31d5969e71b8f29a": "Use golb on your phone",
   "37c66042ce1906da": "Skanna med telefonen för att skaffa appen.",
   "1b4364ef89b07f35": "Kunde inte kontrollera T3 Connect.",
   "7b10d40dd15938e5": "Din telefon kan nå den här datorn. Logga in i appen med samma konto.",

@@ -12581,7 +12581,7 @@
   "4c55f95d7bf70897": "설정을 읽을 수 없습니다",
   "a88b5d1676f9a308": "아직 연결하는 중",
   "a57764994115b134": "저장된 설정을 불러올 수 없습니다.",
-  "ea18b97c64846a15": "T3 Code에서 이 작업 영역을 확인할 수 없습니다.",
+  "4c68ef311ee8777e": "golb could not confirm this workspace.",
   "cc423ba542c74378": "새로 고침",
   "d3552539c76d387a": "검색 한도에 도달했습니다. 일부 프로젝트나 대화가 누락되었을 수 있습니다.",
   "27e2c59b9e59f246": "이 연결로는 프로젝트나 스레드 기록을 가져올 수 없습니다.",
@@ -12659,7 +12659,7 @@
   ],
   "7f07dbeb56cf7789": ["프로젝트를 다시 확인할 수 없습니다. ", ["error"]],
   "37594e7aadec2c39": "휴대폰",
-  "a561dea696a57dbd": "iPhone 및 Android용 T3 Code 앱",
+  "372fda5bb935812a": "golb app for iPhone and Android",
   "d555ef79e7e50037": "T3 Connect 확인",
   "13cf23e550bff7c3": "T3 Connect가 켜져 있지만 앱이 이 컴퓨터에 연결할 수 없습니다.",
   "2a87380f9cfca8b4": "로그인했습니다. 앱이 연결할 수 있도록 이 컴퓨터를 공유하세요.",
@@ -12710,7 +12710,7 @@
     ]
   ],
   "e91952ce5869d80c": "지금",
-  "edf393ff951b533a": "T3 Code에 오신 것을 환영합니다",
+  "a64211efbb8b998b": "Welcome to golb",
   "85e54785ad23f0a9": [
     {
       "t": "span",
@@ -12724,15 +12724,15 @@
   ],
   "216ab7514aea1d61": "에이전트 없이 시작",
   "501ce2d99da8bfd1": "시작하려면 에이전트를 하나 설정하세요.",
-  "b089e0792d542bed": [
-    "T3 Code는 앱 개선을 위해 가명 처리된 제품 사용 데이터를 수집합니다. 거부하려면",
+  "ed1c16f31ceb6979": [
+    "golb collects pseudonymous product usage data to improve the app. To opt out, see the",
     " ",
     {
       "t": "a",
       "i": 1,
-      "c": "개인정보처리방침"
+      "c": "privacy policy"
     },
-    "을 확인하세요."
+    "."
   ],
   "b33f35083757b42c": [
     {
@@ -12754,13 +12754,13 @@
   "41c978af6006ea19": "ACP Registry의 에이전트 더 보기",
   "2e2db5059c528f47": "둘러보기",
   "53d6f3510e1d2505": "프로젝트 가져오기",
-  "01c6bbc1f4d6794d": [
-    "T3 Code는 ",
+  "24abbf6c2f7bdafe": [
+    "golb can read your ",
     {
       "i": 1,
       "v": "v"
     },
-    " 세션 기록을 읽어 작업한 폴더와 해당 git 원격 저장소를 찾을 수 있습니다."
+    " session history to find the folders you worked in, and their git remotes."
   ],
   "f38cfff76578bff1": "내 프로젝트 찾기",
   "1c90379ba4454864": "이 에이전트들의 사용량 통계도 표시 (한도 확인을 위해 로그인 정보를 읽을 수 있음)",
@@ -12778,7 +12778,7 @@
     },
     " 기록에서"
   ],
-  "0070a15f6b693068": "휴대폰에서 T3 Code 사용",
+  "31d5969e71b8f29a": "Use golb on your phone",
   "37c66042ce1906da": "휴대폰으로 스캔하여 앱을 받으세요.",
   "1b4364ef89b07f35": "T3 Connect를 확인할 수 없습니다.",
   "7b10d40dd15938e5": "휴대폰에서 이 컴퓨터에 연결할 수 있습니다. 같은 계정으로 앱에 로그인하세요.",
