@@ -13,9 +13,11 @@ import {
   CircleHelpIcon,
   ClockIcon,
   FolderPlusIcon,
+  MoreHorizontalIcon,
   SearchIcon,
   SettingsIcon,
   SquarePenIcon,
+  Trash2Icon,
   WorkflowIcon,
   XIcon,
 } from "lucide-react";
@@ -24,6 +26,7 @@ import { useState } from "react";
 import { openCommandPalette } from "../commandPaletteBus";
 import { isElectron } from "../env";
 import { useNewThreadHandler } from "../hooks/useHandleNewThread";
+import { useProjectGroupRemoval } from "../hooks/useProjectGroupRemoval";
 import { useSidebarProjectGroups } from "../hooks/useSidebarProjectGroups";
 import { cn, normalizeSearchText } from "../lib/utils";
 import { workspaceAreaProps } from "../lib/workspaceFocus";
@@ -34,6 +37,7 @@ import { ProjectFavicon } from "./ProjectFavicon";
 import { resolveThreadStatusPill } from "./Sidebar.logic";
 import { Button } from "./ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "./ui/input-group";
+import { Menu, MenuItem, MenuPopup, MenuTrigger } from "./ui/menu";
 import { ScrollArea } from "./ui/scroll-area";
 import { SidebarInset } from "./ui/sidebar";
 import { useWorkflowEnvironmentIds } from "./workflows/useWorkflowEnvironmentIds";
@@ -73,31 +77,79 @@ function threadMatchesQuery(thread: SidebarThreadSummary, normalizedQuery: strin
 function HomeProjectButton({
   group,
   isSelected,
+  canRemove = false,
   onSelect,
+  onOpenSettings,
+  onRemove,
 }: {
   group: SidebarProjectSnapshot;
   isSelected: boolean;
+  canRemove?: boolean;
   onSelect: (projectKey: string) => void;
+  onOpenSettings?: (group: SidebarProjectSnapshot) => void;
+  onRemove?: (group: SidebarProjectSnapshot) => void;
 }) {
+  const gt = useGT();
+  const hasActions = onOpenSettings !== undefined || onRemove !== undefined;
+
   return (
-    <button
-      type="button"
-      aria-current={isSelected ? "true" : undefined}
-      onClick={() => onSelect(group.projectKey)}
-      className={cn(
-        "flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-        isSelected
-          ? "bg-accent font-medium text-foreground"
-          : "text-foreground/80 hover:bg-accent/50 hover:text-foreground",
-      )}
-    >
-      <ProjectFavicon
-        project={group}
-        fallbackProjects={groupIconFallbacks(group.memberProjects, group)}
-        className="size-4 shrink-0"
-      />
-      <span className="min-w-0 flex-1 truncate">{group.displayName}</span>
-    </button>
+    <div className="group/home-project relative flex items-center">
+      <button
+        type="button"
+        aria-current={isSelected ? "true" : undefined}
+        onClick={() => onSelect(group.projectKey)}
+        className={cn(
+          "flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+          hasActions &&
+            "group-hover/home-project:pr-9 group-focus-within/home-project:pr-9 group-has-data-popup-open/home-project:pr-9 pointer-coarse:pr-9",
+          isSelected
+            ? "bg-accent font-medium text-foreground"
+            : "text-foreground/80 group-hover/home-project:bg-accent/50 group-hover/home-project:text-foreground group-has-data-popup-open/home-project:bg-accent/50 group-has-data-popup-open/home-project:text-foreground",
+        )}
+      >
+        <ProjectFavicon
+          project={group}
+          fallbackProjects={groupIconFallbacks(group.memberProjects, group)}
+          className="size-4 shrink-0"
+        />
+        <span className="min-w-0 flex-1 truncate">{group.displayName}</span>
+      </button>
+      {hasActions ? (
+        <div className="absolute inset-y-0 right-2 flex items-center opacity-0 transition-opacity focus-within:opacity-100 group-hover/home-project:opacity-100 has-data-popup-open:opacity-100 pointer-coarse:opacity-100">
+          <Menu>
+            <MenuTrigger
+              render={
+                <Button
+                  variant="ghost-muted"
+                  size="icon-xs"
+                  aria-label={gt`Project actions for ${{ project: group.displayName }}`}
+                />
+              }
+            >
+              <MoreHorizontalIcon />
+            </MenuTrigger>
+            <MenuPopup align="end">
+              {onOpenSettings ? (
+                <MenuItem onClick={() => onOpenSettings(group)}>
+                  <SettingsIcon />
+                  <T>Project settings</T>
+                </MenuItem>
+              ) : null}
+              {onRemove ? (
+                <MenuItem
+                  variant="destructive"
+                  disabled={!canRemove}
+                  onClick={() => onRemove(group)}
+                >
+                  <Trash2Icon />
+                  <T>Remove project</T>
+                </MenuItem>
+              ) : null}
+            </MenuPopup>
+          </Menu>
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -106,6 +158,7 @@ export function HomeView() {
   const resolveMessage = useMessages();
   const navigate = useNavigate();
   const handleNewThread = useNewThreadHandler();
+  const { canRemoveMembers, removeMembers } = useProjectGroupRemoval();
   const allProjectGroups = useSidebarProjectGroups();
   const visibleThreads = useVisibleThreadShells();
   const delegatedUnderParent = useDelegatedUnderParent();
@@ -157,6 +210,25 @@ export function HomeView() {
     setSearchQuery("");
   };
 
+  const handleOpenProjectSettings = (group: SidebarProjectSnapshot) => {
+    void navigate({
+      to: "/settings/projects",
+      search: { project: group.projectKey, machine: undefined },
+    });
+  };
+
+  const handleRemoveProject = async (group: SidebarProjectSnapshot) => {
+    const { removed } = await removeMembers({
+      members: group.memberProjects,
+      groupMemberCount: group.memberProjects.length,
+      displayName: group.displayName,
+    });
+    if (removed && selectedProject?.projectKey === group.projectKey) {
+      setSelectedProjectKey(null);
+      setSearchQuery("");
+    }
+  };
+
   const handleStartNewThread = () => {
     if (!targetProjectRef) return;
     void handleNewThread(targetProjectRef);
@@ -204,7 +276,10 @@ export function HomeView() {
                       key={group.projectKey}
                       group={group}
                       isSelected={selectedProject?.projectKey === group.projectKey}
+                      canRemove={canRemoveMembers(group.memberProjects)}
                       onSelect={handleSelectProject}
+                      onOpenSettings={handleOpenProjectSettings}
+                      onRemove={(target) => void handleRemoveProject(target)}
                     />
                   ))}
                   {scratchProjects.length > 0 ? (
