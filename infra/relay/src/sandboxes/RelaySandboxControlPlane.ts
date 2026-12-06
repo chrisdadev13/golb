@@ -200,10 +200,6 @@ export function buildRelaySandboxBootstrapScript(input: {
   return lines.join("\n");
 }
 
-function isCountedActive(status: ManagedSandbox["status"]): boolean {
-  return status === "creating" || status === "running";
-}
-
 function mapSandboxError(error: SandboxError): RelaySandboxControlPlaneError {
   switch (error.code) {
     case "provider_not_found":
@@ -454,16 +450,6 @@ const make = Effect.gen(function* () {
     input: SandboxCreateInput,
   ) {
     const provider = yield* resolveProvider(userId, input.providerId);
-    const existing = yield* store
-      .listSandboxes(userId, { providerId: provider.providerId })
-      .pipe(Effect.mapError(mapStoreError));
-    const activeCount = existing.filter((entry) => isCountedActive(entry.status)).length;
-    if (activeCount >= provider.config.maxConcurrentSandboxes) {
-      return yield* new RelaySandboxControlPlaneError({
-        category: "concurrency_limit",
-        detail: `Provider "${provider.label}" is at its limit of ${provider.config.maxConcurrentSandboxes} active cloud machines. Pause or destroy one first.`,
-      });
-    }
 
     const resolvedSpec = resolveSandboxSpec(input.spec, {
       spec: provider.config.defaultSpec,
@@ -610,18 +596,6 @@ const make = Effect.gen(function* () {
       });
     }
     const provider = yield* resolveProvider(userId, existing.providerId);
-    const providerSandboxes = yield* store
-      .listSandboxes(userId, { providerId: provider.providerId })
-      .pipe(Effect.mapError(mapStoreError));
-    const activeCount = providerSandboxes.filter(
-      (entry) => entry.sandboxId !== existing.sandboxId && isCountedActive(entry.status),
-    ).length;
-    if (activeCount >= provider.config.maxConcurrentSandboxes) {
-      return yield* new RelaySandboxControlPlaneError({
-        category: "concurrency_limit",
-        detail: `Provider "${provider.label}" is at its limit of ${provider.config.maxConcurrentSandboxes} active cloud machines.`,
-      });
-    }
 
     const driver = yield* buildDriverForProvider(provider, "resume");
     const bootstrapScript = buildRelaySandboxBootstrapScript({

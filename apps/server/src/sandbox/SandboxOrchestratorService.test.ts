@@ -13,7 +13,6 @@ import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretReso
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
@@ -201,9 +200,10 @@ describe("SandboxOrchestratorService", () => {
           );
           expect(created.connection?.wsBaseUrl).toMatch(/^wss:\/\//);
 
-          // Concurrency cap is 1: creating a second active sandbox must fail cleanly.
-          const secondExit = yield* Effect.exit(orchestrator.create({ label: "Second" }));
-          expect(Exit.isFailure(secondExit)).toBe(true);
+          // Creating a second active sandbox is not artificially capped by maxConcurrentSandboxes.
+          const secondCreated = yield* orchestrator.create({ label: "Second" });
+          expect(secondCreated.sandbox.status).toBe("running");
+          yield* orchestrator.destroy({ sandboxId: secondCreated.sandbox.sandboxId });
 
           // Read model exposes metadata only (no session token).
           const listed = yield* orchestrator.list();

@@ -43,7 +43,6 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
-import * as Semaphore from "effect/Semaphore";
 import { HttpClient } from "effect/http";
 
 import * as HandoffGit from "../peer/handoff/HandoffGit.ts";
@@ -65,10 +64,6 @@ import {
 } from "./sandboxBootstrap.ts";
 import { normalizeSandboxRepoUrl, resolveSandboxGithubToken } from "./sandboxGithubAuth.ts";
 import type { SandboxDriver } from "./SandboxDriver.ts";
-
-function isCountedActive(status: ManagedSandbox["status"]): boolean {
-  return status === "creating" || status === "running";
-}
 
 function mergeRedactedSecret(
   candidate: SandboxProviderConfig,
@@ -143,7 +138,6 @@ const make = Effect.gen(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const handoffGit = yield* HandoffGit.HandoffGit;
-  const lifecycleLock = yield* Semaphore.make(1);
 
   const nowIso = Effect.map(DateTime.now, (now) => DateTime.formatIso(now) as IsoDateTime);
   const generateBootstrapToken = Effect.map(
@@ -511,23 +505,7 @@ const make = Effect.gen(function* () {
       lastActiveAt: null,
     };
 
-    // Reserve a slot under the lock so concurrent creates cannot exceed `maxConcurrentSandboxes`.
-    yield* lifecycleLock.withPermits(1)(
-      Effect.gen(function* () {
-        const existing = yield* store
-          .list({ providerId: provider.id })
-          .pipe(Effect.mapError(mapStoreError("create")));
-        const activeCount = existing.filter((entry) => isCountedActive(entry.status)).length;
-        if (activeCount >= provider.maxConcurrentSandboxes) {
-          return yield* new SandboxError({
-            operation: "create",
-            code: "concurrency_limit",
-            detail: `Provider "${provider.label}" is at its limit of ${provider.maxConcurrentSandboxes} active cloud machines. Pause or destroy one first.`,
-          });
-        }
-        yield* store.upsert(initialRecord).pipe(Effect.mapError(mapStoreError("create")));
-      }),
-    );
+    yield* store.upsert(initialRecord).pipe(Effect.mapError(mapStoreError("create")));
 
     const forwardedEnvVars = yield* resolveForwardedCredentials(
       provider,
@@ -648,24 +626,6 @@ const make = Effect.gen(function* () {
       });
     }
     const { provider, settings } = yield* resolveProvider("resume", existing.providerId);
-
-    yield* lifecycleLock.withPermits(1)(
-      Effect.gen(function* () {
-        const providerSandboxes = yield* store
-          .list({ providerId: provider.id })
-          .pipe(Effect.mapError(mapStoreError("resume")));
-        const activeCount = providerSandboxes.filter(
-          (entry) => entry.sandboxId !== existing.sandboxId && isCountedActive(entry.status),
-        ).length;
-        if (activeCount >= provider.maxConcurrentSandboxes) {
-          return yield* new SandboxError({
-            operation: "resume",
-            code: "concurrency_limit",
-            detail: `Provider "${provider.label}" is at its limit of ${provider.maxConcurrentSandboxes} active cloud machines.`,
-          });
-        }
-      }),
-    );
 
     const bootstrapToken = yield* generateBootstrapToken;
     const forwardedEnvVars = yield* resolveForwardedCredentials(
