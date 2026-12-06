@@ -618,7 +618,7 @@ export function AttachmentFilePreview(props: {
           createPortal(actions, props.actionsTarget)
         ) : null
       ) : (
-        <div className={cn(FILE_SURFACE_SUBHEADER_CLASS)} data-surface-subheader>
+        <div className={cn(FILE_SURFACE_SUBHEADER_CLASS)}>
           {breadcrumb}
           {actions}
         </div>

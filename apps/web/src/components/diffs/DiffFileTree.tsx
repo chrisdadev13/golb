@@ -481,10 +481,7 @@ export function DiffFileTree({
         className,
       )}
     >
-      <div
-        className="flex h-10 min-h-10 min-w-0 shrink-0 items-center gap-1 overflow-hidden border-b border-border/60 bg-background px-3 text-xs text-muted-foreground"
-        data-surface-subheader
-      >
+      <div className="flex h-10 min-h-10 min-w-0 shrink-0 items-center gap-1 overflow-hidden border-b border-border/60 bg-background px-3 text-xs text-muted-foreground">
         {variant === "browser" ? (
           <>
             <span className="min-w-0 truncate font-medium text-foreground tabular-nums">
