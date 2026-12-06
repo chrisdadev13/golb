@@ -20,7 +20,6 @@ import {
   CloudIcon,
   HeartPulseIcon,
   InboxIcon,
-  LaptopIcon,
   ListChecksIcon,
   MoreHorizontalIcon,
   PencilIcon,
@@ -593,19 +592,12 @@ function AutomationListRow({
             >
               {task.title}
             </span>
-            <Badge variant="outline">
-              {isCloud ? (
-                <>
-                  <CloudIcon />
-                  <T>Cloud</T>
-                </>
-              ) : (
-                <>
-                  <LaptopIcon />
-                  <T>Local</T>
-                </>
-              )}
-            </Badge>
+            {isCloud ? (
+              <Badge variant="outline">
+                <CloudIcon />
+                <T>Cloud sandbox</T>
+              </Badge>
+            ) : null}
             {task.lastRunStatus !== "never" ? (
               <Badge variant={statusVariant(task.lastRunStatus)}>
                 {messages(RUN_STATUS_LABELS[task.lastRunStatus])}

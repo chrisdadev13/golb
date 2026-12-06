@@ -9,7 +9,6 @@ import {
   CloudIcon,
   CopyIcon,
   InboxIcon,
-  LaptopIcon,
   MessageSquareIcon,
   MoreHorizontalIcon,
   PencilIcon,
@@ -1910,13 +1909,13 @@ function ScheduledTaskEditorForm({
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <Label>
-                  <T>Run in</T>
+                  <T>Execution mode</T>
                 </Label>
                 <ToggleGroup
                   value={[draft.executionMode]}
                   variant="segmented"
                   size="sm"
-                  aria-label={gt`Execution target`}
+                  aria-label={gt`Execution mode`}
                   onValueChange={(values) => {
                     const next = values[0];
                     if (next === "local" || next === "cloud") {
@@ -1933,12 +1932,15 @@ function ScheduledTaskEditorForm({
                   }}
                 >
                   <Toggle value="local">
-                    <LaptopIcon />
-                    <T>Local</T>
+                    <EnvironmentMachineIcon
+                      kind={resolveEnvironmentMachineKind(environment?.serverConfig ?? null)}
+                      className="size-3.5"
+                    />
+                    {connectedEnvironments.length > 1 ? <T>On host</T> : <T>Local</T>}
                   </Toggle>
                   <Toggle value="cloud">
                     <CloudIcon />
-                    <T>Cloud</T>
+                    <T>Cloud sandbox</T>
                   </Toggle>
                 </ToggleGroup>
               </div>

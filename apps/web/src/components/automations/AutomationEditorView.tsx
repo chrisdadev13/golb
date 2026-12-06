@@ -17,6 +17,7 @@ import {
   type EnvironmentId,
   type OrchestrationV2ThreadLaunchWorkspaceStrategy,
   type ProjectId,
+  type RuntimeMode,
   type SandboxProviderId,
   type ScheduledTask,
   type ScheduledTaskId,
@@ -28,14 +29,7 @@ import { createModelSelection } from "@t3tools/shared/model";
 import { resolvePastedPath } from "@t3tools/shared/path";
 import { Link } from "@tanstack/react-router";
 import { msg, part, plural, T, useGT, useMessages } from "gt-react";
-import {
-  ChevronRightIcon,
-  CloudIcon,
-  InboxIcon,
-  LaptopIcon,
-  PlayIcon,
-  Trash2Icon,
-} from "lucide-react";
+import { ChevronRightIcon, CloudIcon, InboxIcon, PlayIcon, Trash2Icon } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 
 import { requestConfirmDialog } from "~/confirmDialog";
@@ -60,8 +54,10 @@ import { formatDateTimeTimestamp } from "~/timestampFormat";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { WorktreeBaseBranchPicker } from "../WorktreeBaseBranchPicker";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
+import { describeComposerEffort } from "../chat/ComposerModelEffort";
 import { ProviderModelPicker } from "../chat/ProviderModelPicker";
-import { TraitsPicker } from "../chat/TraitsPicker";
+import { resolveRuntimeModeOption, runtimeModeDenial } from "../chat/runtimeModeConfig";
+import type { TraitsSelectionInput } from "../chat/TraitsPicker";
 import {
   RUN_STATUS_LABELS,
   ScheduledRelativeLabel,
@@ -155,6 +151,13 @@ const EMPTY_DRAFT: DraftState = {
   savedFilters: [],
 };
 
+const RUNTIME_MODES: ReadonlyArray<RuntimeMode> = [
+  "approval-required",
+  "auto-accept-edits",
+  "auto",
+  "full-access",
+];
+
 function OptionRow({
   title,
   description,
@@ -193,6 +196,7 @@ export function AutomationEditorView({
   const gt = useGT();
   const messages = useMessages();
   const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
+  const effortDisplay = useClientSettings((settings) => settings.effortDisplay);
   const { environments: allEnvironments } = useEnvironments();
   const connectedEnvironments: ReadonlyArray<EnvironmentPresentation> = allEnvironments.filter(
     (entry) => entry.connection.phase === "connected" && entry.serverConfig !== null,
@@ -245,11 +249,8 @@ export function AutomationEditorView({
   const deleteTask = useAtomCommand(serverEnvironment.deleteScheduledTask, {
     label: "automation delete",
   });
-  const webhookDenial = managedCapabilityDenial(
-    useManagedPolicy(environmentId),
-    "webhookTasks",
-    messages,
-  );
+  const managedPolicy = useManagedPolicy(environmentId);
+  const webhookDenial = managedCapabilityDenial(managedPolicy, "webhookTasks", messages);
 
   const [draft, setDraft] = useState<DraftState>(() =>
     task
@@ -320,6 +321,29 @@ export function AutomationEditorView({
     activeInstanceId,
     activeModel,
   );
+  const traitsInput: TraitsSelectionInput | null =
+    !draft.threadId && activeSelection && activeEntry
+      ? {
+          provider: activeEntry.driverKind,
+          instanceId: activeInstanceId,
+          models: activeEntry.models,
+          model: activeModel,
+          modelOptions: activeSelection.options ?? [],
+          allowPromptInjectedEffort: false,
+          includePlanAgent: selectsPlanAgent(activeSelection.options),
+          onModelOptionsChange: (options) =>
+            setDraft((current) => ({
+              ...current,
+              modelSelection: createModelSelection(activeInstanceId, activeModel, options),
+            })),
+        }
+      : null;
+  const effort = describeComposerEffort(traitsInput, effortDisplay, "sm", messages);
+  const runtimeModeOptions = RUNTIME_MODES.map((mode) => {
+    const option = resolveRuntimeModeOption(mode, messages);
+    const denial = runtimeModeDenial(managedPolicy, mode, messages);
+    return denial ? { ...option, disabledReason: denial } : option;
+  });
 
   const reportFailure = (title: string, description: string) => {
     toastManager.add(stackedThreadToast({ type: "error", title, description }));
@@ -729,26 +753,41 @@ export function AutomationEditorView({
                       <span className="text-xs text-muted-foreground">{runAtZone}</span>
                     ) : null}
                   </div>
-                  <ToggleGroup
-                    multiple
-                    variant="outline"
-                    size="sm"
+                  <div
+                    role="group"
                     aria-label={gt`Days to run`}
-                    value={[...draft.weekdays].map(String)}
-                    onValueChange={(values) => {
-                      if (values.length === 0) return;
-                      setDraft((current) => ({
-                        ...current,
-                        weekdays: new Set(values.map(Number)),
-                      }));
-                    }}
+                    className="flex items-center gap-1"
                   >
-                    {WEEKDAY_ORDER.map((day) => (
-                      <Toggle key={day} value={String(day)} aria-label={weekdayShortLabel(day)}>
-                        {messages(WEEKDAY_SHORT[day])}
-                      </Toggle>
-                    ))}
-                  </ToggleGroup>
+                    {WEEKDAY_ORDER.map((day) => {
+                      const selected = draft.weekdays.has(day);
+                      return (
+                        <button
+                          key={day}
+                          type="button"
+                          aria-pressed={selected}
+                          aria-label={weekdayShortLabel(day)}
+                          onClick={() => {
+                            const next = new Set(draft.weekdays);
+                            if (selected) {
+                              if (next.size <= 1) return;
+                              next.delete(day);
+                            } else {
+                              next.add(day);
+                            }
+                            setDraft((current) => ({ ...current, weekdays: next }));
+                          }}
+                          className={cn(
+                            "inline-flex h-7 min-w-8 cursor-pointer items-center justify-center rounded-md border px-2 text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                            selected
+                              ? "border-primary bg-primary text-primary-foreground"
+                              : "border-border/60 bg-transparent text-muted-foreground/65 hover:border-border hover:text-foreground",
+                          )}
+                        >
+                          {messages(WEEKDAY_SHORT[day])}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               ) : draft.scheduleMode === "interval" ? (
                 <div className="flex flex-wrap items-center gap-2.5">
@@ -837,6 +876,7 @@ export function AutomationEditorView({
               <div className="flex flex-wrap items-center gap-1.5 border-t border-border/40 px-3 py-2">
                 <ProviderModelPicker
                   environmentId={environmentId}
+                  popupAlign="start"
                   disabled={saving || !connected || draft.threadId !== ""}
                   activeInstanceId={activeInstanceId}
                   model={activeModel}
@@ -845,41 +885,27 @@ export function AutomationEditorView({
                   modelOptionsByInstance={modelOptionsByInstance}
                   isComposerOwned={false}
                   triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
-                  onInstanceModelChange={(instanceId, model) => {
-                    if (
-                      instanceId === activeSelection?.instanceId &&
-                      model === activeSelection.model
-                    ) {
-                      return;
-                    }
+                  triggerSuffix={effort.suffix}
+                  triggerDetail={effort.detail}
+                  loadoutControls={{
+                    traits: traitsInput,
+                    runtimeMode: draft.runtimeMode,
+                    runtimeModeOptions,
+                    onRuntimeModeChange: (runtimeMode) =>
+                      setDraft((current) => ({ ...current, runtimeMode })),
+                    onCycleEffort: () => {},
+                  }}
+                  onInstanceModelChange={(instanceId, model, options) => {
                     setDraft((current) => ({
                       ...current,
-                      modelSelection: createModelSelection(instanceId, model),
+                      modelSelection: createModelSelection(
+                        instanceId,
+                        model,
+                        options?.modelOptions,
+                      ),
                     }));
                   }}
                 />
-                {!draft.threadId && activeSelection && activeEntry ? (
-                  <TraitsPicker
-                    provider={activeEntry.driverKind}
-                    models={activeEntry.models}
-                    model={activeModel}
-                    modelOptions={activeSelection.options ?? []}
-                    allowPromptInjectedEffort={false}
-                    includePlanAgent={selectsPlanAgent(activeSelection.options)}
-                    disabled={saving || !connected}
-                    triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
-                    onModelOptionsChange={(options) =>
-                      setDraft((current) => ({
-                        ...current,
-                        modelSelection: createModelSelection(
-                          activeInstanceId,
-                          activeModel,
-                          options,
-                        ),
-                      }))
-                    }
-                  />
-                ) : null}
               </div>
             </div>
           </section>
@@ -898,12 +924,14 @@ export function AutomationEditorView({
             <div className="divide-y divide-border/50 rounded-xl border border-border/60 bg-card/30">
               {offersCloudSandboxes ? (
                 <OptionRow
-                  title={<T>Run in</T>}
+                  title={<T>Execution mode</T>}
                   description={
                     draft.executionMode === "cloud" ? (
-                      <T>Provision a fresh Cloud Sandbox for each run</T>
+                      <T>Spins up a fresh ephemeral cloud sandbox on each run</T>
+                    ) : environment?.label ? (
+                      gt`Runs directly on ${{ host: environment.label }}`
                     ) : (
-                      <T>Run directly on this machine</T>
+                      <T>Runs directly on the selected host</T>
                     )
                   }
                   control={
@@ -911,7 +939,7 @@ export function AutomationEditorView({
                       value={[draft.executionMode]}
                       variant="segmented"
                       size="sm"
-                      aria-label={gt`Execution target`}
+                      aria-label={gt`Execution mode`}
                       onValueChange={(values) => {
                         const next = values[0];
                         if (next === "local" || next === "cloud") {
@@ -928,12 +956,15 @@ export function AutomationEditorView({
                       }}
                     >
                       <Toggle value="local">
-                        <LaptopIcon />
-                        <T>Local</T>
+                        <EnvironmentMachineIcon
+                          kind={resolveEnvironmentMachineKind(environment?.serverConfig ?? null)}
+                          className="size-3.5"
+                        />
+                        {connectedEnvironments.length > 1 ? <T>On host</T> : <T>Local</T>}
                       </Toggle>
                       <Toggle value="cloud">
                         <CloudIcon />
-                        <T>Cloud</T>
+                        <T>Cloud sandbox</T>
                       </Toggle>
                     </ToggleGroup>
                   }
