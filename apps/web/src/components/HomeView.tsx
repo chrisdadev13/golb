@@ -193,12 +193,12 @@ export function HomeView() {
 
                 <nav aria-label={gt`Quick links`} className="mt-7 flex flex-col gap-0.5">
                   <Link
-                    to="/settings/scheduled-tasks"
+                    to="/automations"
                     className="flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-accent/50 hover:text-foreground outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                   >
                     <ClockIcon className="size-4 shrink-0" />
                     <span className="truncate">
-                      <T>Scheduled tasks</T>
+                      <T>Automations</T>
                     </span>
                   </Link>
                   {workflowsReachable ? (

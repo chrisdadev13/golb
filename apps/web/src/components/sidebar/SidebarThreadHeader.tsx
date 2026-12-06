@@ -1,6 +1,13 @@
 import { Link, useLocation } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
-import { HistoryIcon, HomeIcon, SearchIcon, SquarePenIcon, XIcon } from "lucide-react";
+import {
+  CalendarClockIcon,
+  HistoryIcon,
+  HomeIcon,
+  SearchIcon,
+  SquarePenIcon,
+  XIcon,
+} from "lucide-react";
 import {
   type ComponentProps,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -23,7 +30,9 @@ import { Menu, MenuTrigger, MenuPopup, MenuItem, MenuItemLabel, MenuSeparator } 
 import { useSearchQueryHistoryStore } from "../../searchQueryHistoryStore";
 
 export function SidebarHomeButton() {
-  const isHomeRoute = useLocation({ select: (location) => location.pathname === "/" });
+  const pathname = useLocation({ select: (location) => location.pathname });
+  const isHomeRoute = pathname === "/";
+  const isAutomationsRoute = pathname === "/automations";
   const { isMobile, setOpenMobile } = useSidebarMobile();
 
   return (
@@ -39,6 +48,20 @@ export function SidebarHomeButton() {
           <HomeIcon />
           <span>
             <T>Home</T>
+          </span>
+        </SidebarMenuButton>
+      </SidebarMenuItem>
+      <SidebarMenuItem>
+        <SidebarMenuButton
+          isActive={isAutomationsRoute}
+          render={<Link to="/automations" />}
+          onClick={() => {
+            if (isMobile) setOpenMobile(false);
+          }}
+        >
+          <CalendarClockIcon />
+          <span>
+            <T>Automations</T>
           </span>
         </SidebarMenuButton>
       </SidebarMenuItem>

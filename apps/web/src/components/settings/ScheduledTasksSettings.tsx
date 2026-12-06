@@ -6,8 +6,10 @@ import { AsyncResult } from "effect/reactivity";
 import {
   ChevronDownIcon,
   Clock3Icon,
+  CloudIcon,
   CopyIcon,
   InboxIcon,
+  LaptopIcon,
   MessageSquareIcon,
   MoreHorizontalIcon,
   PencilIcon,
@@ -20,6 +22,7 @@ import type {
   EnvironmentId,
   OrchestrationV2ThreadLaunchWorkspaceStrategy,
   ProjectId,
+  SandboxProviderId,
   ScheduledTask,
   ScheduledTaskId,
   ScheduledTaskThreadMode,
@@ -66,6 +69,7 @@ import { useNowMinute } from "../../hooks/useNowMinute";
 import {
   useEnvironment,
   useEnvironmentHttpBaseUrl,
+  useEnvironments,
   type EnvironmentPresentation,
 } from "../../state/environments";
 import {
@@ -90,7 +94,8 @@ import { resolvePastedPath } from "@t3tools/shared/path";
 import { useManagedPolicy } from "~/state/managedPolicy";
 import { ManagedNotice } from "../ManagedPolicy";
 import { readEnvironmentScope } from "~/state/session";
-import { useSettingsScope } from "./SettingsScopeContext";
+import { useOptionalSettingsScope, useSettingsScope } from "./SettingsScopeContext";
+import type { ResolvedSettingsScope } from "./settingsScope";
 import { EnvironmentRow, useEnvironmentTransportLabel } from "./EnvironmentRow";
 import { SettingsGroup } from "./SettingsGroup";
 import { settingsScopeEnvironmentLabel, settingsScopeEnvironmentLabels } from "./settingsScopeAxis";
@@ -204,6 +209,9 @@ const EMPTY_DRAFT: DraftState = {
   threadId: "",
   savedThreadId: "",
   threadMode: "new_thread",
+  executionMode: "local",
+  cloudSandboxProviderId: "",
+  cloudSandboxBranch: "",
   workspaceMode: "worktree",
   baseRef: "",
   startFromOrigin: true,
@@ -385,14 +393,14 @@ function deliveryOutcomeVariant(outcome: string) {
   return "outline";
 }
 
-const RUN_STATUS_LABELS: Record<ScheduledTask["lastRunStatus"], string | Msg> = {
+export const RUN_STATUS_LABELS: Record<ScheduledTask["lastRunStatus"], string | Msg> = {
   never: msg("Never run"),
   running: msg({ context: "scheduled task run status" })`Running`,
   succeeded: msg("Succeeded"),
   failed: msg({ context: "scheduled task run status" })`Failed`,
 };
 
-function statusVariant(status: ScheduledTask["lastRunStatus"]) {
+export function statusVariant(status: ScheduledTask["lastRunStatus"]) {
   if (status === "failed") return "error";
   if (status === "succeeded") return "success";
   if (status === "running") return "info";
@@ -527,6 +535,8 @@ export function ScheduledTasksSettings(target: {
           key={`${editor.environmentId}:${editor.task?.id ?? "new"}`}
           initialEnvironmentId={editor.environmentId}
           task={editor.task}
+          scope={scope}
+          connectedEnvironments={connectedEnvironments}
           onClose={closeEditor}
         />
       ) : null}
@@ -956,7 +966,7 @@ function ScheduledTaskRow({
   );
 }
 
-function ScheduledTaskThreadLink({
+export function ScheduledTaskThreadLink({
   environmentId,
   threadId,
 }: {
@@ -977,7 +987,7 @@ function ScheduledTaskThreadLink({
   );
 }
 
-function WebhookDeliveriesDialog({
+export function WebhookDeliveriesDialog({
   environmentId,
   task,
   onClose,
@@ -1173,7 +1183,7 @@ function DeliveryBlock({ title, children }: { title: string; children: ReactNode
   );
 }
 
-function WebhookEndpointField({
+export function WebhookEndpointField({
   environmentId,
   task,
 }: {
@@ -1279,13 +1289,21 @@ function WebhookDeliveryMode({ environmentId }: { readonly environmentId: Enviro
   );
 }
 
-function ScheduledTaskEditorDialog({
+export function ScheduledTaskEditorDialog({
   initialEnvironmentId,
   task,
+  initialDraft,
+  scope,
+  connectedEnvironments,
+  onSaved,
   onClose,
 }: {
   readonly initialEnvironmentId: EnvironmentId;
   readonly task: ScheduledTask | null;
+  readonly initialDraft?: Partial<DraftState> | undefined;
+  readonly scope?: ResolvedSettingsScope | undefined;
+  readonly connectedEnvironments?: ReadonlyArray<EnvironmentPresentation> | undefined;
+  readonly onSaved?: ((environmentId: EnvironmentId, task: ScheduledTask) => void) | undefined;
   readonly onClose: () => void;
 }) {
   const [saving, setSaving] = useState(false);
@@ -1303,8 +1321,12 @@ function ScheduledTaskEditorDialog({
         <ScheduledTaskEditorForm
           initialEnvironmentId={initialEnvironmentId}
           task={task}
+          initialDraft={initialDraft}
+          scopeProp={scope}
+          connectedEnvironmentsProp={connectedEnvironments}
           saving={saving}
           onSavingChange={setSaving}
+          onSaved={onSaved}
           onClose={onClose}
         />
       </DialogPopup>
@@ -1487,20 +1509,42 @@ function ScheduledTaskDestination({
 function ScheduledTaskEditorForm({
   initialEnvironmentId,
   task,
+  initialDraft,
+  scopeProp,
+  connectedEnvironmentsProp,
   saving,
   onSavingChange: setSaving,
+  onSaved,
   onClose,
 }: {
   readonly initialEnvironmentId: EnvironmentId;
   readonly task: ScheduledTask | null;
+  readonly initialDraft?: Partial<DraftState> | undefined;
+  readonly scopeProp?: ResolvedSettingsScope | undefined;
+  readonly connectedEnvironmentsProp?: ReadonlyArray<EnvironmentPresentation> | undefined;
   readonly saving: boolean;
   readonly onSavingChange: (saving: boolean) => void;
+  readonly onSaved?: ((environmentId: EnvironmentId, task: ScheduledTask) => void) | undefined;
   readonly onClose: () => void;
 }) {
   const messages = useMessages();
   const locale = useLocale();
   const gt = useGT();
-  const { scope, connectedEnvironments } = useSettingsScope();
+  const optionalScope = useOptionalSettingsScope();
+  const { environments: allEnvironments } = useEnvironments();
+  const connectedEnvironments =
+    connectedEnvironmentsProp ??
+    optionalScope?.connectedEnvironments ??
+    allEnvironments.filter(
+      (entry) => entry.connection.phase === "connected" && entry.serverConfig !== null,
+    );
+  const scope: ResolvedSettingsScope = scopeProp ??
+    optionalScope?.scope ?? {
+      kind: "all",
+      label: "",
+      members: [],
+      environmentIds: allEnvironments.map((entry) => entry.environmentId),
+    };
   const [environmentId, setEnvironmentId] = useState(initialEnvironmentId);
   const environment = useEnvironment(environmentId);
   // Older servers reject one-time schedules, so offer Once only where it can save.
@@ -1509,6 +1553,12 @@ function ScheduledTaskEditorForm({
     task?.schedule.type === "once";
   const offersThreadModes =
     environment?.serverConfig?.environment.capabilities.scheduledTaskThreadModes === true;
+  const offersCloudSandboxes =
+    environment?.serverConfig?.environment.capabilities.cloudSandboxes === true ||
+    task?.cloudSandbox != null;
+  const sandboxProviders = environment?.serverConfig?.settings?.sandboxProviders ?? [];
+  const defaultSandboxProviderId =
+    environment?.serverConfig?.settings?.defaultSandboxProviderId ?? sandboxProviders[0]?.id ?? "";
   const connected =
     environment?.connection.phase === "connected" && environment.serverConfig !== null;
   const tasksQuery = useEnvironmentQuery(
@@ -1540,7 +1590,9 @@ function ScheduledTaskEditorForm({
       ? taskToDraft(task)
       : {
           ...EMPTY_DRAFT,
-          projectId: defaultScheduledTaskProjectId(scopedProjects, scope),
+          ...initialDraft,
+          projectId:
+            initialDraft?.projectId ?? defaultScheduledTaskProjectId(scopedProjects, scope),
         },
   );
   // Pinned first. The chosen project stays listed after it is archived.
@@ -1677,7 +1729,20 @@ function ScheduledTaskEditorForm({
       );
       return;
     }
-    if (draft.workspaceMode === "existing_worktree" && !draft.existingWorktreePath.trim()) {
+    const isCloudMode = draft.executionMode === "cloud";
+    const activeSandboxProviderId = draft.cloudSandboxProviderId || defaultSandboxProviderId;
+    if (isCloudMode && !activeSandboxProviderId) {
+      reportFailure(
+        gt`Cloud sandbox provider is required`,
+        gt`Configure a cloud sandbox provider in Settings → Cloud Sandboxes first.`,
+      );
+      return;
+    }
+    if (
+      !isCloudMode &&
+      draft.workspaceMode === "existing_worktree" &&
+      !draft.existingWorktreePath.trim()
+    ) {
       reportFailure(gt`Checkout path is required`, gt`Enter the path of the checkout to run in.`);
       return;
     }
@@ -1691,6 +1756,7 @@ function ScheduledTaskEditorForm({
               baseRef: worktreeBaseRef,
               startFromOrigin: draft.startFromOrigin,
             };
+    const cloudBranch = draft.cloudSandboxBranch.trim();
     const input: ScheduledTaskUpsertInput = {
       ...(draft.editingId ? { id: draft.editingId as ScheduledTaskId, requireExisting: true } : {}),
       title: draft.title.trim(),
@@ -1698,10 +1764,22 @@ function ScheduledTaskEditorForm({
       enabled: draft.enabled,
       schedule,
       projectId: selectedProjectId as ProjectId,
-      threadId: draft.threadId ? (draft.threadId as ThreadId) : null,
-      ...(draft.threadId === "" && draft.savedThreadId !== "" ? { unbindThread: true } : {}),
-      ...(offersThreadModes ? { threadMode: draft.threadMode } : {}),
+      threadId: isCloudMode ? null : draft.threadId ? (draft.threadId as ThreadId) : null,
+      ...((isCloudMode || draft.threadId === "") && draft.savedThreadId !== ""
+        ? { unbindThread: true }
+        : {}),
+      ...(offersThreadModes ? { threadMode: isCloudMode ? "new_thread" : draft.threadMode } : {}),
       workspaceStrategy,
+      ...(offersCloudSandboxes
+        ? {
+            cloudSandbox: isCloudMode
+              ? {
+                  providerId: activeSandboxProviderId as SandboxProviderId,
+                  ...(cloudBranch ? { branch: cloudBranch } : {}),
+                }
+              : null,
+          }
+        : {}),
       modelSelection: selection,
       // Tasks have no mode picker; a mode above the administrator's ceiling would fail every run.
       runtimeMode:
@@ -1722,6 +1800,7 @@ function ScheduledTaskEditorForm({
       }
       return;
     }
+    onSaved?.(environmentId, result.value.task);
     onClose();
   };
 
@@ -1827,31 +1906,145 @@ function ScheduledTaskEditorForm({
             />
           </Field>
 
-          <ScheduledTaskDestination
-            environmentId={environmentId}
-            projectId={selectedProjectId}
-            threadId={draft.threadId ? (draft.threadId as ThreadId) : null}
-            threadMode={draft.threadMode}
-            disabled={saving || !connected}
-            onSelect={(thread) =>
-              setDraft((current) =>
-                thread === null
-                  ? { ...unbindDraftFromThread(current), threadMode: "new_thread" }
-                  : moveDraftToThread(current, thread),
-              )
-            }
-            onThreadModeChange={
-              offersThreadModes
-                ? (threadMode) =>
-                    setDraft((current) => ({
-                      ...(threadMode === "new_thread" ? unbindDraftFromThread(current) : current),
-                      threadMode,
-                    }))
-                : undefined
-            }
-          />
+          {offersCloudSandboxes ? (
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Label>
+                  <T>Run in</T>
+                </Label>
+                <ToggleGroup
+                  value={[draft.executionMode]}
+                  variant="segmented"
+                  size="sm"
+                  aria-label={gt`Execution target`}
+                  onValueChange={(values) => {
+                    const next = values[0];
+                    if (next === "local" || next === "cloud") {
+                      setDraft((current) => ({
+                        ...current,
+                        executionMode: next,
+                        ...(next === "cloud" &&
+                        !current.cloudSandboxProviderId &&
+                        defaultSandboxProviderId
+                          ? { cloudSandboxProviderId: defaultSandboxProviderId }
+                          : {}),
+                      }));
+                    }
+                  }}
+                >
+                  <Toggle value="local">
+                    <LaptopIcon />
+                    <T>Local</T>
+                  </Toggle>
+                  <Toggle value="cloud">
+                    <CloudIcon />
+                    <T>Cloud</T>
+                  </Toggle>
+                </ToggleGroup>
+              </div>
+              {draft.executionMode === "cloud" ? (
+                sandboxProviders.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">
+                    <T>No cloud sandbox providers configured on this environment. </T>
+                    <Link
+                      to="/settings/sandboxes"
+                      className="underline underline-offset-2 hover:text-foreground"
+                      onClick={onClose}
+                    >
+                      <T>Configure in Cloud Sandboxes</T>
+                    </Link>
+                  </p>
+                ) : (
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <Field label={gt`Cloud provider`} htmlFor="scheduled-task-cloud-provider">
+                      <Select
+                        value={draft.cloudSandboxProviderId || defaultSandboxProviderId}
+                        onValueChange={(providerId) => {
+                          if (providerId) {
+                            setDraft((current) => ({
+                              ...current,
+                              cloudSandboxProviderId: providerId,
+                            }));
+                          }
+                        }}
+                      >
+                        <SelectTrigger size="sm" id="scheduled-task-cloud-provider">
+                          <SelectValue placeholder={gt`Select a provider`}>
+                            {sandboxProviders.find(
+                              (entry) =>
+                                entry.id ===
+                                (draft.cloudSandboxProviderId || defaultSandboxProviderId),
+                            )?.label ??
+                              (draft.cloudSandboxProviderId || defaultSandboxProviderId)}
+                          </SelectValue>
+                        </SelectTrigger>
+                        <SelectPopup>
+                          {sandboxProviders.map((provider) => (
+                            <SelectItem
+                              key={provider.id}
+                              value={provider.id}
+                              label={provider.label}
+                            >
+                              {provider.label}
+                            </SelectItem>
+                          ))}
+                        </SelectPopup>
+                      </Select>
+                    </Field>
+                    <Field
+                      label={gt`Branch`}
+                      hint={gt`Optional`}
+                      htmlFor="scheduled-task-cloud-branch"
+                    >
+                      <Input
+                        id="scheduled-task-cloud-branch"
+                        placeholder={gt`Default repository branch`}
+                        value={draft.cloudSandboxBranch}
+                        onChange={(event) =>
+                          setDraft((current) => ({
+                            ...current,
+                            cloudSandboxBranch: event.target.value,
+                          }))
+                        }
+                      />
+                    </Field>
+                  </div>
+                )
+              ) : null}
+            </div>
+          ) : null}
 
-          <div className="grid gap-3 sm:grid-cols-2">
+          {draft.executionMode === "local" ? (
+            <ScheduledTaskDestination
+              environmentId={environmentId}
+              projectId={selectedProjectId}
+              threadId={draft.threadId ? (draft.threadId as ThreadId) : null}
+              threadMode={draft.threadMode}
+              disabled={saving || !connected}
+              onSelect={(thread) =>
+                setDraft((current) =>
+                  thread === null
+                    ? { ...unbindDraftFromThread(current), threadMode: "new_thread" }
+                    : moveDraftToThread(current, thread),
+                )
+              }
+              onThreadModeChange={
+                offersThreadModes
+                  ? (threadMode) =>
+                      setDraft((current) => ({
+                        ...(threadMode === "new_thread" ? unbindDraftFromThread(current) : current),
+                        threadMode,
+                      }))
+                  : undefined
+              }
+            />
+          ) : null}
+
+          <div
+            className={
+              draft.executionMode === "local" ? "grid gap-3 sm:grid-cols-2" : "grid grid-cols-1"
+            }
+          >
             <Field label={gt`Project`} htmlFor="scheduled-task-project">
               <Select
                 value={selectedProjectId}
@@ -1884,32 +2077,36 @@ function ScheduledTaskEditorForm({
               </Select>
             </Field>
 
-            <Field label={gt`Workspace`} htmlFor="scheduled-task-workspace">
-              <Select
-                value={draft.workspaceMode}
-                onValueChange={(value) =>
-                  setDraft((current) => ({ ...current, workspaceMode: value as WorkspaceMode }))
-                }
-              >
-                <SelectTrigger size="sm" id="scheduled-task-workspace">
-                  <SelectValue>{messages(WORKSPACE_MODE_LABELS[draft.workspaceMode])}</SelectValue>
-                </SelectTrigger>
-                <SelectPopup>
-                  <SelectItem value="worktree">
-                    <T>Create a new worktree</T>
-                  </SelectItem>
-                  <SelectItem value="root">
-                    <T>Use the project checkout</T>
-                  </SelectItem>
-                  <SelectItem value="existing_worktree">
-                    <T>Use a specific checkout</T>
-                  </SelectItem>
-                </SelectPopup>
-              </Select>
-            </Field>
+            {draft.executionMode === "local" ? (
+              <Field label={gt`Workspace`} htmlFor="scheduled-task-workspace">
+                <Select
+                  value={draft.workspaceMode}
+                  onValueChange={(value) =>
+                    setDraft((current) => ({ ...current, workspaceMode: value as WorkspaceMode }))
+                  }
+                >
+                  <SelectTrigger size="sm" id="scheduled-task-workspace">
+                    <SelectValue>
+                      {messages(WORKSPACE_MODE_LABELS[draft.workspaceMode])}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectPopup>
+                    <SelectItem value="worktree">
+                      <T>Create a new worktree</T>
+                    </SelectItem>
+                    <SelectItem value="root">
+                      <T>Use the project checkout</T>
+                    </SelectItem>
+                    <SelectItem value="existing_worktree">
+                      <T>Use a specific checkout</T>
+                    </SelectItem>
+                  </SelectPopup>
+                </Select>
+              </Field>
+            ) : null}
           </div>
 
-          {draft.workspaceMode === "worktree" ? (
+          {draft.executionMode === "local" && draft.workspaceMode === "worktree" ? (
             <Field label={gt`Base branch`} htmlFor="scheduled-task-base-ref">
               <WorktreeBaseBranchPicker
                 key={`${environmentId}:${selectedProjectId}`}
@@ -1926,7 +2123,7 @@ function ScheduledTaskEditorForm({
               />
             </Field>
           ) : null}
-          {draft.workspaceMode === "existing_worktree" ? (
+          {draft.executionMode === "local" && draft.workspaceMode === "existing_worktree" ? (
             <Field label={gt`Checkout path`} htmlFor="scheduled-task-checkout">
               <Input
                 id="scheduled-task-checkout"
@@ -2386,6 +2583,8 @@ function ScheduledTaskEditorForm({
             !connected ||
             !tasksQuery.data ||
             automaticBaseRefLoading ||
+            (draft.executionMode === "cloud" &&
+              !(draft.cloudSandboxProviderId || defaultSandboxProviderId)) ||
             (draft.enabled && draft.scheduleMode === "webhook" && webhookDenial !== undefined)
           }
           onClick={() => void submit()}

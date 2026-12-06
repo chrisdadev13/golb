@@ -65,6 +65,7 @@ import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import {
   ArrowLeftIcon,
   BugIcon,
+  CalendarClockIcon,
   ChartNoAxesColumnIcon,
   CheckIcon,
   ChevronRightIcon,
@@ -1891,6 +1892,17 @@ function OpenCommandPaletteDialog(props: {
     icon: <HomeIcon className={ITEM_ICON_CLASS} />,
     run: async () => {
       await navigate({ to: "/" });
+    },
+  });
+
+  actionItems.push({
+    kind: "action",
+    value: "action:automations",
+    searchTerms: ["automations", "scheduled", "tasks", "routines", "cron", "webhook", "schedule"],
+    title: gt`Open automations`,
+    icon: <CalendarClockIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      await navigate({ to: "/automations" });
     },
   });
 

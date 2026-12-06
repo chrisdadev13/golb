@@ -6808,6 +6808,7 @@
   "6e63446be265174c": "Issues öffnen",
   "c239ef746faef305": "T3 Code in einer anderen App verwenden (MCP)",
   "a315c54c40a44c02": "Go to home",
+  "19868a96e1b02400": "Open automations",
   "c4a57796810f295b": "Workflows öffnen",
   "cb786d50180baabf": "Nutzung öffnen",
   "43bf8f748f083289": "Nächsten Arbeitsbereich fokussieren",
@@ -7478,7 +7479,7 @@
   "fb3e47fd490abb12": "Thread-Suche leeren",
   "9500041451dc984a": ["No threads in ", ["project"], " yet."],
   "3a16e63273d7d383": "Projects",
-  "df1fb90eb9a77fbf": "Scheduled tasks",
+  "a3bf9c945c7318bb": "Automations",
   "2d6107cb78382d08": "Workflows",
   "437cb4b5ea2420b8": "Help",
   "58d20182c4cad44c": "Matching threads",
@@ -9492,6 +9493,101 @@
   "984c25ffcae69300": "Backend hinzufügen",
   "08570ee0982df89d": "Wird gekoppelt...",
   "3bbae7c96b6cbfc3": "App öffnen",
+  "1c4f5f3bd8b202a9": "Open PR summary",
+  "83732d3978986ce0": "Summarize open pull requests, drafts, conflicts, and PRs waiting on review.",
+  "1060597990290a76": "Weekdays at 9:00 AM",
+  "b546063ebddd9c6b": "Weekly recap",
+  "a2276fd6b45a4f8b": "Recap what shipped this week across commits and pull requests.",
+  "66f343f90fbf946e": "Fridays at 5:00 PM",
+  "56c4c8d51eeae03e": "Codebase health check",
+  "1d6b4760691bdf82": "Review repository health and find the top three quick wins.",
+  "77d8d8f0e812f13b": "Daily at 9:00 AM",
+  "2d7339fe53bc1740": "Clipboard API is unavailable while copying prompt.",
+  "dcee48954445abde": "Failed to copy prompt to the clipboard.",
+  "78807d2cfb173b59": "Automatisierungen",
+  "2c3a407bd55b40d9": "Automations list",
+  "88282b79b93e03a7": "Suggested automations",
+  "71b21096ae0610c2": "New automation",
+  "a0fc44bac27fef26": "Suchen",
+  "434d8957a39f12f7": "Search automations",
+  "7396d44bd1e6a2d7": "Clear search",
+  "c6917cce3ac2768a": "Loading automations…",
+  "a5a5458bcd631911": "Automation details",
+  "5c31830a0107114a": ["„", ["title"], "“ löschen?"],
+  "916cac37cfe13e64": "Das kann nicht rückgängig gemacht werden.",
+  "b2ca78e944d7f42b": "Automatisierung konnte nicht aktualisiert werden",
+  "93efe2d31392f93f": "Pausiert",
+  "1c4e8f979f5fe1f0": "Lauscht",
+  "0325345a208bc875": "Active",
+  "aacc04538744ac33": ["Cloud · ", ["provider"], " (", ["branch"], ")"],
+  "c7e1be4880f7fe9e": ["Cloud · ", ["provider"]],
+  "466673f82399d4e2": "Local · New worktree",
+  "7d44b8b4f9906584": ["Local · ", ["path"]],
+  "1f1ccfb9e9c35482": "Local · Project checkout",
+  "224ccb839d74340a": "Copied prompt",
+  "69cbfb1272fdab0f": "Copy prompt",
+  "53df0600313b6fc3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Lauf"],
+        "other": [["count"], " Läufe"]
+      }
+    ]
+  ],
+  "1d33c1d4f6ea8c57": "No matching automations",
+  "8fba3b366db17ad6": "No automations yet",
+  "c260b7912ea270fb": [
+    "Paused · ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "2b06ed53e478a149": "No environments connected",
+  "175cebe4c975697e": "Connect an environment to create and manage automations.",
+  "914d0a2b0cfc73e9": "Cloud",
+  "88516c68e8bb86e0": "Local",
+  "f2a687289f3b3c81": "Zustellungen",
+  "3fe420ed9b5bdb75": "Jetzt ausführen",
+  "f5b66c481aa3e4df": "Bearbeiten",
+  "6848686ec40ee487": "Pause",
+  "3d9761e81798fcd8": "Fortsetzen",
+  "fdf273ca647a967f": "Löschen",
+  "ef72aa560b77e35a": "Action",
+  "4c6218e4dcdbbc36": "Provisions a cloud sandbox and starts a new thread each run",
+  "6bc3948eecb45dcc": [
+    "Starts a fresh session in",
+    " ",
+    {
+      "t": "ScheduledTaskThreadLink",
+      "i": 1
+    }
+  ],
+  "ff3b20ca19f21816": [
+    "Sends a prompt to",
+    " ",
+    {
+      "t": "ScheduledTaskThreadLink",
+      "i": 1
+    }
+  ],
+  "379e4b1532c1be81": "Starts a new thread each run",
+  "b3e96afa793ade4e": "Next run",
+  "6e1cf7870eb5af9c": "Paused",
+  "52b82a352c8f59a7": "On webhook request",
+  "8fcb938fd26de17f": "Not scheduled",
+  "8cdcc9efeec4eddf": "Last run",
+  "1cc2150448d1548d": "Never run",
+  "555d6643ac52fdf4": "Runs in",
+  "8257030da7a4ad4e": "Modell",
+  "ada7b9a4d96959d2": "Thread",
+  "fe5d2ae7fa3700c3": "Created",
+  "d38aeaf92d5815fe": "Back to automation",
+  "50b6026eaea16fc4": "Run prompts automatically on a schedule, once at a set time, or when a webhook fires.",
+  "43555442634d50a3": "New automation",
+  "c1445c5e782c1ef5": "Suggested automations",
   "4ece402ab42212cd": [["seconds"], " s"],
   "8e4c1631604e90ae": [["minutes"], " Min. ", ["seconds"], " s"],
   "bd43ef78050fc7b2": [["hours"], " Std. ", ["minutes"], " Min."],
@@ -10136,7 +10232,6 @@
   "7f1840dd70f0f02b": ["Reorder ", ["model"]],
   "d7ed4bbe19b84933": ["Modell: ", ["name"]],
   "a08041ce01ad26cd": "Modelle suchen",
-  "7396d44bd1e6a2d7": "Clear search",
   "245c4473a9c5c88f": "Modelle",
   "9c02cb24883723b8": "Neu",
   "a5d51b53f63b90d8": ["Remove ", ["model"], " from loadout"],
@@ -10622,9 +10717,7 @@
   ],
   "67571d84e5950239": "Wird wiederhergestellt...",
   "8dc01c69f37e07bb": "Branch wiederherstellen",
-  "b2ca78e944d7f42b": "Automatisierung konnte nicht aktualisiert werden",
   "31e1de387cb2bfdf": "Automatisierung konnte nicht ausgeführt werden",
-  "78807d2cfb173b59": "Automatisierungen",
   "3077560fdab78024": "Geplante Aufgaben verwalten",
   "381a989d1c911bf6": [["title"], " bearbeiten"],
   "c45431083208136c": [["title"], " jetzt ausführen"],
@@ -10640,7 +10733,6 @@
   "768f1e16f55ea307": "pausiert",
   "ac242b57dbfa5259": "Geplante Aufgaben verwalten",
   "d93c0db04f4c8e46": "Automatisierung bearbeiten",
-  "3fe420ed9b5bdb75": "Jetzt ausführen",
   "8fb82cd39825c13e": [
     "Automatisierungen konnten nicht geladen werden: ",
     {
@@ -10882,7 +10974,6 @@
   "7f293b2001d3c37d": "Browser",
   "cdf1acc35d738b49": "Device",
   "645b5f906101bec1": "Linked items",
-  "ada7b9a4d96959d2": "Thread",
   "c685eeddf21cae8d": "Open tabs",
   "1d61efcd698525ee": "Customize thread details",
   "87133e5919e01ef7": "Hide thread details",
@@ -16537,14 +16628,12 @@
     },
     " GB RAM"
   ],
-  "6848686ec40ee487": "Pause",
   "01b216e751886bce": "Snapshot",
   "5c3e33c17a1c7cf2": "Aufwecken",
   "43b533cf551955cc": "Choose a cloud provider to run agent sandboxes",
   "d292627e33bc2cc2": "Benutzerdefiniert",
   "affaa9baf4210546": "Default",
   "ac57aac2e368ef70": "Set default",
-  "f5b66c481aa3e4df": "Bearbeiten",
   "eaa16bb8e3e81374": [
     "Machine defaults (",
     {
@@ -16641,7 +16730,6 @@
     ", um OpenRouter-Diktat zu nutzen."
   ],
   "d7acad5dde4c1d1b": "Es wird nach einem API-Schlüssel gesucht…",
-  "8257030da7a4ad4e": "Modell",
   "e3202f9db28aaf1c": [
     "Bitte einen Administrator auf ",
     {
@@ -17899,7 +17987,6 @@
   "86f7e91122095bfc": "Entfernen",
   "89da12a8eaf7b246": ["When-Klausel für ", ["command"], " bearbeiten"],
   "23cc5aaa9124554a": "Befehl",
-  "a0fc44bac27fef26": "Suchen",
   "81675c35f60dde97": "Tastenkürzel für neue Tastenzuweisung",
   "4db91e06263028d3": "When-Bedingung für neue Tastenzuweisung bearbeiten",
   "b5efb85b6c107222": "Neues Tastenkürzel abbrechen",
@@ -19295,11 +19382,7 @@
   "6b8a454421a668d0": ["Verbinde ", ["label"], " erneut, um die geplanten Aufgaben zu sehen."],
   "fc29cdce9f0c7403": "Geplante Aufgaben konnten nicht geladen werden",
   "cb7082b43eca91e3": "Geplante Aufgaben werden geladen…",
-  "5c31830a0107114a": ["„", ["title"], "“ löschen?"],
-  "916cac37cfe13e64": "Das kann nicht rückgängig gemacht werden.",
   "b0526919863fa87e": "Geplante Aufgabe konnte nicht aktualisiert werden",
-  "93efe2d31392f93f": "Pausiert",
-  "1c4e8f979f5fe1f0": "Lauscht",
   "9eef6c4b1c023fee": [["title"], " aktivieren"],
   "8e922e5211799412": ["Aktionen für ", ["title"]],
   "8b56e0605e19e3dc": "Geplante Ausführung",
@@ -19347,6 +19430,8 @@
   "20ff7cde5d7004c3": "Gib ein Intervall von mindestens einer Minute ein.",
   "5e234c337a1af33b": "„Einmal“ ist hier nicht verfügbar",
   "5c0fceefa6b12b2c": "Diese Umgebung verwendet eine ältere Version von T3 Code. Aktualisiere sie, um eine einmalige Aufgabe zu planen, oder wähle einen anderen Zeitplan.",
+  "3a82fd1ce3e85ad7": "Cloud sandbox provider is required",
+  "56d8655928e18876": "Configure a cloud sandbox provider in Settings → Cloud Sandboxes first.",
   "99799e968e7056d2": "Checkout-Pfad ist erforderlich",
   "cab08d42617e77cc": "Gib den Pfad des Checkouts ein, in dem die Aufgabe laufen soll.",
   "e9cb2528597b7ea5": "Geplante Aufgabe konnte nicht gespeichert werden",
@@ -19355,6 +19440,9 @@
   "54a91ff60df73f67": "Läuft auf",
   "38a217dd7e45602f": "Umgebung nicht verfügbar",
   "7fb7c49543b38696": "z. B. Nach Sentry-Issues suchen",
+  "42d1091d8faeddd7": "Execution target",
+  "c885be2cfad387d1": "Select a provider",
+  "ebb808ad8a8049b7": "Default repository branch",
   "fcc3128b08de70fe": "Projekt auswählen",
   "855b8ea5de8616f2": "Checkout-Pfad",
   "86d681e02962bb29": "Prompt",
@@ -19415,8 +19503,6 @@
       "i": 1
     }
   ],
-  "f2a687289f3b3c81": "Zustellungen",
-  "fdf273ca647a967f": "Löschen",
   "bb8f728be563f991": [
     "Zustellungen · ",
     {
@@ -19437,6 +19523,9 @@
   "f225597751185044": "Einen Prompt automatisch in einem Intervall, zu einer festen Uhrzeit, einmal zu einem bestimmten Datum oder beim Aufruf eines Webhooks ausführen.",
   "fa1c2d60bf41ddc8": "Verbinde diese Umgebung erneut, bevor du speicherst.",
   "28cb9f31f17a303f": "Diese geplante Aufgabe existiert nicht mehr.",
+  "aa770d5b7add2838": "Run in",
+  "7ef9f7cd78afe688": "No cloud sandbox providers configured on this environment. ",
+  "8011b1f829aeb62e": "Configure in Cloud Sandboxes",
   "5a3f881a6bc1c4ff": "Neuen Worktree erstellen",
   "3b91d2c532294f88": "Projekt-Checkout verwenden",
   "08dfe6dcf5ae8c40": "Bestimmten Checkout verwenden",
@@ -22780,16 +22869,6 @@
   "9df234c85ea4dd13": "Ausführungen",
   "cf89c8609f7d9be1": "Fragen",
   "ddb4eff81475fcdd": "Anderswo geschlossen",
-  "53df0600313b6fc3": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " Lauf"],
-        "other": [["count"], " Läufe"]
-      }
-    ]
-  ],
   "6e273cbecdaed47a": [["count"], " warten auf dich"],
   "eea200a1bede92b3": [["count"], " wartend"],
   "417e75621733422e": [["count"], " beantwortet"],
@@ -23109,7 +23188,6 @@
       "v": "v"
     }
   ],
-  "3d9761e81798fcd8": "Fortsetzen",
   "8cebd63fc4c967d5": "Nur der fehlgeschlagene Schritt läuft erneut; zuvor Abgeschlossenes bleibt erhalten.",
   "bc1e0a2a0f1e9552": "Braucht dich",
   "baafd874834e2074": "Zur Entscheidung",

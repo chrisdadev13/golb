@@ -4,6 +4,7 @@ import {
   PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
   type ProjectId,
   ScheduledTask,
+  ScheduledTaskCloudSandbox,
   ScheduledTaskError,
   ScheduledTaskId,
   ThreadId,
@@ -51,11 +52,15 @@ import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
+import { mcpToolSession } from "../mcp/AcpMcpStdioBridge.ts";
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
+import * as ProjectService from "../project/ProjectService.ts";
 import * as Metrics from "../observability/Metrics.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import { OrchestratorDispatchError } from "../orchestration-v2/Orchestrator.ts";
 import { userFacingDispatchErrorMessage } from "../orchestration-v2/UserFacingErrors.ts";
+import * as SandboxOrchestratorService from "../sandbox/SandboxOrchestratorService.ts";
+import { buildSandboxEndpointUrl } from "../sandbox/sandboxBootstrap.ts";
 import * as SecretRequests from "../secrets/SecretRequests.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as DueHint from "../scheduling/DueHint.ts";
@@ -209,6 +214,9 @@ const decodeScheduleJson = Schema.decodeUnknownEffect(
 const decodeWorkspaceStrategyJson = Schema.decodeUnknownEffect(
   Schema.fromJsonString(ScheduledTask.fields.workspaceStrategy),
 );
+const decodeCloudSandboxJson = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(ScheduledTaskCloudSandbox),
+);
 const decodeModelSelectionJson = Schema.decodeUnknownEffect(
   Schema.fromJsonString(ScheduledTask.fields.modelSelection),
 );
@@ -242,6 +250,7 @@ interface ScheduledTaskRow {
   readonly thread_id: string | null;
   readonly thread_mode: string;
   readonly workspace_strategy_json: string;
+  readonly cloud_sandbox_json?: string | null;
   readonly model_selection_json: string;
   readonly runtime_mode: string;
   readonly interaction_mode: string;
@@ -424,6 +433,8 @@ const decodeRow = Effect.fnUntraced(
     const schedule = yield* decodeScheduleJson(row.schedule_json);
     const webhook = schedule.type === "webhook" ? webhookEndpoint(row, origin) : undefined;
     const workspaceStrategy = yield* decodeWorkspaceStrategyJson(row.workspace_strategy_json);
+    const cloudSandbox =
+      row.cloud_sandbox_json != null ? yield* decodeCloudSandboxJson(row.cloud_sandbox_json) : null;
     const modelSelection = yield* decodeModelSelectionJson(row.model_selection_json);
     return yield* decodeTask({
       id: row.task_id,
@@ -435,6 +446,7 @@ const decodeRow = Effect.fnUntraced(
       threadId: row.thread_id,
       threadMode: row.thread_mode,
       workspaceStrategy,
+      ...(cloudSandbox === null ? {} : { cloudSandbox }),
       modelSelection,
       runtimeMode: row.runtime_mode,
       interactionMode: row.interaction_mode,
@@ -510,6 +522,10 @@ export const layer = Layer.effect(
     const scheduler = yield* Scheduler.Scheduler;
     const readWebhookOrigin = yield* ScheduledTaskWebhookOrigin;
     const managedPolicy = yield* ManagedPolicy.ManagedPolicy;
+    const sandboxOrchestrator = yield* Effect.serviceOption(
+      SandboxOrchestratorService.SandboxOrchestratorService,
+    );
+    const projectService = yield* Effect.serviceOption(ProjectService.ProjectService);
     // A folder that is not a Git repository, Scratch included, cannot hold a worktree.
     // Checked at fire time too: rows saved before this fallback, or whose folder has
     // since stopped being a repository, still carry a worktree strategy. Selected tracked
@@ -695,6 +711,7 @@ export const layer = Layer.effect(
           thread_id,
           thread_mode,
           workspace_strategy_json,
+          cloud_sandbox_json,
           model_selection_json,
           runtime_mode,
           interaction_mode,
@@ -720,6 +737,7 @@ export const layer = Layer.effect(
           ${task.threadId},
           ${scheduledTaskThreadMode(task)},
           ${JSON.stringify(task.workspaceStrategy)},
+          ${task.cloudSandbox != null ? JSON.stringify(task.cloudSandbox) : null},
           ${JSON.stringify(task.modelSelection)},
           ${task.runtimeMode},
           ${task.interactionMode},
@@ -752,6 +770,7 @@ export const layer = Layer.effect(
           END,
           thread_mode = excluded.thread_mode,
           workspace_strategy_json = excluded.workspace_strategy_json,
+          cloud_sandbox_json = excluded.cloud_sandbox_json,
           model_selection_json = excluded.model_selection_json,
           runtime_mode = excluded.runtime_mode,
           interaction_mode = excluded.interaction_mode,
@@ -1215,44 +1234,175 @@ export const layer = Layer.effect(
               }),
             );
 
-        // Capture defects and interrupts too so dispatch failures still reach markCompleted.
-        const result =
-          active.threadId === null
-            ? yield* Effect.exit(
-                resolveWorkspaceStrategy(active.projectId, active.workspaceStrategy).pipe(
-                  Effect.flatMap((workspaceStrategy) =>
-                    threadLaunch.launch({
-                      commandId,
-                      projectId: active.projectId,
-                      title: active.title,
-                      titleRenamed: true,
-                      modelSelection: active.modelSelection,
-                      runtimeMode: active.runtimeMode,
-                      interactionMode: active.interactionMode,
-                      workspaceStrategy,
-                      initialMessage: {
-                        messageId,
-                        scheduledTaskId: active.id,
-                        text: prompt,
-                        attachments: [],
-                      },
-                      createdBy: active.createdBy,
-                      creationSource: active.creationSource,
-                    }),
-                  ),
-                  Effect.map((launched) => launched.threadId),
-                  Effect.tap((threadId) =>
-                    threadMode === "new_thread" ? Effect.void : bindThread(active, threadId),
-                  ),
-                ),
-              )
-            : yield* Effect.exit(
-                // The stored selection only seeds fresh threads. A bound run
-                // follows the thread's current provider, so it passes none.
-                sendBound(ThreadId.make(active.threadId), active.projectId, 2).pipe(
-                  Effect.as(ThreadId.make(active.threadId)),
+        const dispatchToCloudSandbox = Effect.fn("ScheduledTaskService.dispatchToCloudSandbox")(
+          function* (cloudSandbox: ScheduledTaskCloudSandbox) {
+            if (Option.isNone(sandboxOrchestrator)) {
+              return yield* taskError("Cloud sandboxes are not available on this environment.", {
+                taskId: active.id,
+              });
+            }
+            const localProject = Option.isSome(projectService)
+              ? yield* projectService.value
+                  .getById(active.projectId)
+                  .pipe(Effect.orElseSucceed(() => Option.none()))
+              : Option.none();
+            const projectTitle = Option.isSome(localProject)
+              ? localProject.value.title
+              : active.title;
+            const repoUrl = Option.isSome(localProject)
+              ? localProject.value.repositoryIdentity?.locator.remoteUrl
+              : undefined;
+            const created = yield* sandboxOrchestrator.value
+              .create({
+                providerId: cloudSandbox.providerId,
+                projectId: active.projectId,
+                projectTitle,
+                ...(repoUrl !== undefined ? { repoUrl } : {}),
+                ...(cloudSandbox.branch !== undefined ? { branch: cloudSandbox.branch } : {}),
+                label: active.title,
+                ...(cloudSandbox.spec !== undefined ? { spec: cloudSandbox.spec } : {}),
+                syncLocalWork: false,
+              })
+              .pipe(
+                Effect.mapError((error) =>
+                  taskError(error.detail || "Could not provision cloud sandbox.", {
+                    taskId: active.id,
+                    cause: error,
+                  }),
                 ),
               );
+            const connection = created.connection;
+            if (connection === null) {
+              return yield* taskError(
+                created.sandbox.errorMessage ??
+                  "Cloud sandbox started without auto-pairing credentials.",
+                { taskId: active.id },
+              );
+            }
+            const extractStructured = (raw: unknown, tool: string) => {
+              const record =
+                typeof raw === "object" && raw !== null
+                  ? (raw as {
+                      readonly isError?: unknown;
+                      readonly structuredContent?: unknown;
+                      readonly content?: ReadonlyArray<{ readonly text?: unknown }>;
+                    })
+                  : null;
+              if (record?.isError === true) {
+                const detail =
+                  record.content?.find((item) => typeof item.text === "string")?.text ??
+                  `Cloud sandbox tool ${tool} failed.`;
+                return Effect.fail(taskError(String(detail), { taskId: active.id }));
+              }
+              return Effect.succeed(
+                typeof record?.structuredContent === "object" && record.structuredContent !== null
+                  ? (record.structuredContent as Record<string, unknown>)
+                  : null,
+              );
+            };
+            yield* Effect.scoped(
+              Effect.gen(function* () {
+                const session = yield* mcpToolSession({
+                  endpoint: buildSandboxEndpointUrl(connection.httpBaseUrl, "/mcp"),
+                  authorization: `Bearer ${connection.token}`,
+                  clientName: "t3-scheduled-task",
+                }).pipe(
+                  Effect.mapError((cause) =>
+                    taskError("Could not connect to cloud sandbox.", {
+                      taskId: active.id,
+                      cause,
+                    }),
+                  ),
+                );
+                const callTool = (tool: string, args: Readonly<Record<string, unknown>>) =>
+                  session.call(tool, args).pipe(
+                    Effect.mapError((cause) =>
+                      taskError(`Cloud sandbox call ${tool} failed.`, {
+                        taskId: active.id,
+                        cause,
+                      }),
+                    ),
+                    Effect.flatMap((raw) => extractStructured(raw, tool)),
+                  );
+                const listed = yield* callTool("t3_project_list", {});
+                const existingProjects = Array.isArray(listed?.projects) ? listed.projects : [];
+                const firstExisting = existingProjects.find(
+                  (entry): entry is { readonly id: string } =>
+                    typeof entry === "object" &&
+                    entry !== null &&
+                    typeof (entry as { readonly id?: unknown }).id === "string",
+                );
+                let remoteProjectId = firstExisting?.id;
+                if (remoteProjectId === undefined) {
+                  const createdProject = yield* callTool("t3_project_create", {
+                    title: projectTitle,
+                    workspaceRoot: ".",
+                  });
+                  const projectObj =
+                    typeof createdProject?.project === "object" && createdProject.project !== null
+                      ? (createdProject.project as { readonly id?: unknown })
+                      : createdProject;
+                  if (typeof projectObj?.id !== "string") {
+                    return yield* taskError("Could not register project in cloud sandbox.", {
+                      taskId: active.id,
+                    });
+                  }
+                  remoteProjectId = projectObj.id;
+                }
+                yield* callTool("t3_thread_launch", {
+                  projectId: remoteProjectId,
+                  title: active.title,
+                  message: prompt,
+                  modelSelection: active.modelSelection,
+                  runtimeMode: active.runtimeMode,
+                  interactionMode: active.interactionMode,
+                });
+              }),
+            );
+            return null;
+          },
+        );
+
+        // Capture defects and interrupts too so dispatch failures still reach markCompleted.
+        const result =
+          active.cloudSandbox != null
+            ? yield* Effect.exit(dispatchToCloudSandbox(active.cloudSandbox))
+            : active.threadId === null
+              ? yield* Effect.exit(
+                  resolveWorkspaceStrategy(active.projectId, active.workspaceStrategy).pipe(
+                    Effect.flatMap((workspaceStrategy) =>
+                      threadLaunch.launch({
+                        commandId,
+                        projectId: active.projectId,
+                        title: active.title,
+                        titleRenamed: true,
+                        modelSelection: active.modelSelection,
+                        runtimeMode: active.runtimeMode,
+                        interactionMode: active.interactionMode,
+                        workspaceStrategy,
+                        initialMessage: {
+                          messageId,
+                          scheduledTaskId: active.id,
+                          text: prompt,
+                          attachments: [],
+                        },
+                        createdBy: active.createdBy,
+                        creationSource: active.creationSource,
+                      }),
+                    ),
+                    Effect.map((launched) => launched.threadId),
+                    Effect.tap((threadId) =>
+                      threadMode === "new_thread" ? Effect.void : bindThread(active, threadId),
+                    ),
+                  ),
+                )
+              : yield* Effect.exit(
+                  // The stored selection only seeds fresh threads. A bound run
+                  // follows the thread's current provider, so it passes none.
+                  sendBound(ThreadId.make(active.threadId), active.projectId, 2).pipe(
+                    Effect.as(ThreadId.make(active.threadId)),
+                  ),
+                );
 
         const runSucceeded = result._tag === "Success";
         if (webhook !== undefined && runSucceeded) yield* Ref.set(webhook.dispatched, true);
@@ -1662,7 +1812,12 @@ export const layer = Layer.effect(
         existingTask !== null &&
         existingTask.projectId !== input.projectId &&
         keptThreadId === existingTask.threadId;
-      const threadId = threadMode === "new_thread" || movedOffThread ? null : keptThreadId;
+      const cloudSandbox =
+        input.cloudSandbox === undefined
+          ? (existingTask?.cloudSandbox ?? null)
+          : input.cloudSandbox;
+      const effectiveThreadMode = cloudSandbox !== null ? "new_thread" : threadMode;
+      const threadId = effectiveThreadMode === "new_thread" || movedOffThread ? null : keptThreadId;
       // An unchanged destination is not rechecked, so a task on an archived thread stays editable.
       if (threadId !== null && threadId !== existingTask?.threadId) {
         yield* requireDestinationThread(threadId, input.projectId, id);
@@ -1764,8 +1919,9 @@ export const layer = Layer.effect(
         schedule,
         projectId: input.projectId,
         threadId,
-        threadMode,
+        threadMode: effectiveThreadMode,
         workspaceStrategy,
+        ...(cloudSandbox === null ? {} : { cloudSandbox }),
         modelSelection: input.modelSelection,
         runtimeMode: input.runtimeMode,
         interactionMode: input.interactionMode,

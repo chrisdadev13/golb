@@ -124,6 +124,7 @@ export function validateScheduledTasksSearch(raw: Record<string, unknown>): {
 
 export type ScheduleMode = "fixed" | "once" | "interval" | "webhook";
 export type WorkspaceMode = "root" | "worktree" | "existing_worktree";
+export type ExecutionMode = "local" | "cloud";
 
 export interface DraftState {
   readonly editingId: string | null;
@@ -143,6 +144,9 @@ export interface DraftState {
   /** The thread the form opened with, so a save can tell a cleared destination from an unbound one. */
   readonly savedThreadId: string;
   readonly threadMode: ScheduledTaskThreadMode;
+  readonly executionMode: ExecutionMode;
+  readonly cloudSandboxProviderId: string;
+  readonly cloudSandboxBranch: string;
   readonly workspaceMode: WorkspaceMode;
   readonly baseRef: string;
   readonly startFromOrigin: boolean;
@@ -341,6 +345,9 @@ export function taskToDraft(task: ScheduledTask): DraftState {
     threadId: task.threadId ?? "",
     savedThreadId: task.threadId ?? "",
     threadMode: scheduledTaskThreadMode(task),
+    executionMode: task.cloudSandbox != null ? "cloud" : "local",
+    cloudSandboxProviderId: task.cloudSandbox?.providerId ?? "",
+    cloudSandboxBranch: task.cloudSandbox?.branch ?? "",
     workspaceMode: task.workspaceStrategy.type,
     baseRef: task.workspaceStrategy.type === "worktree" ? task.workspaceStrategy.baseRef : "",
     startFromOrigin:
