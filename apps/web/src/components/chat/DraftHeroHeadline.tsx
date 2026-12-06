@@ -212,11 +212,17 @@ export function DraftHeroHeadline({
     return true;
   };
 
+  const activeProjectIconTarget = activeProjectGroup ?? activeProject;
+  const activeProjectIconClassName =
+    activeProjectIconTarget?.projectIcon?.kind === "lucide"
+      ? "size-5 shrink-0 sm:size-6"
+      : "size-full shrink-0 rounded-none object-cover";
+
   const activeProjectIcon =
-    !isScratchDraft && (activeProjectGroup || activeProject) ? (
+    !isScratchDraft && activeProjectIconTarget ? (
       <span
         aria-hidden="true"
-        className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-border/60 bg-card shadow-2xs sm:size-10"
+        className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border/60 bg-card shadow-2xs sm:size-10"
       >
         {activeProjectGroup ? (
           <ProjectFavicon
@@ -225,11 +231,14 @@ export function DraftHeroHeadline({
               activeProjectGroup.memberProjects,
               activeProjectGroup,
             )}
-            className="size-5 shrink-0 sm:size-6"
+            className={activeProjectIconClassName}
           />
-        ) : activeProject ? (
-          <ProjectFavicon project={activeProject} className="size-5 shrink-0 sm:size-6" />
-        ) : null}
+        ) : (
+          <ProjectFavicon
+            project={activeProjectIconTarget}
+            className={activeProjectIconClassName}
+          />
+        )}
       </span>
     ) : null;
 
