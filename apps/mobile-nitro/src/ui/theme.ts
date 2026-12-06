@@ -258,26 +258,26 @@ export function useTheme(): Theme {
   return themeFor(themeId, appearance);
 }
 
-// Soft desaturated project monogram colors, on a 12% tint of themselves.
+// Restrained mineral project monogram colors, on a 10% tint of themselves.
 const PROJECT_ICON_COLORS: Record<ProjectIconColor, string> = {
-  gray: "#858d9b",
-  red: "#c77377",
-  orange: "#cb845a",
-  amber: "#c9984f",
-  yellow: "#bfa94f",
-  lime: "#8cb054",
-  green: "#5fa57b",
-  emerald: "#56a48c",
-  teal: "#54a0a4",
-  cyan: "#589db5",
-  sky: "#6096c2",
-  blue: "#6b8bc9",
-  indigo: "#7c81cc",
-  violet: "#937ccb",
-  purple: "#a479c7",
-  fuchsia: "#b974b9",
-  pink: "#c4739a",
-  rose: "#c77185",
+  gray: "#7b828e",
+  red: "#ad7275",
+  orange: "#b07f63",
+  amber: "#ad8f5e",
+  yellow: "#a69a5f",
+  lime: "#849a65",
+  green: "#68967b",
+  emerald: "#619686",
+  teal: "#5f9296",
+  cyan: "#638da1",
+  sky: "#6b88a8",
+  blue: "#7386b3",
+  indigo: "#8083b3",
+  violet: "#8f81b0",
+  purple: "#9c7ead",
+  fuchsia: "#a87aa6",
+  pink: "#ae7890",
+  rose: "#ae7582",
 };
 
 /** apps/mobile's projectMonogramColor: a stable hue from the project's name. */
@@ -295,7 +295,7 @@ export function projectChipColors(
   color?: ProjectIconColor,
 ): { background: string; foreground: string } {
   const foreground = PROJECT_ICON_COLORS[color ?? projectMonogramColor(title)];
-  return { background: `${foreground}1f`, foreground };
+  return { background: `${foreground}1a`, foreground };
 }
 
 function floatingNavigationContainerColor(colors: MobileThemeVariables): string {
