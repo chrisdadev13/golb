@@ -1289,7 +1289,7 @@ function WebhookDeliveryMode({ environmentId }: { readonly environmentId: Enviro
   );
 }
 
-export function ScheduledTaskEditorDialog({
+function ScheduledTaskEditorDialog({
   initialEnvironmentId,
   task,
   initialDraft,
