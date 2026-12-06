@@ -23,12 +23,17 @@ import {
 import type {
   SandboxDriver,
   SandboxDriverCreateInput,
+  SandboxDriverExecInput,
+  SandboxDriverExecResult,
   SandboxDriverListItem,
   SandboxDriverResumeInput,
 } from "../SandboxDriver.ts";
 
 const DEFAULT_BOAT_API_BASE_URL = "https://boat.dev/api/v1";
 const POST_BOOTSTRAP_READY_GRACE_MS = 15_000;
+const DEFAULT_BOAT_EXEC_TIMEOUT_MS = 10 * 60 * 1000;
+const BOAT_EXEC_FAST_POLL_MS = 250;
+const BOAT_EXEC_STEADY_POLL_MS = 750;
 
 const BoatCommandId = Schema.Union([Schema.String, Schema.Number]);
 const BoatCommandResponse = Schema.Struct({
@@ -521,6 +526,84 @@ export const makeBoatSandboxDriver = Effect.fn("BoatSandboxDriver.make")(functio
     );
   });
 
+  const exec = Effect.fn("BoatSandboxDriver.exec")(function* (
+    externalId: string,
+    input: SandboxDriverExecInput,
+  ): Effect.fn.Return<SandboxDriverExecResult, SandboxError> {
+    const encodedId = encodeURIComponent(externalId);
+    const timeoutMs = input.timeoutMs ?? DEFAULT_BOAT_EXEC_TIMEOUT_MS;
+    const started = yield* requestJson(
+      "exec",
+      "POST",
+      `/sandboxes/${encodedId}/commands`,
+      Schema.Unknown,
+      {
+        command: input.script,
+        detached: true,
+      },
+    );
+    const initial = Option.getOrUndefined(decodeBoatCommandResponse(started));
+    const rawProcessId = initial?.processId ?? initial?.id ?? initial?.commandId ?? initial?.pid;
+    const processId = rawProcessId != null ? String(rawProcessId) : null;
+
+    if (processId === null || initial?.running === false || typeof initial?.exitCode === "number") {
+      return {
+        exitCode: initial?.exitCode ?? 0,
+        stdout: initial?.stdout ?? "",
+        stderr: initial?.stderr ?? "",
+        timedOut: false,
+      };
+    }
+
+    const encodedPid = encodeURIComponent(processId);
+    const killRemoteProcess = requestJson(
+      "exec",
+      "DELETE",
+      `/sandboxes/${encodedId}/commands/${encodedPid}`,
+      Schema.Unknown,
+    ).pipe(Effect.ignore);
+
+    const deadline = (yield* Clock.currentTimeMillis) + timeoutMs;
+    let pollCount = 0;
+
+    return yield* Effect.gen(function* () {
+      while (true) {
+        const delayMs = pollCount < 8 ? BOAT_EXEC_FAST_POLL_MS : BOAT_EXEC_STEADY_POLL_MS;
+        yield* Effect.sleep(`${delayMs} millis`);
+        pollCount += 1;
+
+        const rawStatus = yield* requestJson(
+          "exec",
+          "GET",
+          `/sandboxes/${encodedId}/commands/${encodedPid}`,
+          Schema.Unknown,
+        );
+        const status = Option.getOrUndefined(decodeBoatCommandResponse(rawStatus));
+        if (status && (status.running === false || typeof status.exitCode === "number")) {
+          return {
+            exitCode: status.exitCode ?? 0,
+            stdout: status.stdout ?? "",
+            stderr: status.stderr ?? "",
+            timedOut: false,
+          };
+        }
+
+        const now = yield* Clock.currentTimeMillis;
+        if (now >= deadline) {
+          yield* killRemoteProcess;
+          return {
+            exitCode: 124,
+            stdout: status?.stdout ?? "",
+            stderr:
+              status?.stderr ??
+              `Command timed out after ${Math.round(timeoutMs / 1000)}s in Boat.dev sandbox.`,
+            timedOut: true,
+          };
+        }
+      }
+    }).pipe(Effect.onInterrupt(() => killRemoteProcess));
+  });
+
   const snapshot = Effect.fn("BoatSandboxDriver.snapshot")(function* (
     externalId: string,
     name?: string,
@@ -585,5 +668,6 @@ export const makeBoatSandboxDriver = Effect.fn("BoatSandboxDriver.make")(functio
     list,
     test,
     runCommand,
+    exec,
   } satisfies SandboxDriver;
 });

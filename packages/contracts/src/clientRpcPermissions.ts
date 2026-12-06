@@ -121,6 +121,8 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.sandboxBakeBaseSnapshot]: AuthOrchestrationOperateScope,
   [WS_METHODS.sandboxReconcile]: AuthOrchestrationOperateScope,
   [WS_METHODS.sandboxTestProvider]: AuthProvidersManageScope,
+  [WS_METHODS.sandboxSetThreadCiMode]: AuthOrchestrationOperateScope,
+  [WS_METHODS.sandboxCiExec]: AuthOrchestrationOperateScope,
 } as const;
 export type ClientGuardedRpcTag = keyof typeof CLIENT_GUARDED_RPC_SCOPES;
 

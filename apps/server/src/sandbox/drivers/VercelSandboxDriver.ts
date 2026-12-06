@@ -15,6 +15,8 @@ import { pairSandboxEndpoint } from "../sandboxBootstrap.ts";
 import type {
   SandboxDriver,
   SandboxDriverCreateInput,
+  SandboxDriverExecInput,
+  SandboxDriverExecResult,
   SandboxDriverListItem,
   SandboxDriverResumeInput,
 } from "../SandboxDriver.ts";
@@ -421,6 +423,57 @@ export const makeVercelSandboxDriver = Effect.fn("VercelSandboxDriver.make")(fun
     );
   });
 
+  const VercelExecPayload = Schema.Struct({
+    exitCode: Schema.optionalKey(Schema.NullOr(Schema.Number)),
+    stdout: Schema.optionalKey(Schema.NullOr(Schema.String)),
+    stderr: Schema.optionalKey(Schema.NullOr(Schema.String)),
+    command: Schema.optionalKey(
+      Schema.Struct({
+        exitCode: Schema.optionalKey(Schema.NullOr(Schema.Number)),
+        stdout: Schema.optionalKey(Schema.NullOr(Schema.String)),
+        stderr: Schema.optionalKey(Schema.NullOr(Schema.String)),
+      }),
+    ),
+  });
+  const decodeVercelExecPayload = Schema.decodeUnknownOption(VercelExecPayload);
+
+  const exec = Effect.fn("VercelSandboxDriver.exec")(function* (
+    externalId: string,
+    input: SandboxDriverExecInput,
+  ): Effect.fn.Return<SandboxDriverExecResult, SandboxError> {
+    const timeoutMs = input.timeoutMs ?? 10 * 60 * 1000;
+    const rawOpt = yield* requestJson(
+      "exec",
+      "POST",
+      `/v2/sandboxes/sessions/${encodeURIComponent(externalId)}/cmd`,
+      Schema.Unknown,
+      {
+        body: {
+          cmd: "sh",
+          args: ["-lc", input.script],
+          detached: false,
+        },
+      },
+    ).pipe(Effect.timeoutOption(`${timeoutMs} millis`));
+
+    if (Option.isNone(rawOpt)) {
+      return {
+        exitCode: 124,
+        stdout: "",
+        stderr: `Command timed out after ${Math.round(timeoutMs / 1000)}s in Vercel sandbox.`,
+        timedOut: true,
+      };
+    }
+
+    const decoded = Option.getOrUndefined(decodeVercelExecPayload(rawOpt.value));
+    return {
+      exitCode: decoded?.exitCode ?? decoded?.command?.exitCode ?? 0,
+      stdout: decoded?.stdout ?? decoded?.command?.stdout ?? "",
+      stderr: decoded?.stderr ?? decoded?.command?.stderr ?? "",
+      timedOut: false,
+    };
+  });
+
   const snapshot = Effect.fn("VercelSandboxDriver.snapshot")(function* (
     externalId: string,
     _name?: string,
@@ -496,5 +549,6 @@ export const makeVercelSandboxDriver = Effect.fn("VercelSandboxDriver.make")(fun
     list,
     test,
     runCommand,
+    exec,
   } satisfies SandboxDriver;
 });

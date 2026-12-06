@@ -61,6 +61,23 @@ export const T3_CODE_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH = deviceToolInstr
   ` Load them with ToolSearch \`select:${T3_CODE_DEVICE_TOOLS.map((tool) => `mcp__t3-code__${tool}`).join(",")}\`.`,
 );
 
+const T3_CODE_CI_TOOLS = ["t3_ci_run", "t3_ci_status"];
+
+const ciModeInstructions = (loadTools: string) => `## T3 Code CI Mode
+
+This thread is in **CI Mode**: your local checkout is the source of truth for code, and a dedicated cloud CI runner executes heavy commands so the local machine stays fast across parallel threads.${loadTools}
+- **Run locally**: file reads/edits, search (\`rg\`, \`ls\`, \`find\`), and \`git\` commands (\`git status\`, \`git diff\`, \`git add\`, \`git commit\`, \`git push\`).
+- **Run in the cloud with \`t3_ci_run\`**: tests, builds, typechecks, linters, formatters, codegen, dependency installs, and any other CPU/memory-heavy command. \`t3_ci_run\` automatically syncs your local edits up to the runner, executes the command, and safely syncs back any modified non-ignored files (such as formatter edits, snapshots, or lockfiles).
+- **Git hooks**: run \`git commit\` and \`git push\` normally locally; T3 Code automatically offloads pre-commit and pre-push hooks to the cloud runner and syncs back auto-fixes.`;
+
+/** CI Mode guidance for sessions holding the `ci-runner` capability. */
+export const T3_CODE_CI_MODE_INSTRUCTIONS = ciModeInstructions("");
+
+/** Claude Code defers MCP tools behind ToolSearch, so Claude's copy says how to load them. */
+export const T3_CODE_CI_MODE_INSTRUCTIONS_WITH_TOOL_SEARCH = ciModeInstructions(
+  ` Load them with ToolSearch \`select:${T3_CODE_CI_TOOLS.map((tool) => `mcp__t3-code__${tool}`).join(",")}\`.`,
+);
+
 const T3_CODE_ACP_DEFERRED_PROXY_INSTRUCTIONS =
   "Deferred T3 tools: only core orchestration tools, `tool_search`, and `tool_call` are declared directly. For any T3 tool not declared directly (including `delegate_task` if omitted, or optional tools like `preview_*`, `device_*`, `html_preview`, `html_render`, `t3_thread_*`, `t3_project_*`, `t3_worktree_*`, pull requests, `schedule_task`, `request_secret`, etc.), call `tool_search` to get its schema and `tool_call({ name, arguments })` to run it.";
 
@@ -80,6 +97,7 @@ export interface T3AcpInstructionState {
   readonly interactionMode: ProviderInteractionMode;
   readonly hasT3Mcp: boolean;
   readonly hasDeviceTools: boolean;
+  readonly hasCiRunner?: boolean | undefined;
   readonly toolExposure?: McpToolExposureMode | undefined;
 }
 
@@ -95,6 +113,7 @@ export function t3AcpPromptWithInstructions(input: {
     input.previousState?.interactionMode === input.state.interactionMode &&
     input.previousState.hasT3Mcp === input.state.hasT3Mcp &&
     input.previousState.hasDeviceTools === input.state.hasDeviceTools &&
+    (input.previousState.hasCiRunner === true) === (input.state.hasCiRunner === true) &&
     input.previousState.toolExposure === input.state.toolExposure
   ) {
     return input.prompt;
@@ -107,6 +126,7 @@ export function t3AcpPromptWithInstructions(input: {
       ? [
           T3_CODE_BROWSER_TOOL_INSTRUCTIONS.trim(),
           ...(input.state.hasDeviceTools ? [T3_CODE_DEVICE_TOOL_INSTRUCTIONS] : []),
+          ...(input.state.hasCiRunner === true ? [T3_CODE_CI_MODE_INSTRUCTIONS] : []),
           T3_CODE_ORCHESTRATION_INSTRUCTIONS.trim(),
           ...(input.state.toolExposure === "deferred-proxy"
             ? [T3_CODE_ACP_DEFERRED_PROXY_INSTRUCTIONS]
@@ -118,10 +138,12 @@ export function t3AcpPromptWithInstructions(input: {
   return `<t3_code_instructions>\n${instructions.join("\n\n")}\n</t3_code_instructions>\n\n<user_request>\n${input.prompt}\n</user_request>`;
 }
 
-const orchestrationInstructions = (hasDeviceTools: boolean) =>
-  hasDeviceTools
-    ? `${T3_CODE_ORCHESTRATION_INSTRUCTIONS}\n${T3_CODE_DEVICE_TOOL_INSTRUCTIONS}\n`
-    : T3_CODE_ORCHESTRATION_INSTRUCTIONS;
+const orchestrationInstructions = (hasDeviceTools: boolean, hasCiRunner = false) =>
+  [
+    T3_CODE_ORCHESTRATION_INSTRUCTIONS,
+    ...(hasDeviceTools ? [T3_CODE_DEVICE_TOOL_INSTRUCTIONS] : []),
+    ...(hasCiRunner ? [T3_CODE_CI_MODE_INSTRUCTIONS] : []),
+  ].join("\n");
 
 function prependT3OrchestrationInstructions(prompt: string, instructions: string): string {
   return `<t3_code_orchestration_instructions>${instructions.trim()}</t3_code_orchestration_instructions>\n\n<user_request>\n${prompt}\n</user_request>`;
@@ -132,19 +154,27 @@ export function t3OrchestrationPrompt(input: {
   readonly prompt: string;
   readonly hasT3Mcp: boolean;
   readonly hasDeviceTools: boolean;
+  readonly hasCiRunner?: boolean | undefined;
   readonly orchestrationDelivered: boolean;
   readonly deviceInstructionsDelivered: boolean;
+  readonly ciInstructionsDelivered?: boolean | undefined;
   /** Guidance for this provider's own tools, sent until `providerInstructionsDelivered`. */
   readonly providerInstructions?: string;
   readonly providerInstructionsDelivered?: boolean;
 }): string {
   if (!input.hasT3Mcp) return input.prompt;
+  const hasCiRunner = input.hasCiRunner === true;
   const instructions = [
     !input.orchestrationDelivered
-      ? orchestrationInstructions(input.hasDeviceTools)
-      : input.hasDeviceTools && !input.deviceInstructionsDelivered
-        ? T3_CODE_DEVICE_TOOL_INSTRUCTIONS
-        : undefined,
+      ? orchestrationInstructions(input.hasDeviceTools, hasCiRunner)
+      : [
+          input.hasDeviceTools && !input.deviceInstructionsDelivered
+            ? T3_CODE_DEVICE_TOOL_INSTRUCTIONS
+            : undefined,
+          hasCiRunner && !input.ciInstructionsDelivered ? T3_CODE_CI_MODE_INSTRUCTIONS : undefined,
+        ]
+          .filter((part): part is string => part !== undefined)
+          .join("\n\n") || undefined,
     input.providerInstructionsDelivered === true ? undefined : input.providerInstructions,
   ].flatMap((part) => (part === undefined ? [] : [part.trim()]));
   return instructions.length === 0
@@ -155,6 +185,7 @@ export function t3OrchestrationPrompt(input: {
 export function t3OrchestrationSystemPrompt(
   hasT3Mcp: boolean,
   hasDeviceTools: boolean,
+  hasCiRunner = false,
 ): string | undefined {
-  return hasT3Mcp ? orchestrationInstructions(hasDeviceTools) : undefined;
+  return hasT3Mcp ? orchestrationInstructions(hasDeviceTools, hasCiRunner) : undefined;
 }

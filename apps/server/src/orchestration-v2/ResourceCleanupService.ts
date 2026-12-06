@@ -12,6 +12,7 @@ import * as ServerConfig from "../config.ts";
 import * as DeviceService from "../device/DeviceService.ts";
 import * as PreviewManager from "../preview/Manager.ts";
 import * as SandboxOrchestratorService from "../sandbox/SandboxOrchestratorService.ts";
+import * as CiRunnerService from "../sandbox/CiRunnerService.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
 import * as TerminalManager from "../terminal/Manager.ts";
 
@@ -63,6 +64,7 @@ export const layer = Layer.effect(
     const sandboxes = yield* Effect.serviceOption(
       SandboxOrchestratorService.SandboxOrchestratorService,
     );
+    const ciRunner = yield* Effect.serviceOption(CiRunnerService.CiRunnerService);
     const fileSystem = yield* FileSystem.FileSystem;
     const config = yield* ServerConfig.ServerConfig;
     const scheduledTasks = yield* ScheduledTaskService.ScheduledTaskService;
@@ -116,11 +118,14 @@ export const layer = Layer.effect(
         if (failure !== undefined)
           return yield* new ResourceCleanupError({ operation: "device", threadId, cause: failure });
       }),
-      cleanupSandboxes: Effect.fn("ResourceCleanupService.cleanupSandboxes")(function (
+      cleanupSandboxes: Effect.fn("ResourceCleanupService.cleanupSandboxes")(function* (
         threadId: ThreadId,
       ) {
-        if (Option.isNone(sandboxes)) return Effect.void;
-        return sandboxes.value
+        if (Option.isSome(ciRunner)) {
+          yield* ciRunner.value.forgetThread(threadId);
+        }
+        if (Option.isNone(sandboxes)) return;
+        yield* sandboxes.value
           .destroyForSettledThread(threadId)
           .pipe(
             Effect.mapError(

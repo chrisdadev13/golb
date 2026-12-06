@@ -80,6 +80,18 @@ export interface SandboxDriverTestResult {
   readonly detail: string;
 }
 
+export interface SandboxDriverExecInput {
+  readonly script: string;
+  readonly timeoutMs?: number | undefined;
+}
+
+export interface SandboxDriverExecResult {
+  readonly exitCode: number;
+  readonly stdout: string;
+  readonly stderr: string;
+  readonly timedOut: boolean;
+}
+
 export interface SandboxDriver {
   readonly create: (
     input: SandboxDriverCreateInput,
@@ -99,4 +111,9 @@ export interface SandboxDriver {
   readonly test: () => Effect.Effect<SandboxDriverTestResult, SandboxError>;
   /** Synchronously executes a setup script inside the sandbox (used for base snapshot baking). */
   readonly runCommand?: (externalId: string, script: string) => Effect.Effect<void, SandboxError>;
+  /** Executes a shell script inside the sandbox and captures exit code and output (used by CI Mode). */
+  readonly exec?: (
+    externalId: string,
+    input: SandboxDriverExecInput,
+  ) => Effect.Effect<SandboxDriverExecResult, SandboxError>;
 }

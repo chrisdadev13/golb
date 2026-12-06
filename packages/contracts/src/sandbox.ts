@@ -31,6 +31,9 @@ export type SandboxPresetId = typeof SandboxPresetId.Type;
 export const SandboxIngressMode = Schema.Literals(["direct", "tunnel"]);
 export type SandboxIngressMode = typeof SandboxIngressMode.Type;
 
+export const SandboxRole = Schema.Literals(["environment", "ci-runner"]);
+export type SandboxRole = typeof SandboxRole.Type;
+
 export const SANDBOX_PRESETS = {
   small: { vcpus: 2, memoryMb: 4096, diskGb: 20 },
   medium: { vcpus: 4, memoryMb: 8192, diskGb: 40 },
@@ -353,6 +356,7 @@ export const ManagedSandbox = Schema.Struct({
   repoUrl: Schema.NullOr(Schema.String),
   branch: Schema.NullOr(Schema.String),
   threadId: Schema.NullOr(ThreadId),
+  role: Schema.optionalKey(SandboxRole),
   status: SandboxStatus,
   endpointUrl: Schema.NullOr(Schema.String),
   spec: SandboxSpec,
@@ -515,6 +519,68 @@ export const SandboxTestProviderResult = Schema.Struct({
 });
 export type SandboxTestProviderResult = typeof SandboxTestProviderResult.Type;
 
+export const ThreadCiModeConfig = Schema.Struct({
+  threadId: ThreadId,
+  enabled: Schema.Boolean,
+  providerId: Schema.optionalKey(SandboxProviderId),
+  spec: Schema.optionalKey(SandboxSpec),
+  strictLocalGuard: Schema.optionalKey(Schema.Boolean),
+  updatedAt: IsoDateTime,
+});
+export type ThreadCiModeConfig = typeof ThreadCiModeConfig.Type;
+
+export const SandboxGetThreadCiModeInput = Schema.Struct({
+  threadId: ThreadId,
+});
+export type SandboxGetThreadCiModeInput = typeof SandboxGetThreadCiModeInput.Type;
+
+export const SandboxGetThreadCiModeResult = Schema.Struct({
+  config: Schema.NullOr(ThreadCiModeConfig),
+  runner: Schema.NullOr(ManagedSandbox),
+});
+export type SandboxGetThreadCiModeResult = typeof SandboxGetThreadCiModeResult.Type;
+
+export const SandboxSetThreadCiModeInput = Schema.Struct({
+  threadId: ThreadId,
+  enabled: Schema.Boolean,
+  providerId: Schema.optionalKey(SandboxProviderId),
+  spec: Schema.optionalKey(SandboxSpec),
+  strictLocalGuard: Schema.optionalKey(Schema.Boolean),
+});
+export type SandboxSetThreadCiModeInput = typeof SandboxSetThreadCiModeInput.Type;
+
+export const SandboxSetThreadCiModeResult = Schema.Struct({
+  config: ThreadCiModeConfig,
+  runner: Schema.NullOr(ManagedSandbox),
+});
+export type SandboxSetThreadCiModeResult = typeof SandboxSetThreadCiModeResult.Type;
+
+export const SandboxCiExecInput = Schema.Struct({
+  threadId: ThreadId,
+  command: TrimmedNonEmptyString.check(Schema.isMaxLength(16_384)),
+  cwd: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(1024))),
+  timeoutMs: Schema.optionalKey(
+    Schema.Int.check(Schema.isBetween({ minimum: 1000, maximum: 1_800_000 })),
+  ),
+  syncBack: Schema.optionalKey(Schema.Boolean),
+});
+export type SandboxCiExecInput = typeof SandboxCiExecInput.Type;
+
+export const SandboxCiExecResult = Schema.Struct({
+  sandboxId: SandboxId,
+  exitCode: Schema.Int,
+  stdout: Schema.String,
+  stderr: Schema.String,
+  timedOut: Schema.Boolean,
+  durationMs: Schema.Int,
+  syncedUpCount: Schema.Int,
+  syncedBackFiles: Schema.Array(Schema.String),
+  syncConflicts: Schema.Array(Schema.String),
+  runnerBooted: Schema.Boolean,
+  runnerResumed: Schema.Boolean,
+});
+export type SandboxCiExecResult = typeof SandboxCiExecResult.Type;
+
 export class SandboxError extends Schema.TaggedError<SandboxError>()("SandboxError", {
   operation: Schema.Literals([
     "list",
@@ -527,6 +593,8 @@ export class SandboxError extends Schema.TaggedError<SandboxError>()("SandboxErr
     "bakeBaseSnapshot",
     "reconcile",
     "test",
+    "exec",
+    "ciMode",
   ]),
   code: Schema.Literals([
     "provider_not_found",

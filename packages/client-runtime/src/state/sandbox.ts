@@ -86,6 +86,24 @@ export function createSandboxEnvironmentAtoms<R, E>(
       label: "environment-data:sandbox:test-provider",
       tag: WS_METHODS.sandboxTestProvider,
     }),
+    getThreadCiModeQuery: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:sandbox:get-thread-ci-mode",
+      tag: WS_METHODS.sandboxGetThreadCiMode,
+    }),
+    getThreadCiMode: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:sandbox:get-thread-ci-mode-command",
+      tag: WS_METHODS.sandboxGetThreadCiMode,
+    }),
+    setThreadCiMode: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:sandbox:set-thread-ci-mode",
+      tag: WS_METHODS.sandboxSetThreadCiMode,
+      scheduler,
+      concurrency: serialByEnvironment,
+    }),
+    ciExec: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:sandbox:ci-exec",
+      tag: WS_METHODS.sandboxCiExec,
+    }),
   };
 }
 

@@ -14,6 +14,8 @@ import * as ProcessRunner from "../../processRunner.ts";
 import type {
   SandboxDriver,
   SandboxDriverCreateInput,
+  SandboxDriverExecInput,
+  SandboxDriverExecResult,
   SandboxDriverListItem,
   SandboxDriverResumeInput,
 } from "../SandboxDriver.ts";
@@ -57,6 +59,13 @@ const CommandTestOutput = Schema.Struct({
   ok: Schema.Boolean,
   accountLabel: Schema.optionalKey(Schema.NullOr(Schema.String)),
   detail: Schema.optionalKey(Schema.String),
+});
+
+const CommandExecOutput = Schema.Struct({
+  exitCode: Schema.optionalKey(Schema.Number),
+  stdout: Schema.optionalKey(Schema.String),
+  stderr: Schema.optionalKey(Schema.String),
+  timedOut: Schema.optionalKey(Schema.Boolean),
 });
 
 export const makeCommandSandboxDriver = Effect.fn("CommandSandboxDriver.make")(function* (
@@ -291,6 +300,29 @@ export const makeCommandSandboxDriver = Effect.fn("CommandSandboxDriver.make")(f
     );
   });
 
+  const exec = Effect.fn("CommandSandboxDriver.exec")(function* (
+    externalId: string,
+    input: SandboxDriverExecInput,
+  ): Effect.fn.Return<SandboxDriverExecResult, SandboxError> {
+    const out = yield* invoke(
+      "exec",
+      {
+        action: "exec",
+        providerId: config.id,
+        externalId,
+        script: input.script,
+        ...(input.timeoutMs !== undefined ? { timeoutMs: input.timeoutMs } : {}),
+      },
+      CommandExecOutput,
+    );
+    return {
+      exitCode: out.exitCode ?? 0,
+      stdout: out.stdout ?? "",
+      stderr: out.stderr ?? "",
+      timedOut: out.timedOut ?? false,
+    };
+  });
+
   return {
     create,
     status,
@@ -301,5 +333,6 @@ export const makeCommandSandboxDriver = Effect.fn("CommandSandboxDriver.make")(f
     list,
     test,
     runCommand,
+    exec,
   } satisfies SandboxDriver;
 });

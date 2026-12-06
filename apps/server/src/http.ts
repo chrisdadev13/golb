@@ -68,6 +68,9 @@ import {
   failEnvironmentInternal,
 } from "./auth/http.ts";
 import * as ServerEnvironment from "./environment/ServerEnvironment.ts";
+import * as McpSessionRegistry from "./mcp/McpSessionRegistry.ts";
+import { CI_INTERCEPTED_HOOKS } from "./sandbox/CiHookShim.ts";
+import * as CiRunnerService from "./sandbox/CiRunnerService.ts";
 import {
   browserApiCorsAllowedHeaders,
   browserApiCorsAllowedMethods,
@@ -77,6 +80,7 @@ import {
 import { requestUrl } from "./requestUrl.ts";
 
 const OTLP_TRACES_PROXY_PATH = "/api/observability/v1/traces";
+const CI_RUN_HOOK_PATH = "/api/ci/run-hook";
 const LOOPBACK_HOSTNAMES = new Set(["127.0.0.1", "::1", "localhost"]);
 const SVG_CONTENT_SECURITY_POLICY = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
 // Opaque origin blocks cookies, storage and API access while allowing scripts.
@@ -454,6 +458,61 @@ export const layerDesktopReadinessProofRoute = HttpRouter.add(
       return HttpServerResponse.empty({ status: 404 });
     }
     return HttpServerResponse.text(yield* desktopReadinessProof(secret, challenge));
+  }),
+);
+
+const CiRunHookRequestBody = Schema.Struct({
+  hookName: Schema.Literals(CI_INTERCEPTED_HOOKS),
+  args: Schema.Array(Schema.String),
+  cwd: Schema.String,
+  stdin: Schema.optionalKey(Schema.String),
+});
+const decodeCiRunHookBody = Schema.decodeUnknownOption(CiRunHookRequestBody);
+
+export const layerCiHookRoute = HttpRouter.add(
+  "POST",
+  CI_RUN_HOOK_PATH,
+  Effect.gen(function* () {
+    const request = yield* HttpServerRequest.HttpServerRequest;
+    const authHeader = request.headers["authorization"] ?? "";
+    const bearer = authHeader.startsWith("Bearer ")
+      ? authHeader.slice("Bearer ".length).trim()
+      : "";
+    if (bearer.length === 0) {
+      return HttpServerResponse.text("Unauthorized", { status: 401 });
+    }
+    const mcpSessions = yield* McpSessionRegistry.McpSessionRegistry;
+    const scope = yield* mcpSessions.resolve(bearer);
+    if (!scope || !scope.capabilities.has("ci-runner") || !scope.thread) {
+      return HttpServerResponse.text("Forbidden", { status: 403 });
+    }
+    const rawBody = yield* request.json.pipe(Effect.orElseSucceed(() => null));
+    const decoded = decodeCiRunHookBody(rawBody);
+    if (Option.isNone(decoded)) {
+      return HttpServerResponse.text("Invalid hook payload", { status: 400 });
+    }
+    const ciRunner = yield* CiRunnerService.CiRunnerService;
+    const result = yield* ciRunner
+      .runGitHookForThread({
+        threadId: scope.thread.threadId,
+        hookName: decoded.value.hookName,
+        args: decoded.value.args,
+        cwd: decoded.value.cwd,
+        stdin: decoded.value.stdin ?? "",
+      })
+      .pipe(
+        Effect.catchTags({
+          SandboxError: (error) =>
+            Effect.succeed({
+              ran: true,
+              exitCode: 1,
+              stdout: "",
+              stderr: `[t3-ci] ${error.detail}\n`,
+              syncedBackFiles: [] as ReadonlyArray<string>,
+            }),
+        }),
+      );
+    return yield* HttpServerResponse.json(result);
   }),
 );
 
