@@ -1,6 +1,5 @@
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { useMessages } from "gt-react";
-import { CloudIcon } from "lucide-react";
 
 import { cloudLaunchShortStatus } from "~/components/chat/CloudLaunchCard";
 import { Spinner } from "~/components/ui/spinner";
@@ -38,25 +37,27 @@ export function SidebarCloudLaunchRow({
           active ? "bg-accent text-accent-foreground" : "hover:bg-accent/60",
         )}
       >
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="inline-flex shrink-0 text-primary">
-            <Spinner size="xs" />
-          </span>
-          <span className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">
-            {launch.title}
+        <div className="flex min-w-0 items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            <span className="inline-flex shrink-0 text-muted-foreground">
+              <Spinner size="xs" />
+            </span>
+            <span className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">
+              {launch.title}
+            </span>
+          </div>
+          <span className="shrink-0 text-2xs tabular-nums text-muted-foreground/70">
+            <CloudLaunchElapsed startedAt={launch.startedAt} />
           </span>
         </div>
-        <div className="flex min-w-0 items-center justify-between gap-2 pl-5 text-2xs text-muted-foreground tabular-nums">
-          <span className="flex min-w-0 items-center gap-1.5 truncate">
-            <span className="truncate font-medium text-foreground/75">{statusLabel}</span>
-            <span className="shrink-0">
-              <CloudLaunchElapsed startedAt={launch.startedAt} />
-            </span>
-          </span>
-          <span className="flex shrink-0 items-center gap-1 truncate">
-            <span className="max-w-20 truncate">{launch.projectTitle}</span>
-            <CloudIcon aria-hidden className="size-3 shrink-0" />
-          </span>
+        <div className="flex min-w-0 items-center gap-1.5 pl-5 text-2xs text-muted-foreground/75">
+          <span className="truncate">{statusLabel}</span>
+          {launch.projectTitle ? (
+            <>
+              <span aria-hidden>·</span>
+              <span className="truncate text-muted-foreground/60">{launch.projectTitle}</span>
+            </>
+          ) : null}
         </div>
       </button>
     </div>
