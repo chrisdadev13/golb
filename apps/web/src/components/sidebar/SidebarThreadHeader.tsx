@@ -1,5 +1,6 @@
-import { useGT } from "gt-react";
-import { HistoryIcon, SearchIcon, SquarePenIcon, XIcon } from "lucide-react";
+import { Link, useLocation } from "@tanstack/react-router";
+import { T, useGT } from "gt-react";
+import { HistoryIcon, HomeIcon, SearchIcon, SquarePenIcon, XIcon } from "lucide-react";
 import {
   type ComponentProps,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -10,10 +11,40 @@ import {
 
 import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
-import { SidebarInput, SidebarMenuButton } from "../ui/sidebar";
+import {
+  SidebarInput,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  useSidebarMobile,
+} from "../ui/sidebar";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Menu, MenuTrigger, MenuPopup, MenuItem, MenuItemLabel, MenuSeparator } from "../ui/menu";
 import { useSearchQueryHistoryStore } from "../../searchQueryHistoryStore";
+
+export function SidebarHomeButton() {
+  const isHomeRoute = useLocation({ select: (location) => location.pathname === "/" });
+  const { isMobile, setOpenMobile } = useSidebarMobile();
+
+  return (
+    <SidebarMenu className="mb-1">
+      <SidebarMenuItem>
+        <SidebarMenuButton
+          isActive={isHomeRoute}
+          render={<Link to="/" />}
+          onClick={() => {
+            if (isMobile) setOpenMobile(false);
+          }}
+        >
+          <HomeIcon />
+          <span>
+            <T>Home</T>
+          </span>
+        </SidebarMenuButton>
+      </SidebarMenuItem>
+    </SidebarMenu>
+  );
+}
 
 export interface SidebarThreadHeaderProps {
   hasProjects: boolean;
