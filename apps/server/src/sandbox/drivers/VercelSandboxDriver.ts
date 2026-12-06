@@ -257,7 +257,7 @@ export const makeVercelSandboxDriver = Effect.fn("VercelSandboxDriver.make")(fun
     }
 
     // Launch bootstrap detached inside the microVM so `t3 serve` comes up on `t3Port`.
-    yield* requestJson(
+    const bootstrapLaunch = yield* requestJson(
       "create",
       "POST",
       `/v2/sandboxes/sessions/${encodeURIComponent(externalId)}/cmd`,
@@ -269,15 +269,29 @@ export const makeVercelSandboxDriver = Effect.fn("VercelSandboxDriver.make")(fun
           detached: true,
         },
       },
-    ).pipe(Effect.ignore);
+    ).pipe(
+      Effect.as({ _tag: "ok" as const }),
+      Effect.catch((error) => Effect.succeed({ _tag: "err" as const, error })),
+    );
 
-    const paired = endpointUrl
-      ? yield* pairSandboxEndpoint({
-          endpointUrl,
-          bootstrapToken: input.bootstrapToken,
-          label: input.label,
-        }).pipe(Effect.provideService(HttpClient.HttpClient, http))
-      : { environmentId: null, sessionToken: null };
+    const paired =
+      bootstrapLaunch._tag === "err"
+        ? {
+            environmentId: null,
+            sessionToken: null,
+            failureDetail: `Failed to start sandbox bootstrap: ${bootstrapLaunch.error.detail}`,
+          }
+        : endpointUrl
+          ? yield* pairSandboxEndpoint({
+              endpointUrl,
+              bootstrapToken: input.bootstrapToken,
+              label: input.label,
+            }).pipe(Effect.provideService(HttpClient.HttpClient, http))
+          : {
+              environmentId: null,
+              sessionToken: null,
+              failureDetail: `Vercel Sandbox did not return a route URL for port ${input.t3Port}.`,
+            };
 
     return {
       externalId,
@@ -286,6 +300,7 @@ export const makeVercelSandboxDriver = Effect.fn("VercelSandboxDriver.make")(fun
       snapshotId: box.snapshotId ?? input.spec.snapshotId ?? null,
       environmentId: paired.environmentId,
       sessionToken: paired.sessionToken,
+      ...(paired.failureDetail ? { pairingError: paired.failureDetail } : {}),
     };
   });
 
@@ -336,29 +351,46 @@ export const makeVercelSandboxDriver = Effect.fn("VercelSandboxDriver.make")(fun
     const box = res.sandbox ?? res;
     const resumedId = box.id ?? externalId;
     const endpointUrl = extractRouteUrl(box.routes, input?.t3Port ?? 3773);
-    if (input?.bootstrapScript) {
-      yield* requestJson(
-        "resume",
-        "POST",
-        `/v2/sandboxes/sessions/${encodeURIComponent(resumedId)}/cmd`,
-        Schema.Unknown,
-        {
-          body: {
-            cmd: "sh",
-            args: ["-lc", input.bootstrapScript],
-            detached: true,
+    const bootstrapLaunch = input?.bootstrapScript
+      ? yield* requestJson(
+          "resume",
+          "POST",
+          `/v2/sandboxes/sessions/${encodeURIComponent(resumedId)}/cmd`,
+          Schema.Unknown,
+          {
+            body: {
+              cmd: "sh",
+              args: ["-lc", input.bootstrapScript],
+              detached: true,
+            },
           },
-        },
-      ).pipe(Effect.ignore);
-    }
+        ).pipe(
+          Effect.as({ _tag: "ok" as const }),
+          Effect.catch((error) => Effect.succeed({ _tag: "err" as const, error })),
+        )
+      : { _tag: "ok" as const };
+
     const paired =
-      endpointUrl && input?.bootstrapToken
-        ? yield* pairSandboxEndpoint({
-            endpointUrl,
-            bootstrapToken: input.bootstrapToken,
-            label: input.label ?? config.label,
-          }).pipe(Effect.provideService(HttpClient.HttpClient, http))
-        : { environmentId: null, sessionToken: null };
+      bootstrapLaunch._tag === "err"
+        ? {
+            environmentId: null,
+            sessionToken: null,
+            failureDetail: `Failed to start sandbox bootstrap: ${bootstrapLaunch.error.detail}`,
+          }
+        : endpointUrl && input?.bootstrapToken
+          ? yield* pairSandboxEndpoint({
+              endpointUrl,
+              bootstrapToken: input.bootstrapToken,
+              label: input.label ?? config.label,
+            }).pipe(Effect.provideService(HttpClient.HttpClient, http))
+          : {
+              environmentId: null,
+              sessionToken: null,
+              failureDetail:
+                input?.bootstrapToken && !endpointUrl
+                  ? `Vercel Sandbox did not return a route URL for port ${input.t3Port}.`
+                  : null,
+            };
     return {
       externalId: resumedId,
       status: mapVercelStatus(box.status),
@@ -366,6 +398,7 @@ export const makeVercelSandboxDriver = Effect.fn("VercelSandboxDriver.make")(fun
       snapshotId: box.snapshotId ?? null,
       environmentId: paired.environmentId,
       sessionToken: paired.sessionToken,
+      ...(paired.failureDetail ? { pairingError: paired.failureDetail } : {}),
     };
   });
 

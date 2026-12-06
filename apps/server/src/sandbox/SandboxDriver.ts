@@ -18,6 +18,8 @@ export interface SandboxDriverCreateInput {
   readonly t3Port: number;
   readonly bootstrapScript: string;
   readonly bootstrapToken: string;
+  /** Secret literals injected into `bootstrapScript` so drivers can redact them from diagnostics. */
+  readonly secretValues?: ReadonlyArray<string> | undefined;
   /** Skip detached `t3 serve` bootstrap & auto-pairing (e.g. when baking a base snapshot). */
   readonly skipBootstrap?: boolean | undefined;
   /** Optional bundled local git handoff payload for drivers that inspect it directly. */
@@ -31,6 +33,7 @@ export interface SandboxDriverCreateResult {
   readonly snapshotId?: string | null | undefined;
   readonly environmentId?: EnvironmentId | null | undefined;
   readonly sessionToken?: string | null | undefined;
+  readonly pairingError?: string | null | undefined;
 }
 
 export interface SandboxDriverStatusResult {
@@ -44,6 +47,8 @@ export interface SandboxDriverResumeInput {
   readonly t3Port: number;
   readonly bootstrapScript: string;
   readonly bootstrapToken: string;
+  readonly maxLifetimeMinutes?: number | undefined;
+  readonly secretValues?: ReadonlyArray<string> | undefined;
   readonly label?: string | undefined;
 }
 
@@ -54,6 +59,7 @@ export interface SandboxDriverResumeResult {
   readonly snapshotId?: string | null | undefined;
   readonly environmentId?: EnvironmentId | null | undefined;
   readonly sessionToken?: string | null | undefined;
+  readonly pairingError?: string | null | undefined;
 }
 
 export interface SandboxDriverSnapshotResult {

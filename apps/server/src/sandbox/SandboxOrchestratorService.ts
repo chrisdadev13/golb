@@ -100,6 +100,36 @@ function mergeSandboxEnvVars(
   return Array.from(merged, ([name, value]) => ({ name, value }));
 }
 
+const GIT_AUTH_ERROR_PATTERN =
+  /could not read username|authentication failed|host key verification failed|permission denied \(publickey\)|repository not found|could not read from remote repository/i;
+
+function enrichPairingError(
+  detail: string | null | undefined,
+  context: {
+    readonly provider: SandboxProviderConfig;
+    readonly settings: ServerSettingsModel;
+    readonly repoUrl?: string | undefined;
+    readonly forwardedEnvVars: ReadonlyArray<SandboxEnvEntry>;
+  },
+): string | null {
+  if (!detail) return null;
+  if (!context.repoUrl || !GIT_AUTH_ERROR_PATTERN.test(detail)) return detail;
+  if (!context.provider.forwardCredentials) {
+    return `${detail} Enable Credential forwarding for "${context.provider.label}" in Settings → Cloud Machines to clone private repositories.`;
+  }
+  if (!context.settings.sandboxCredentialForwarding.forwardGithubToken) {
+    return `${detail} Enable GitHub token forwarding in Settings → Cloud Machines to clone private repositories.`;
+  }
+  const hasGithubToken = context.forwardedEnvVars.some(
+    (entry) =>
+      (entry.name === "GH_TOKEN" || entry.name === "GITHUB_TOKEN") && entry.value.length > 0,
+  );
+  if (!hasGithubToken) {
+    return `${detail} Connect GitHub in Settings → Source control or set a GitHub PAT in Settings → Cloud Machines.`;
+  }
+  return detail;
+}
+
 export class SandboxOrchestratorService extends Context.Service<
   SandboxOrchestratorService,
   {
@@ -559,6 +589,7 @@ const make = Effect.gen(function* () {
         t3Port: T3_SANDBOX_PORT,
         bootstrapScript,
         bootstrapToken,
+        secretValues: forwardedEnvVars.map((entry) => entry.value),
         handoff: handoff?.payload,
       })
       .pipe(
@@ -577,20 +608,6 @@ const make = Effect.gen(function* () {
         ),
       );
 
-    const updatedAt = yield* nowIso;
-    const finalized: ManagedSandbox = {
-      ...initialRecord,
-      externalId: created.externalId,
-      environmentId: created.environmentId ?? null,
-      status: created.status,
-      endpointUrl: created.endpointUrl,
-      snapshotId: created.snapshotId ?? initialRecord.snapshotId,
-      errorMessage: null,
-      updatedAt,
-      lastActiveAt: created.status === "running" ? updatedAt : null,
-    };
-    yield* store.upsert(finalized).pipe(Effect.mapError(mapStoreError("create")));
-
     const connection: SandboxConnectionBootstrap | null =
       created.endpointUrl && created.environmentId && created.sessionToken
         ? {
@@ -601,6 +618,41 @@ const make = Effect.gen(function* () {
             token: created.sessionToken,
           }
         : null;
+
+    const pairingError = connection
+      ? null
+      : enrichPairingError(created.pairingError, {
+          provider,
+          settings,
+          repoUrl: effectiveRepoUrl,
+          forwardedEnvVars,
+        });
+
+    const shouldAutoPauseFailedCreate =
+      !connection &&
+      pairingError !== null &&
+      (created.status === "creating" || created.status === "running");
+    const autoPaused = shouldAutoPauseFailedCreate
+      ? yield* driver.pause(created.externalId).pipe(
+          Effect.as(true),
+          Effect.orElseSucceed(() => false),
+        )
+      : false;
+    const finalStatus = autoPaused ? ("sleeping" as const) : created.status;
+
+    const updatedAt = yield* nowIso;
+    const finalized: ManagedSandbox = {
+      ...initialRecord,
+      externalId: created.externalId,
+      environmentId: created.environmentId ?? null,
+      status: finalStatus,
+      endpointUrl: created.endpointUrl,
+      snapshotId: created.snapshotId ?? initialRecord.snapshotId,
+      errorMessage: pairingError,
+      updatedAt,
+      lastActiveAt: finalStatus === "running" ? updatedAt : null,
+    };
+    yield* store.upsert(finalized).pipe(Effect.mapError(mapStoreError("create")));
 
     return {
       sandbox: finalized,
@@ -690,32 +742,54 @@ const make = Effect.gen(function* () {
       t3Port: T3_SANDBOX_PORT,
       bootstrapScript,
       bootstrapToken,
+      maxLifetimeMinutes: existing.spec.maxLifetimeMinutes ?? provider.maxLifetimeMinutes,
+      secretValues: forwardedEnvVars.map((entry) => entry.value),
       label,
     });
+    const nextEndpointUrl = resumed.endpointUrl ?? existing.endpointUrl;
+    const nextEnvironmentId = resumed.environmentId ?? existing.environmentId;
+    const connection: SandboxConnectionBootstrap | null =
+      nextEndpointUrl && nextEnvironmentId && resumed.sessionToken
+        ? {
+            environmentId: nextEnvironmentId,
+            label,
+            httpBaseUrl: nextEndpointUrl,
+            wsBaseUrl: httpToWsBaseUrl(nextEndpointUrl),
+            token: resumed.sessionToken,
+          }
+        : null;
+    const pairingError = connection
+      ? null
+      : enrichPairingError(resumed.pairingError, {
+          provider,
+          settings,
+          repoUrl: existing.repoUrl ?? undefined,
+          forwardedEnvVars,
+        });
+    const shouldAutoPauseFailedResume =
+      !connection &&
+      pairingError !== null &&
+      (resumed.status === "creating" || resumed.status === "running");
+    const autoPaused = shouldAutoPauseFailedResume
+      ? yield* driver.pause(resumed.externalId).pipe(
+          Effect.as(true),
+          Effect.orElseSucceed(() => false),
+        )
+      : false;
+    const nextStatus = autoPaused ? ("sleeping" as const) : resumed.status;
     const updatedAt = yield* nowIso;
     const next: ManagedSandbox = {
       ...existing,
       externalId: resumed.externalId,
-      environmentId: resumed.environmentId ?? existing.environmentId,
-      status: resumed.status,
-      endpointUrl: resumed.endpointUrl ?? existing.endpointUrl,
+      environmentId: nextEnvironmentId,
+      status: nextStatus,
+      endpointUrl: nextEndpointUrl,
       snapshotId: resumed.snapshotId ?? existing.snapshotId,
-      errorMessage: null,
+      errorMessage: pairingError,
       updatedAt,
-      lastActiveAt: updatedAt,
+      lastActiveAt: nextStatus === "running" ? updatedAt : existing.lastActiveAt,
     };
     yield* store.upsert(next).pipe(Effect.mapError(mapStoreError("resume")));
-
-    const connection: SandboxConnectionBootstrap | null =
-      next.endpointUrl && next.environmentId && resumed.sessionToken
-        ? {
-            environmentId: next.environmentId,
-            label,
-            httpBaseUrl: next.endpointUrl,
-            wsBaseUrl: httpToWsBaseUrl(next.endpointUrl),
-            token: resumed.sessionToken,
-          }
-        : null;
 
     return { sandbox: next, connection };
   });

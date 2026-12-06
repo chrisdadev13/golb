@@ -1,4 +1,5 @@
 import {
+  DEFAULT_SANDBOX_MAX_LIFETIME_MINUTES,
   DEFAULT_SANDBOX_SPEC,
   type IsoDateTime,
   type ManagedSandbox,
@@ -100,6 +101,10 @@ export function buildRelaySandboxBootstrapScript(input: {
       hasGithubToken = true;
     }
   }
+  lines.push(
+    "export GIT_TERMINAL_PROMPT=0",
+    'export GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-ssh -o BatchMode=yes}"',
+  );
   if (hasGithubToken) {
     lines.push(
       "cat <<'T3_GIT_ASKPASS_EOF' > /tmp/t3-git-askpass.sh",
@@ -111,7 +116,6 @@ export function buildRelaySandboxBootstrapScript(input: {
       "T3_GIT_ASKPASS_EOF",
       "chmod 700 /tmp/t3-git-askpass.sh",
       "export GIT_ASKPASS=/tmp/t3-git-askpass.sh",
-      "export GIT_TERMINAL_PROMPT=0",
     );
   }
   const repoUrl = normalizeRelayRepoUrl(input.repoUrl);
@@ -159,8 +163,13 @@ export function buildRelaySandboxBootstrapScript(input: {
   lines.push(
     "if ! command -v t3 >/dev/null 2>&1; then",
     "  if command -v npm >/dev/null 2>&1; then",
-    "    npm install -g t3 >/tmp/t3-install.log 2>&1 || true",
+    '    npm install -g t3 >/tmp/t3-install.log 2>&1 || npm install -g --prefix "$HOME/.local" t3 >/tmp/t3-install.log 2>&1 || true',
     "  fi",
+    "fi",
+    "if ! command -v t3 >/dev/null 2>&1; then",
+    '  echo "error: t3 CLI is not installed in the sandbox." >&2',
+    "  tail -n 20 /tmp/t3-install.log >&2 2>/dev/null || true",
+    "  exit 1",
     "fi",
     "if command -v t3 >/dev/null 2>&1; then",
     '  if ! curl -fsS "http://127.0.0.1:${T3_PORT}/api/health" >/dev/null 2>&1; then',
@@ -403,7 +412,7 @@ const make = Effect.gen(function* () {
         defaultSpec: input.defaultSpec ?? DEFAULT_SANDBOX_SPEC,
         maxConcurrentSandboxes: input.maxConcurrentSandboxes ?? 5,
         defaultIdleSleepMinutes: input.defaultIdleSleepMinutes ?? 15,
-        maxLifetimeMinutes: input.maxLifetimeMinutes ?? 240,
+        maxLifetimeMinutes: input.maxLifetimeMinutes ?? DEFAULT_SANDBOX_MAX_LIFETIME_MINUTES,
         ...(input.teamId ? { teamId: input.teamId } : {}),
         ...(input.projectId ? { projectId: input.projectId } : {}),
         ...(input.apiBaseUrl ? { apiBaseUrl: input.apiBaseUrl } : {}),
@@ -632,7 +641,11 @@ const make = Effect.gen(function* () {
       ingressMode: existing.spec.ingressMode ?? provider.config.defaultIngressMode,
     });
     const resumed = yield* driver
-      .resume(existing.externalId, { t3Port: RELAY_SANDBOX_T3_PORT, bootstrapScript })
+      .resume(existing.externalId, {
+        t3Port: RELAY_SANDBOX_T3_PORT,
+        bootstrapScript,
+        maxLifetimeMinutes: existing.spec.maxLifetimeMinutes ?? provider.config.maxLifetimeMinutes,
+      })
       .pipe(Effect.mapError(mapSandboxError));
     const updatedAt = yield* nowIso;
     const next: ManagedSandbox = {
