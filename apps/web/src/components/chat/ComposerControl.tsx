@@ -15,7 +15,7 @@ function composerControlClassName(size: ComposerControlSize, className?: string)
       ? "size-8 rounded-full bg-foreground/6 text-muted-foreground transition-colors hover:bg-foreground/11 hover:text-foreground data-popup-open:bg-foreground/11 data-popup-open:text-foreground dark:bg-white/8 dark:hover:bg-white/14 dark:data-popup-open:bg-white/14 sm:size-7 [&_svg:not([class*='size-'])]:size-4 [&_svg]:mx-0"
       : size === "xs"
         ? "h-7 gap-1 has-[[data-composer-label]]:gap-1.5 px-1.75 font-normal text-foreground/70 text-sm hover:text-foreground dark:text-muted-foreground sm:h-6 sm:text-xs [&_svg:not([class*='size-'])]:size-4 sm:[&_svg:not([class*='size-'])]:size-3.5 [&_svg]:mx-0 [&_svg[data-composer-control-chevron]]:ms-0 [&_svg[data-composer-control-chevron]]:-me-1"
-        : "h-7 gap-1.5 px-2 font-medium text-foreground/80 [&_svg:not([class*='text-'])]:text-muted-foreground hover:text-foreground sm:text-sm [&_svg:not([class*='size-'])]:size-4.5 sm:[&_svg:not([class*='size-'])]:size-4",
+        : "h-7 gap-1 px-2 font-normal text-muted-foreground [&_svg:not([class*='text-'])]:text-muted-foreground hover:text-foreground hover:[&_svg:not([class*='text-'])]:text-foreground sm:text-sm [&_svg:not([class*='size-'])]:size-4",
     "aria-pressed:bg-accent aria-pressed:text-accent-foreground aria-pressed:hover:bg-accent/80",
     className,
   );
