@@ -11,7 +11,6 @@ import {
 import * as Clock from "effect/Clock";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
-import * as Option from "effect/Option";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 
 import { normalizeSandboxRepoUrl } from "./sandboxGithubAuth.ts";
@@ -21,9 +20,19 @@ export const T3_SANDBOX_PORT = 3773;
 export const MAX_INLINE_HANDOFF_BUNDLE_BYTES = 2 * 1024 * 1024;
 const SANDBOX_WELL_KNOWN_PATH = "/.well-known/t3/environment";
 const SANDBOX_TOKEN_EXCHANGE_PATH = "/oauth/token";
-const DEFAULT_PAIR_TIMEOUT = Duration.seconds(45);
+const DEFAULT_PAIR_TIMEOUT = Duration.seconds(120);
 const DEFAULT_PAIR_POLL_INTERVAL = Duration.millis(750);
 const PER_PROBE_TIMEOUT = Duration.seconds(5);
+const MAX_FAILURE_SUMMARY_CHARS = 260;
+const ANSI_ESCAPE_PATTERN = new RegExp(`${String.fromCharCode(0x1b)}\\[[0-9;]*[a-zA-Z]`, "g");
+const PAIRING_TOKEN_LINE_PATTERN = /^Token:\s+(\S+)\s*$/gm;
+const ENV_SECRET_ASSIGNMENT_PATTERN =
+  /(^|\b)((?:GH_TOKEN|GITHUB_TOKEN|T3CODE_SANDBOX_BOOTSTRAP_TOKEN|[A-Z0-9_]*(?:API_KEY|SECRET|PASSWORD|TOKEN))=)([^\s'"]+|'[^']*'|"[^"]*")/g;
+const PAIRING_OUTPUT_SECRET_PATTERN = /^((?:Token|Pairing URL|App link):\s+).*$/gim;
+const URL_TOKEN_QUERY_PATTERN = /([?&#](?:_token|token)=)[^&#\s]+/gi;
+const URL_USERINFO_SECRET_PATTERN = /(https?:\/\/[^/\s:@]+:)[^@\s/]+@/gi;
+const HIGH_SIGNAL_ERROR_LINE_PATTERN = /^(?:fatal|error|npm error|err):/i;
+const REDACTED_PAIRING_LINE_PATTERN = /^(?:Token|Pairing URL|App link):\s+\[redacted\]$/i;
 
 export interface SandboxHandoffPayload {
   readonly handoffId: string;
@@ -37,10 +46,98 @@ export interface SandboxHandoffPayload {
 export interface SandboxPairingResult {
   readonly environmentId: EnvironmentId | null;
   readonly sessionToken: string | null;
+  readonly failureDetail?: string | null | undefined;
 }
 
 function shellQuote(value: string): string {
   return `'${value.replaceAll("'", "'\\''")}'`;
+}
+
+export function buildSandboxEndpointUrl(endpointUrl: string, pathname: string): string {
+  const normalizedPath = pathname.startsWith("/") ? pathname : `/${pathname}`;
+  const parsed = new URL(endpointUrl);
+  const basePath = parsed.pathname.replace(/\/+$/, "");
+  parsed.pathname = `${basePath}${normalizedPath}`;
+  return parsed.toString();
+}
+
+export function parsePairingTokenFromOutput(output: string): string | null {
+  const clean = output.replace(ANSI_ESCAPE_PATTERN, "").replaceAll("\r", "");
+  let last: string | null = null;
+  for (const match of clean.matchAll(PAIRING_TOKEN_LINE_PATTERN)) {
+    const token = match[1]?.trim();
+    if (token) last = token;
+  }
+  return last;
+}
+
+export function formatBootstrapFailureSummary(
+  output: string,
+  secretsToRedact?: ReadonlyArray<string>,
+): string | null {
+  let clean = output.replace(ANSI_ESCAPE_PATTERN, "").replaceAll("\r", "");
+  for (const secret of secretsToRedact ?? []) {
+    if (secret.length >= 6) {
+      clean = clean.replaceAll(secret, "[redacted]");
+    }
+  }
+  clean = clean
+    .replace(ENV_SECRET_ASSIGNMENT_PATTERN, "$1$2[redacted]")
+    .replace(PAIRING_OUTPUT_SECRET_PATTERN, "$1[redacted]")
+    .replace(URL_TOKEN_QUERY_PATTERN, "$1[redacted]")
+    .replace(URL_USERINFO_SECRET_PATTERN, "$1[redacted]@");
+
+  const lines = clean
+    .split("\n")
+    .map((line) => line.replace(/\s+/g, " ").trim())
+    .filter((line) => line.length > 0 && !REDACTED_PAIRING_LINE_PATTERN.test(line));
+  if (lines.length === 0) return null;
+
+  let selected: ReadonlyArray<string>;
+  let lastHighSignalIdx = -1;
+  for (let i = lines.length - 1; i >= 0; i -= 1) {
+    if (HIGH_SIGNAL_ERROR_LINE_PATTERN.test(lines[i]!)) {
+      lastHighSignalIdx = i;
+      break;
+    }
+  }
+  if (lastHighSignalIdx >= 0) {
+    const prev = lastHighSignalIdx > 0 ? lines[lastHighSignalIdx - 1]! : null;
+    selected =
+      prev && !prev.startsWith("Cloning into ")
+        ? [prev, lines[lastHighSignalIdx]!]
+        : [lines[lastHighSignalIdx]!];
+  } else {
+    selected = lines.slice(-2);
+  }
+
+  const summary = selected.join(" ");
+  if (summary.length <= MAX_FAILURE_SUMMARY_CHARS) return summary;
+  return `${summary.slice(0, MAX_FAILURE_SUMMARY_CHARS - 1).trimEnd()}…`;
+}
+
+/**
+ * Mints a one-time pairing credential via `t3 pair` (falling back to the headless startup log)
+ * so auto-pairing still succeeds when the sandbox runs an upstream `t3` binary without
+ * `T3CODE_SANDBOX_BOOTSTRAP_TOKEN` support.
+ */
+export function buildSandboxFallbackPairCommand(label: string): string {
+  const quotedLabel = shellQuote(label);
+  return [
+    'export PATH="$HOME/.local/bin:$HOME/.t3/bin:/usr/local/bin:$PATH"',
+    `OUT="$(t3 pair --label ${quotedLabel} 2>/dev/null || true)"`,
+    'case "$OUT" in',
+    '  *"Token:"*) printf "%s\\n" "$OUT" ;;',
+    "  *)",
+    "    sleep 1",
+    `    OUT="$(t3 pair --label ${quotedLabel} 2>/dev/null || true)"`,
+    '    case "$OUT" in',
+    '      *"Token:"*) printf "%s\\n" "$OUT" ;;',
+    "      *) cat /tmp/t3-sandbox.log 2>/dev/null || true ;;",
+    "    esac",
+    "    ;;",
+    "esac",
+  ].join("\n");
 }
 
 export function httpToWsBaseUrl(httpBaseUrl: string): string {
@@ -64,6 +161,10 @@ function appendEnvAndGitAuthLines(
       hasGithubToken = true;
     }
   }
+  lines.push(
+    "export GIT_TERMINAL_PROMPT=0",
+    'export GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-ssh -o BatchMode=yes}"',
+  );
   if (hasGithubToken) {
     lines.push(
       "cat <<'T3_GIT_ASKPASS_EOF' > /tmp/t3-git-askpass.sh",
@@ -75,7 +176,6 @@ function appendEnvAndGitAuthLines(
       "T3_GIT_ASKPASS_EOF",
       "chmod 700 /tmp/t3-git-askpass.sh",
       "export GIT_ASKPASS=/tmp/t3-git-askpass.sh",
-      "export GIT_TERMINAL_PROMPT=0",
     );
   }
   return hasGithubToken;
@@ -189,8 +289,13 @@ export function buildSandboxBootstrapScript(input: {
   lines.push(
     "if ! command -v t3 >/dev/null 2>&1; then",
     "  if command -v npm >/dev/null 2>&1; then",
-    "    npm install -g t3 >/tmp/t3-install.log 2>&1 || true",
+    '    npm install -g t3 >/tmp/t3-install.log 2>&1 || npm install -g --prefix "$HOME/.local" t3 >/tmp/t3-install.log 2>&1 || true',
     "  fi",
+    "fi",
+    "if ! command -v t3 >/dev/null 2>&1; then",
+    '  echo "error: t3 CLI is not installed in the sandbox." >&2',
+    "  tail -n 20 /tmp/t3-install.log >&2 2>/dev/null || true",
+    "  exit 1",
     "fi",
   );
 
@@ -258,7 +363,7 @@ export function buildSandboxBaseSnapshotBakeScript(input: {
   lines.push(
     "if ! command -v t3 >/dev/null 2>&1; then",
     "  if command -v npm >/dev/null 2>&1; then",
-    "    npm install -g t3",
+    '    npm install -g t3 || npm install -g --prefix "$HOME/.local" t3',
     "  fi",
     "fi",
     "if command -v npm >/dev/null 2>&1; then",
@@ -311,9 +416,26 @@ export const pairSandboxEndpoint = Effect.fn("sandboxBootstrap.pairSandboxEndpoi
     readonly label: string;
     readonly timeout?: Duration.Input | undefined;
     readonly pollInterval?: Duration.Input | undefined;
+    readonly checkBootstrapFailure?: (() => Effect.Effect<string | null>) | undefined;
+    readonly readTimeoutDetail?: (() => Effect.Effect<string | null>) | undefined;
+    readonly mintFallbackBootstrapToken?: (() => Effect.Effect<string | null>) | undefined;
   }): Effect.fn.Return<SandboxPairingResult, never, HttpClient.HttpClient> {
+    if (!URL.canParse(input.endpointUrl)) {
+      return {
+        environmentId: null,
+        sessionToken: null,
+        failureDetail: "Sandbox returned an invalid endpoint URL.",
+      };
+    }
+
     const http = yield* HttpClient.HttpClient;
-    const baseUrl = input.endpointUrl.replace(/\/+$/, "");
+    const parsedEndpoint = new URL(input.endpointUrl);
+    const host = parsedEndpoint.host;
+    const wellKnownUrl = buildSandboxEndpointUrl(input.endpointUrl, SANDBOX_WELL_KNOWN_PATH);
+    const tokenExchangeUrl = buildSandboxEndpointUrl(
+      input.endpointUrl,
+      SANDBOX_TOKEN_EXCHANGE_PATH,
+    );
     const timeoutMs = Duration.toMillis(
       input.timeout !== undefined ? Duration.fromInputUnsafe(input.timeout) : DEFAULT_PAIR_TIMEOUT,
     );
@@ -324,63 +446,130 @@ export const pairSandboxEndpoint = Effect.fn("sandboxBootstrap.pairSandboxEndpoi
     const deadline = (yield* Clock.currentTimeMillis) + timeoutMs;
 
     let environmentId: EnvironmentId | null = null;
+    let lastProbeStatus: string | null = null;
+    let attempt = 0;
+
     while (environmentId === null) {
-      const probeReq = HttpClientRequest.get(`${baseUrl}${SANDBOX_WELL_KNOWN_PATH}`).pipe(
-        HttpClientRequest.acceptJson,
+      const probeReq = HttpClientRequest.get(wellKnownUrl).pipe(HttpClientRequest.acceptJson);
+      const probeResult = yield* http.execute(probeReq).pipe(
+        Effect.timeout(PER_PROBE_TIMEOUT),
+        Effect.flatMap((response) => {
+          if (response.status < 200 || response.status >= 300) {
+            return Effect.succeed({
+              _tag: "retry" as const,
+              reason: `HTTP ${response.status}`,
+            });
+          }
+          return HttpClientResponse.schemaBodyJson(ExecutionEnvironmentDescriptor)(response).pipe(
+            Effect.map((descriptor) => ({
+              _tag: "ready" as const,
+              environmentId: descriptor.environmentId,
+            })),
+            Effect.orElseSucceed(() => ({
+              _tag: "retry" as const,
+              reason: "unexpected environment descriptor",
+            })),
+          );
+        }),
+        Effect.orElseSucceed(() => ({
+          _tag: "retry" as const,
+          reason: "unreachable",
+        })),
       );
-      const descriptorOpt = yield* http
-        .execute(probeReq)
-        .pipe(
-          Effect.timeout(PER_PROBE_TIMEOUT),
-          Effect.flatMap(HttpClientResponse.filterStatusOk),
-          Effect.flatMap(HttpClientResponse.schemaBodyJson(ExecutionEnvironmentDescriptor)),
-          Effect.option,
-        );
-      if (Option.isSome(descriptorOpt)) {
-        environmentId = descriptorOpt.value.environmentId;
+      if (probeResult._tag === "ready") {
+        environmentId = probeResult.environmentId;
         break;
       }
+      lastProbeStatus = probeResult.reason;
+
+      if (input.checkBootstrapFailure && attempt % 2 === 0) {
+        const failureDetail = yield* input.checkBootstrapFailure();
+        if (failureDetail !== null) {
+          yield* Effect.logWarning("Sandbox bootstrap failed before auto-pairing.", {
+            host,
+            failureDetail,
+          });
+          return { environmentId: null, sessionToken: null, failureDetail };
+        }
+      }
+
       const now = yield* Clock.currentTimeMillis;
       if (now >= deadline) {
+        const bootstrapFailure = input.checkBootstrapFailure
+          ? yield* input.checkBootstrapFailure()
+          : null;
+        if (bootstrapFailure !== null) {
+          yield* Effect.logWarning("Sandbox bootstrap failed before auto-pairing.", {
+            host,
+            failureDetail: bootstrapFailure,
+          });
+          return { environmentId: null, sessionToken: null, failureDetail: bootstrapFailure };
+        }
+        const logDetail = input.readTimeoutDetail ? yield* input.readTimeoutDetail() : null;
+        const baseDetail = parsedEndpoint.searchParams.has("_token")
+          ? `Sandbox host ${host} requires interactive proxy token auth (${lastProbeStatus ?? "timed out"}).`
+          : `Timed out waiting for t3 server on ${host}${lastProbeStatus ? ` (${lastProbeStatus})` : ""}.`;
+        const failureDetail = logDetail ? `${baseDetail} ${logDetail}` : baseDetail;
         yield* Effect.logWarning("Sandbox readiness probe timed out before auto-pairing.", {
-          host: URL.canParse(baseUrl) ? new URL(baseUrl).host : "invalid",
+          host,
+          lastProbeStatus,
         });
-        return { environmentId: null, sessionToken: null };
+        return { environmentId: null, sessionToken: null, failureDetail };
       }
+      attempt += 1;
       yield* Effect.sleep(pollInterval);
     }
 
-    const exchangeReq = HttpClientRequest.post(`${baseUrl}${SANDBOX_TOKEN_EXCHANGE_PATH}`).pipe(
-      HttpClientRequest.acceptJson,
-      HttpClientRequest.bodyUrlParams({
-        grant_type: AuthTokenExchangeGrantType,
-        subject_token: input.bootstrapToken,
-        subject_token_type: AuthEnvironmentBootstrapTokenType,
-        requested_token_type: AuthAccessTokenType,
-        client_label: input.label,
-      }),
-    );
-
-    const tokenOpt = yield* http
-      .execute(exchangeReq)
-      .pipe(
-        Effect.timeout(PER_PROBE_TIMEOUT),
-        Effect.flatMap(HttpClientResponse.filterStatusOk),
-        Effect.flatMap(HttpClientResponse.schemaBodyJson(AuthAccessTokenResult)),
-        Effect.option,
+    const exchangeToken = (subjectToken: string) => {
+      const exchangeReq = HttpClientRequest.post(tokenExchangeUrl).pipe(
+        HttpClientRequest.acceptJson,
+        HttpClientRequest.bodyUrlParams({
+          grant_type: AuthTokenExchangeGrantType,
+          subject_token: subjectToken,
+          subject_token_type: AuthEnvironmentBootstrapTokenType,
+          requested_token_type: AuthAccessTokenType,
+          client_label: input.label,
+        }),
       );
+      return http.execute(exchangeReq).pipe(
+        Effect.timeout(PER_PROBE_TIMEOUT),
+        Effect.flatMap((response) => {
+          if (response.status < 200 || response.status >= 300) {
+            return Effect.succeed({ _tag: "failed" as const, status: response.status });
+          }
+          return HttpClientResponse.schemaBodyJson(AuthAccessTokenResult)(response).pipe(
+            Effect.map((result) => ({ _tag: "ok" as const, accessToken: result.access_token })),
+            Effect.orElseSucceed(() => ({ _tag: "failed" as const, status: response.status })),
+          );
+        }),
+        Effect.orElseSucceed(() => ({ _tag: "failed" as const, status: null as number | null })),
+      );
+    };
 
-    if (Option.isNone(tokenOpt)) {
+    let exchanged = yield* exchangeToken(input.bootstrapToken);
+    if (exchanged._tag === "failed" && input.mintFallbackBootstrapToken) {
+      const fallbackToken = yield* input.mintFallbackBootstrapToken();
+      if (fallbackToken && fallbackToken !== input.bootstrapToken) {
+        exchanged = yield* exchangeToken(fallbackToken);
+      }
+    }
+
+    if (exchanged._tag === "failed") {
+      const failureDetail =
+        exchanged.status !== null
+          ? `Sandbox bootstrap token exchange failed (HTTP ${exchanged.status}).`
+          : "Sandbox bootstrap token exchange failed.";
       yield* Effect.logWarning("Sandbox bootstrap token exchange did not succeed.", {
         environmentId,
-        host: URL.canParse(baseUrl) ? new URL(baseUrl).host : "invalid",
+        host,
+        status: exchanged.status,
       });
-      return { environmentId, sessionToken: null };
+      return { environmentId, sessionToken: null, failureDetail };
     }
 
     return {
       environmentId,
-      sessionToken: tokenOpt.value.access_token,
+      sessionToken: exchanged.accessToken,
     };
   },
 );

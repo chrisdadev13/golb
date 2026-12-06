@@ -1,5 +1,7 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import {
+  DEFAULT_SANDBOX_IDLE_SLEEP_MINUTES,
+  DEFAULT_SANDBOX_MAX_LIFETIME_MINUTES,
   DEFAULT_SANDBOX_SPEC,
   SANDBOX_PRESETS,
   isSecretReference,
@@ -147,8 +149,8 @@ export function createDraftSandboxProvider(
     label: defaultLabelForKind(kind),
     defaultSpec: DEFAULT_SANDBOX_SPEC,
     maxConcurrentSandboxes: 5,
-    defaultIdleSleepMinutes: 15,
-    maxLifetimeMinutes: 240,
+    defaultIdleSleepMinutes: DEFAULT_SANDBOX_IDLE_SLEEP_MINUTES,
+    maxLifetimeMinutes: DEFAULT_SANDBOX_MAX_LIFETIME_MINUTES,
     forwardCredentials: true,
   };
   if (kind === "vercel") {
@@ -294,8 +296,8 @@ export function SandboxProviderEditor(props: {
   const hasCustomizedAdvanced =
     draft.defaultSpec.preset === "custom" ||
     draft.maxConcurrentSandboxes !== 5 ||
-    resolvedSpec.idleSleepMinutes !== 15 ||
-    resolvedSpec.maxLifetimeMinutes !== 240 ||
+    resolvedSpec.idleSleepMinutes !== DEFAULT_SANDBOX_IDLE_SLEEP_MINUTES ||
+    resolvedSpec.maxLifetimeMinutes !== DEFAULT_SANDBOX_MAX_LIFETIME_MINUTES ||
     !resolvedSpec.persistent ||
     !resolvedSpec.destroyOnSettle ||
     Boolean(resolvedSpec.region) ||

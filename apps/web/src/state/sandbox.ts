@@ -100,22 +100,93 @@ export function useSandboxBaseSnapshots(
 export interface DraftCloudTarget {
   readonly mode: "new" | "existing";
   readonly providerId: SandboxProviderId;
-  readonly spec: SandboxSpec;
+  readonly spec?: SandboxSpec | undefined;
   readonly syncLocalWork: boolean;
   readonly existingSandboxId?: SandboxId | undefined;
   readonly existingEnvironmentId?: EnvironmentId | null | undefined;
   readonly existingLabel?: string | undefined;
 }
 
+const CLOUD_PROJECT_DEFAULTS_STORAGE_KEY = "t3code:cloud-target-defaults:v1";
+
+export function cloudProjectDefaultKey(environmentId: EnvironmentId, projectId: ProjectId): string {
+  return `${environmentId}:${projectId}`;
+}
+
+function readBrowserLocalStorage(): Storage | null {
+  try {
+    return typeof window !== "undefined" ? window.localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
+function loadSavedProjectCloudDefaults(): Readonly<Record<string, DraftCloudTarget>> {
+  const storage = readBrowserLocalStorage();
+  if (!storage) return {};
+  try {
+    const raw = storage.getItem(CLOUD_PROJECT_DEFAULTS_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return {};
+    const result: Record<string, DraftCloudTarget> = {};
+    for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
+      if (typeof value !== "object" || value === null || Array.isArray(value)) continue;
+      const entry = value as Record<string, unknown>;
+      if (entry.mode !== "new" || typeof entry.providerId !== "string") continue;
+      const spec =
+        typeof entry.spec === "object" && entry.spec !== null && !Array.isArray(entry.spec)
+          ? (entry.spec as SandboxSpec)
+          : undefined;
+      result[key] = {
+        mode: "new",
+        providerId: entry.providerId as SandboxProviderId,
+        ...(spec ? { spec } : {}),
+        syncLocalWork: entry.syncLocalWork === true,
+      };
+    }
+    return result;
+  } catch {
+    return {};
+  }
+}
+
+function persistProjectCloudDefaults(defaults: Readonly<Record<string, DraftCloudTarget>>): void {
+  const storage = readBrowserLocalStorage();
+  if (!storage) return;
+  try {
+    if (Object.keys(defaults).length === 0) {
+      storage.removeItem(CLOUD_PROJECT_DEFAULTS_STORAGE_KEY);
+    } else {
+      storage.setItem(CLOUD_PROJECT_DEFAULTS_STORAGE_KEY, JSON.stringify(defaults));
+    }
+  } catch {
+    // Ignore storage quota / privacy mode errors.
+  }
+}
+
 interface DraftCloudTargetStoreState {
   readonly targetsByKey: Readonly<Record<string, DraftCloudTarget>>;
+  readonly projectDefaultsByKey: Readonly<Record<string, DraftCloudTarget>>;
   readonly setTarget: (key: string, target: DraftCloudTarget) => void;
   readonly clearTarget: (key: string) => void;
+  readonly setProjectDefault: (
+    projectKey: string,
+    draftKey: string | undefined,
+    target: DraftCloudTarget,
+  ) => void;
+  readonly clearProjectDefault: (projectKey: string, draftKey: string | undefined) => void;
   readonly getTarget: (key: string) => DraftCloudTarget | null;
+  readonly resolveTarget: (
+    draftKey: string,
+    projectKey: string,
+    validProviderIds: ReadonlySet<SandboxProviderId>,
+  ) => DraftCloudTarget | null;
 }
 
 export const useDraftCloudTargetStore = create<DraftCloudTargetStoreState>((set, get) => ({
   targetsByKey: {},
+  projectDefaultsByKey: loadSavedProjectCloudDefaults(),
   setTarget: (key, target) =>
     set((state) => ({
       targetsByKey: {
@@ -129,7 +200,51 @@ export const useDraftCloudTargetStore = create<DraftCloudTargetStoreState>((set,
       const { [key]: _omit, ...rest } = state.targetsByKey;
       return { targetsByKey: rest };
     }),
+  setProjectDefault: (projectKey, draftKey, target) =>
+    set((state) => {
+      const normalized: DraftCloudTarget = {
+        mode: "new",
+        providerId: target.providerId,
+        ...(target.spec ? { spec: target.spec } : {}),
+        syncLocalWork: target.syncLocalWork,
+      };
+      const nextDefaults = {
+        ...state.projectDefaultsByKey,
+        [projectKey]: normalized,
+      };
+      persistProjectCloudDefaults(nextDefaults);
+      if (draftKey && draftKey in state.targetsByKey) {
+        const { [draftKey]: _omit, ...restTargets } = state.targetsByKey;
+        return { projectDefaultsByKey: nextDefaults, targetsByKey: restTargets };
+      }
+      return { projectDefaultsByKey: nextDefaults };
+    }),
+  clearProjectDefault: (projectKey, draftKey) =>
+    set((state) => {
+      const hasDefault = projectKey in state.projectDefaultsByKey;
+      const hasDraft = Boolean(draftKey && draftKey in state.targetsByKey);
+      if (!hasDefault && !hasDraft) return state;
+      let nextDefaults = state.projectDefaultsByKey;
+      if (hasDefault) {
+        const { [projectKey]: _omitDefault, ...restDefaults } = state.projectDefaultsByKey;
+        nextDefaults = restDefaults;
+        persistProjectCloudDefaults(nextDefaults);
+      }
+      let nextTargets = state.targetsByKey;
+      if (draftKey && hasDraft) {
+        const { [draftKey]: _omitDraft, ...restTargets } = state.targetsByKey;
+        nextTargets = restTargets;
+      }
+      return { projectDefaultsByKey: nextDefaults, targetsByKey: nextTargets };
+    }),
   getTarget: (key) => get().targetsByKey[key] ?? null,
+  resolveTarget: (draftKey, projectKey, validProviderIds) => {
+    const state = get();
+    const candidate =
+      state.targetsByKey[draftKey] ?? state.projectDefaultsByKey[projectKey] ?? null;
+    if (!candidate || !validProviderIds.has(candidate.providerId)) return null;
+    return candidate;
+  },
 }));
 
 export function isSleepingManagedSandboxStatus(status: ManagedSandbox["status"]): boolean {

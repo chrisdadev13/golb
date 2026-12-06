@@ -15,6 +15,7 @@ import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
 import { useNavigate } from "@tanstack/react-router";
 import {
+  ChevronDownIcon,
   CloudIcon,
   FolderGit2Icon,
   LayersIcon,
@@ -29,6 +30,7 @@ import { m as resolveMessage } from "../i18n/messages";
 import { useServerConfigs } from "../state/entities";
 import { useEnvironmentQuery } from "../state/query";
 import {
+  cloudProjectDefaultKey,
   formatSandboxRepoLabel,
   matchBaseSnapshotForProject,
   registerSandboxConnectionCommand,
@@ -98,11 +100,22 @@ export const BranchToolbarCloudLauncher = memo(function BranchToolbarCloudLaunch
     serverConfig?.settings.defaultSandboxProviderId ?? providers[0]?.id ?? null;
   const serverDefaultSpec = serverConfig?.settings.defaultSandboxSpec ?? DEFAULT_SANDBOX_SPEC;
 
-  const armedCloudTarget = useDraftCloudTargetStore((store) =>
+  const projectDefaultKey = cloudProjectDefaultKey(environmentId, projectId);
+  const draftCloudTarget = useDraftCloudTargetStore((store) =>
     draftTargetKey ? (store.targetsByKey[draftTargetKey] ?? null) : null,
   );
+  const projectCloudDefault = useDraftCloudTargetStore((store) =>
+    draftTargetKey ? (store.projectDefaultsByKey[projectDefaultKey] ?? null) : null,
+  );
+  const rawArmedCloudTarget = draftCloudTarget ?? projectCloudDefault;
+  const armedCloudTarget =
+    rawArmedCloudTarget && providers.some((entry) => entry.id === rawArmedCloudTarget.providerId)
+      ? rawArmedCloudTarget
+      : null;
   const setDraftCloudTarget = useDraftCloudTargetStore((store) => store.setTarget);
   const clearDraftCloudTarget = useDraftCloudTargetStore((store) => store.clearTarget);
+  const setProjectCloudDefault = useDraftCloudTargetStore((store) => store.setProjectDefault);
+  const clearProjectCloudDefault = useDraftCloudTargetStore((store) => store.clearProjectDefault);
 
   const [open, setOpen] = useState(false);
   const [selectedProviderId, setSelectedProviderId] = useState<SandboxProviderId | null>(null);
@@ -186,14 +199,18 @@ export const BranchToolbarCloudLauncher = memo(function BranchToolbarCloudLaunch
 
   const armNewCloudMachine = (overrides?: {
     readonly providerId?: SandboxProviderId;
-    readonly spec?: SandboxSpec;
+    readonly spec?: SandboxSpec | null;
     readonly syncLocalWork?: boolean;
   }) => {
     if (!draftTargetKey || !activeProvider) return;
-    setDraftCloudTarget(draftTargetKey, {
+    const customSpec =
+      overrides && "spec" in overrides
+        ? (overrides.spec ?? undefined)
+        : (specOverride ?? (armedCloudTarget?.mode === "new" ? armedCloudTarget.spec : undefined));
+    setProjectCloudDefault(projectDefaultKey, draftTargetKey, {
       mode: "new",
       providerId: overrides?.providerId ?? activeProvider.id,
-      spec: overrides?.spec ?? effectiveSpec,
+      ...(customSpec ? { spec: customSpec } : {}),
       syncLocalWork: overrides?.syncLocalWork ?? effectiveSyncLocalWork,
     });
   };
@@ -240,10 +257,20 @@ export const BranchToolbarCloudLauncher = memo(function BranchToolbarCloudLaunch
       return;
     }
     if (result._tag === "Success") {
-      if (draftTargetKey) clearDraftCloudTarget(draftTargetKey);
       if (result.value.connection) {
+        if (draftTargetKey) clearDraftCloudTarget(draftTargetKey);
         await registerConnection(result.value.connection);
         onEnvironmentChange?.(result.value.connection.environmentId);
+      } else if (result.value.sandbox.errorMessage) {
+        toastManager.add({
+          type: "error",
+          title: gt`Could not launch cloud machine`,
+          description: result.value.sandbox.errorMessage,
+        });
+        refresh();
+        return;
+      } else if (draftTargetKey) {
+        clearDraftCloudTarget(draftTargetKey);
       }
       toastManager.add({
         type: "success",
@@ -306,10 +333,20 @@ export const BranchToolbarCloudLauncher = memo(function BranchToolbarCloudLaunch
       return;
     }
     if (result._tag === "Success") {
-      if (draftTargetKey) clearDraftCloudTarget(draftTargetKey);
       if (result.value.connection) {
+        if (draftTargetKey) clearDraftCloudTarget(draftTargetKey);
         await registerConnection(result.value.connection);
         onEnvironmentChange?.(result.value.connection.environmentId);
+      } else if (result.value.sandbox.errorMessage) {
+        toastManager.add({
+          type: "error",
+          title: gt`Could not wake cloud machine`,
+          description: result.value.sandbox.errorMessage,
+        });
+        refresh();
+        return;
+      } else if (draftTargetKey) {
+        clearDraftCloudTarget(draftTargetKey);
       }
       refresh();
       setOpen(false);
@@ -330,40 +367,92 @@ export const BranchToolbarCloudLauncher = memo(function BranchToolbarCloudLaunch
       ? gt`Launch on ${{ provider: activeProvider.label }} (${{ vcpus: resolvedSpec.vcpus }} vCPU)`
       : gt`Configure cloud machines`;
 
+  const canQuickToggle = Boolean(draftTargetKey && activeProvider);
+  const pillContent = (
+    <>
+      <CloudIcon className={isArmed ? "size-3 text-info-foreground" : "size-3"} />
+      <ComposerContextLabel>
+        {isArmed ? (
+          armedCloudTarget.mode === "existing" ? (
+            <T>
+              Cloud · <Var>{armedCloudTarget.existingLabel ?? "existing"}</Var>
+            </T>
+          ) : (
+            <T>
+              Cloud · <Var>{resolvedSpec.vcpus}</Var> vCPU
+            </T>
+          )
+        ) : (
+          <T>Cloud</T>
+        )}
+      </ComposerContextLabel>
+    </>
+  );
+
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <SharedTooltipTrigger
-        render={
-          <PopoverTrigger
+      {canQuickToggle ? (
+        <span className="inline-flex shrink-0 items-center" data-composer-context-control>
+          <SharedTooltipTrigger
             render={
               <ComposerControl
                 size="xs"
+                className="rounded-r-none pr-1"
                 aria-label={gt`Cloud machine`}
                 aria-pressed={isArmed}
-                data-composer-context-control
+                onClick={() => {
+                  if (isArmed) {
+                    clearProjectCloudDefault(projectDefaultKey, draftTargetKey);
+                  } else {
+                    armNewCloudMachine();
+                  }
+                }}
               />
             }
-          />
-        }
-        label={triggerLabel}
-      >
-        <CloudIcon className={isArmed ? "size-3 text-info-foreground" : "size-3"} />
-        <ComposerContextLabel>
-          {isArmed ? (
-            armedCloudTarget.mode === "existing" ? (
-              <T>
-                Cloud · <Var>{armedCloudTarget.existingLabel ?? "existing"}</Var>
-              </T>
-            ) : (
-              <T>
-                Cloud · <Var>{resolvedSpec.vcpus}</Var> vCPU
-              </T>
-            )
-          ) : (
-            <T>Cloud</T>
-          )}
-        </ComposerContextLabel>
-      </SharedTooltipTrigger>
+            label={triggerLabel}
+          >
+            {pillContent}
+          </SharedTooltipTrigger>
+          <SharedTooltipTrigger
+            render={
+              <PopoverTrigger
+                render={
+                  <ComposerControl
+                    size="xs"
+                    className="rounded-l-none px-1"
+                    aria-label={gt`Configure cloud machines`}
+                    aria-pressed={isArmed}
+                  />
+                }
+              />
+            }
+            label={gt`Configure cloud machines`}
+          >
+            <ChevronDownIcon
+              aria-hidden="true"
+              className="size-3 shrink-0 text-muted-foreground/55"
+            />
+          </SharedTooltipTrigger>
+        </span>
+      ) : (
+        <SharedTooltipTrigger
+          render={
+            <PopoverTrigger
+              render={
+                <ComposerControl
+                  size="xs"
+                  aria-label={gt`Cloud machine`}
+                  aria-pressed={isArmed}
+                  data-composer-context-control
+                />
+              }
+            />
+          }
+          label={triggerLabel}
+        >
+          {pillContent}
+        </SharedTooltipTrigger>
+      )}
 
       <PopoverPopup
         align="start"
@@ -388,7 +477,7 @@ export const BranchToolbarCloudLauncher = memo(function BranchToolbarCloudLaunch
                   size="xs"
                   variant="ghost"
                   onClick={() => {
-                    clearDraftCloudTarget(draftTargetKey);
+                    clearProjectCloudDefault(projectDefaultKey, draftTargetKey);
                   }}
                 >
                   <XIcon className="size-3" />
@@ -429,10 +518,9 @@ export const BranchToolbarCloudLauncher = memo(function BranchToolbarCloudLaunch
                     const nextId = value as SandboxProviderId;
                     setSelectedProviderId(nextId);
                     const nextProvider = providers.find((entry) => entry.id === nextId);
-                    const nextSpec = nextProvider?.defaultSpec ?? effectiveSpec;
-                    if (nextProvider) setSpecOverride(nextSpec);
+                    setSpecOverride(null);
                     if (isArmed && nextProvider) {
-                      armNewCloudMachine({ providerId: nextId, spec: nextSpec });
+                      armNewCloudMachine({ providerId: nextId, spec: null });
                     }
                   }}
                   items={providerItems}
@@ -596,7 +684,7 @@ export const BranchToolbarCloudLauncher = memo(function BranchToolbarCloudLaunch
                     disabled={!activeProvider}
                     onClick={() => {
                       if (isArmed) {
-                        clearDraftCloudTarget(draftTargetKey);
+                        clearProjectCloudDefault(projectDefaultKey, draftTargetKey);
                       } else {
                         armNewCloudMachine();
                         setOpen(false);

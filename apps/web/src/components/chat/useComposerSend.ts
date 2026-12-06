@@ -107,6 +107,7 @@ import {
 } from "../../lib/composerContextRecords";
 import { environmentServerConfigsAtom, serverEnvironment } from "../../state/server";
 import {
+  cloudProjectDefaultKey,
   ensureSandboxProjectReady,
   findManagedSandboxForEnvironment,
   isSleepingManagedSandboxStatus,
@@ -599,6 +600,16 @@ export function useComposerSend(input: ComposerSendInput) {
           if (resumed._tag === "Success") {
             if (resumed.value.connection) {
               await registerSandboxConnection(resumed.value.connection);
+            } else if (resumed.value.sandbox.errorMessage) {
+              sendInFlightRef.current = false;
+              toastManager.add(
+                stackedThreadToast({
+                  type: "error",
+                  title: m(msg("Could not wake cloud machine")),
+                  description: resumed.value.sandbox.errorMessage,
+                }),
+              );
+              return;
             }
             wokeSleepingSandbox = await waitForSandboxEnvironmentConnected(environmentId, 30_000);
           } else {
@@ -1094,9 +1105,21 @@ export function useComposerSend(input: ComposerSendInput) {
     } = sendSnapshot;
 
     const draftCloudTargetKey = composerTargetKey(composerDraftTarget);
-    const armedCloudTarget = isLocalDraftThread
-      ? useDraftCloudTargetStore.getState().getTarget(draftCloudTargetKey)
-      : null;
+    const hostServerConfig = readEnvironmentPresentation(environmentId)?.serverConfig ?? null;
+    const validSandboxProviderIds =
+      hostServerConfig?.environment.capabilities.cloudSandboxes === true
+        ? new Set(hostServerConfig.settings.sandboxProviders.map((entry) => entry.id))
+        : null;
+    const armedCloudTarget =
+      isLocalDraftThread && validSandboxProviderIds !== null
+        ? useDraftCloudTargetStore
+            .getState()
+            .resolveTarget(
+              draftCloudTargetKey,
+              cloudProjectDefaultKey(environmentId, activeProject.id),
+              validSandboxProviderIds,
+            )
+        : null;
     if (isLocalDraftThread && armedCloudTarget !== null) {
       const cloudMessageId = newMessageId();
       const cloudCreatedAt = new Date().toISOString();
@@ -1163,6 +1186,8 @@ export function useComposerSend(input: ComposerSendInput) {
             if (resumed.value.connection) {
               await registerSandboxConnection(resumed.value.connection);
               remoteEnvironmentId = resumed.value.connection.environmentId;
+            } else if (resumed.value.sandbox.errorMessage) {
+              cloudFailureMessage = resumed.value.sandbox.errorMessage;
             } else {
               remoteEnvironmentId = resumed.value.sandbox.environmentId;
             }
@@ -1179,7 +1204,7 @@ export function useComposerSend(input: ComposerSendInput) {
             ...(repoUrl ? { repoUrl } : {}),
             ...(activeThreadBranch ? { branch: activeThreadBranch } : {}),
             threadId: threadIdForSend,
-            spec: armedCloudTarget.spec,
+            ...(armedCloudTarget.spec ? { spec: armedCloudTarget.spec } : {}),
             ...(armedCloudTarget.syncLocalWork && isGitRepo
               ? {
                   sourceCwd: activeThread.worktreePath ?? activeProject.workspaceRoot,
@@ -1198,9 +1223,9 @@ export function useComposerSend(input: ComposerSendInput) {
           await registerSandboxConnection(created.value.connection);
           remoteEnvironmentId = created.value.connection.environmentId;
         } else {
-          cloudFailureMessage = m(
-            msg("Cloud machine started, but did not return live auto-pairing credentials."),
-          );
+          cloudFailureMessage =
+            created.value.sandbox.errorMessage ??
+            m(msg("Cloud machine started, but did not return live auto-pairing credentials."));
         }
       }
 
