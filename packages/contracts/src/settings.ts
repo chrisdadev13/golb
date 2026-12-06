@@ -296,6 +296,62 @@ export const NotificationMode = Schema.Literals([
 ]);
 export type NotificationMode = typeof NotificationMode.Type;
 
+export const NotificationSoundId = Schema.Literals([
+  "none",
+  "staplebops-01",
+  "staplebops-02",
+  "staplebops-03",
+  "staplebops-04",
+  "staplebops-05",
+  "staplebops-06",
+  "staplebops-07",
+  "bip-bop-01",
+  "bip-bop-02",
+  "bip-bop-03",
+  "bip-bop-04",
+  "bip-bop-05",
+  "bip-bop-06",
+  "bip-bop-07",
+  "bip-bop-08",
+  "bip-bop-09",
+  "bip-bop-10",
+  "alert-01",
+  "alert-02",
+  "alert-03",
+  "alert-04",
+  "alert-05",
+  "alert-06",
+  "alert-07",
+  "alert-08",
+  "alert-09",
+  "alert-10",
+  "yup-01",
+  "yup-02",
+  "yup-03",
+  "yup-04",
+  "yup-05",
+  "yup-06",
+  "nope-01",
+  "nope-02",
+  "nope-03",
+  "nope-04",
+  "nope-05",
+  "nope-06",
+  "nope-07",
+  "nope-08",
+  "nope-09",
+  "nope-10",
+  "nope-11",
+  "nope-12",
+  "t3-completion",
+  "t3-input",
+]);
+export type NotificationSoundId = typeof NotificationSoundId.Type;
+
+export const DEFAULT_NOTIFICATION_COMPLETION_SOUND: NotificationSoundId = "staplebops-01";
+export const DEFAULT_NOTIFICATION_INPUT_SOUND: NotificationSoundId = "staplebops-02";
+export const DEFAULT_NOTIFICATION_ERROR_SOUND: NotificationSoundId = "nope-03";
+
 export const QuitConfirmationMode = Schema.Literals(["direct", "hold", "double-click"]);
 export type QuitConfirmationMode = typeof QuitConfirmationMode.Type;
 const DEFAULT_QUIT_CONFIRMATION_MODE: QuitConfirmationMode = "hold";
@@ -440,6 +496,15 @@ export type VoiceTranscriptionDestination = typeof VoiceTranscriptionDestination
 export const ClientSettingsSchema = Schema.Struct({
   notificationMode: NotificationMode.pipe(
     Schema.withDecodingDefault(Effect.succeed("off" as const)),
+  ),
+  notificationCompletionSound: NotificationSoundId.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_NOTIFICATION_COMPLETION_SOUND)),
+  ),
+  notificationInputSound: NotificationSoundId.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_NOTIFICATION_INPUT_SOUND)),
+  ),
+  notificationErrorSound: NotificationSoundId.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_NOTIFICATION_ERROR_SOUND)),
   ),
   inAppNotificationsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   diffColorScheme: DiffColorScheme.pipe(
@@ -2228,6 +2293,9 @@ export function requiredScopesForProjectMutation(
 
 export const ClientSettingsPatch = Schema.Struct({
   notificationMode: Schema.optionalKey(NotificationMode),
+  notificationCompletionSound: Schema.optionalKey(NotificationSoundId),
+  notificationInputSound: Schema.optionalKey(NotificationSoundId),
+  notificationErrorSound: Schema.optionalKey(NotificationSoundId),
   inAppNotificationsEnabled: Schema.optionalKey(Schema.Boolean),
   diffColorScheme: Schema.optionalKey(DiffColorScheme),
   chatWidth: Schema.optionalKey(ChatWidth),

@@ -35,6 +35,13 @@
       "noticeFile": "apps/web/src/components/files/office/LICENSE.opencode"
     },
     {
+      "name": "opencode notification sounds",
+      "bundles": ["assets", "desktop", "web"],
+      "license": "MIT",
+      "sourceUrl": "https://github.com/anomalyco/opencode",
+      "noticeFile": "apps/web/src/assets/notification-sounds/LICENSE.opencode"
+    },
+    {
       "bundles": ["desktop", "web"],
       "license": "MIT",
       "name": "Ionic keyboard assist",

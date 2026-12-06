@@ -110,10 +110,15 @@ function watchGuideRun(
         },
       });
     };
-    const mode = getClientSettings().notificationMode;
+    const {
+      notificationMode: mode,
+      notificationCompletionSound,
+      notificationErrorSound,
+    } = getClientSettings();
     if (hasNotificationSound(mode)) {
-      void playNotificationSound(failure === null ? "completion" : "input", () =>
-        hasNotificationSound(getClientSettings().notificationMode),
+      void playNotificationSound(
+        failure === null ? notificationCompletionSound : notificationErrorSound,
+        () => hasNotificationSound(getClientSettings().notificationMode),
       );
     }
     if (looking) {

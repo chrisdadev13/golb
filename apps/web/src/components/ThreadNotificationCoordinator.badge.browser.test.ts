@@ -75,6 +75,9 @@ vi.mock(import("../hooks/useSettings"), async (original) => ({
   }) as never,
   getClientSettings: (() => ({
     notificationMode: state.mode,
+    notificationCompletionSound: "staplebops-01",
+    notificationInputSound: "staplebops-02",
+    notificationErrorSound: "nope-03",
     inAppNotificationsEnabled: state.inApp,
   })) as never,
 }));

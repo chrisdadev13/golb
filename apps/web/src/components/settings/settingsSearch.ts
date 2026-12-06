@@ -926,7 +926,34 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "thread-notifications",
     title: msg("Thread notifications"),
     to: "/settings/general",
-    searchTerms: [msg("notification sound alert completion input approval desktop")],
+    searchTerms: [
+      msg("notification sound chime audio alert completion input approval desktop opencode"),
+    ],
+  },
+  {
+    id: "notification-completion-sound",
+    title: msg("Completion sound"),
+    to: "/settings/general",
+    targetId: "thread-notifications",
+    searchTerms: [
+      msg("notification chime audio alert finished done opencode staplebops bip-bop yup"),
+    ],
+  },
+  {
+    id: "notification-input-sound",
+    title: msg("Input and approval sound"),
+    to: "/settings/general",
+    targetId: "thread-notifications",
+    searchTerms: [
+      msg("notification chime audio alert question permission opencode staplebops bip-bop"),
+    ],
+  },
+  {
+    id: "notification-error-sound",
+    title: msg("Error sound"),
+    to: "/settings/general",
+    targetId: "thread-notifications",
+    searchTerms: [msg("notification chime audio alert failure failed opencode nope")],
   },
   {
     id: "in-app-notifications",
