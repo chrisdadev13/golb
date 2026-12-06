@@ -4646,8 +4646,7 @@ export default function ChatView(props: ChatViewProps) {
       />
     </div>
   );
-  const hideChatHeader =
-    isDraftHeroState && !rightPanelOpen && rightPanelState.surfaces.length === 0;
+  const hideChatHeader = isDraftHeroState && !rightPanelOpen;
   return (
     <FileMetadataThreadProvider
       threadRef={activeThreadRef}
