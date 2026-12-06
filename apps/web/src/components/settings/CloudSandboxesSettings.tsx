@@ -775,8 +775,7 @@ export function CloudSandboxesSettings() {
                     <span className="text-xs text-muted-foreground">
                       <T>
                         <Var>{resolved.vcpus}</Var> vCPU ·{" "}
-                        <Var>{Math.round(resolved.memoryMb / 1024)}</Var> GB RAM · max{" "}
-                        <Var>{provider.maxConcurrentSandboxes}</Var> active
+                        <Var>{Math.round(resolved.memoryMb / 1024)}</Var> GB RAM
                       </T>
                     </span>
                   </div>

@@ -367,11 +367,20 @@ describe("RelaySandboxControlPlane HTTP API", () => {
         expect(bootstrapCmd.command).toContain("--host 127.0.0.1");
         expect(bootstrapCmd.command).toContain("t3 up --connect --no-lan");
 
-        // 7. Concurrency cap of 1 returns 409 Conflict
-        const capRes = yield* req("POST", "/v1/client/sandboxes", "clerk-user-1", {
-          label: "Over cap",
+        // 7. Creating additional active sandboxes is not artificially capped
+        const secondRes = yield* req("POST", "/v1/client/sandboxes", "clerk-user-1", {
+          label: "Second box",
         });
-        expect(capRes.status).toBe(409);
+        expect(secondRes.status).toBe(200);
+        const secondCreated = (yield* Effect.promise(() => secondRes.json())) as {
+          sandbox: ManagedSandbox;
+        };
+        const secondDestroy = yield* req(
+          "DELETE",
+          `/v1/client/sandboxes/${secondCreated.sandbox.sandboxId}`,
+          "clerk-user-1",
+        );
+        expect(secondDestroy.status).toBe(200);
 
         // 8. Cross-user isolation: user_2 cannot list or pause user_1's sandbox
         const user2List = yield* req("GET", "/v1/client/sandboxes", "clerk-user-2");
