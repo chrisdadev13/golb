@@ -29,6 +29,7 @@ import { environmentPresentations } from "./presentation";
 import { environmentProjects, projectEnvironment } from "./projects";
 import { useEnvironmentQuery } from "./query";
 import { environmentServerConfigsAtom, serverEnvironment } from "./server";
+import { environmentSession } from "./session";
 import { environmentShell } from "./shell";
 import { waitForAtomValue } from "./waitForAtomValue";
 
@@ -140,12 +141,24 @@ export async function waitForSandboxEnvironmentConnected(
   environmentId: EnvironmentId,
   timeoutMs = 30_000,
 ): Promise<boolean> {
-  return waitForAtomValue({
+  const deadline = Date.now() + timeoutMs;
+  const connected = await waitForAtomValue({
     registry: appAtomRegistry,
     atom: environmentPresentations.presentationAtom(environmentId),
     predicate: (presentation) =>
       presentation?.connection.phase === "connected" && presentation.serverConfig !== null,
     timeoutMs,
+  });
+  if (!connected) return false;
+
+  // Orchestration mutations check cached session scopes synchronously; ensure session state
+  // has loaded before returning so freshly paired sandboxes are not rejected as unauthorized.
+  const remainingMs = Math.max(0, deadline - Date.now());
+  return waitForAtomValue({
+    registry: appAtomRegistry,
+    atom: environmentSession.sessionStateAtom(environmentId),
+    predicate: (result) => result._tag === "Success",
+    timeoutMs: remainingMs,
   });
 }
 
