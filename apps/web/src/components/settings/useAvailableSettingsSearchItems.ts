@@ -2,7 +2,7 @@ import { useMessages } from "gt-react";
 import { hasFeatureFlag } from "@t3tools/client-runtime/state/server";
 import { AuthEnvironmentMaintainScope } from "@t3tools/contracts";
 
-import { usePrimaryCloudLinkState } from "~/cloud/cloudLinkState";
+import { useCloudLinkState } from "~/cloud/cloudLinkState";
 import { hasCloudPublicConfig } from "~/cloud/publicConfig";
 import { isElectron } from "~/env";
 import { isLocalEnvironmentDisabled } from "~/localEnvironment";
@@ -16,7 +16,10 @@ import { isProviderSettingsEnvironmentAvailable } from "./ProviderSettingsPanel.
 import {
   filterAvailableSettingsSearchItems,
   getThreadAutoSettlementSearchAvailability,
+  type SettingsSearchItem,
 } from "./settingsSearch";
+
+const EMPTY_SETTINGS_SEARCH_ITEMS: ReadonlyArray<SettingsSearchItem> = [];
 
 /** Any environment whose server enables secret providers; gates the Secrets page, nav and search. */
 export function useHasSecretProvidersEnvironment() {
@@ -34,8 +37,22 @@ export function useHasMcpGatewayEnvironment() {
   );
 }
 
-export function useAvailableSettingsSearchItems() {
+export function useAvailableSettingsSearchItems(enabled = true) {
   const { environments } = useEnvironments();
+  const hasSecretProvidersEnvironment = useHasSecretProvidersEnvironment();
+  const hasMcpGatewayEnvironment = useHasMcpGatewayEnvironment();
+  const primaryEnvironmentId = usePrimaryEnvironmentId();
+  const canMaintain = useEnvironmentScope(primaryEnvironmentId, AuthEnvironmentMaintainScope);
+  const peerLinkHosts = usePeerLinkHosts();
+  const cloudLinkState = useCloudLinkState(enabled ? primaryEnvironmentId : null).data;
+  const localEnvironmentDisabled = isLocalEnvironmentDisabled() === true;
+  const canManageLocalBackend = !localEnvironmentDisabled && canMaintain;
+  const desktopWsl = useEnvironmentQuery(
+    enabled && isElectron && canManageLocalBackend ? desktopWslStateAtom : null,
+    useMessages(),
+  );
+  if (!enabled) return EMPTY_SETTINGS_SEARCH_ITEMS;
+
   // Explicit booleans keep flags out of the filter cache so environment updates do not rebuild the list.
   const hasEnvironment =
     environments.some((environment) => environment.serverConfig !== null) === true;
@@ -65,24 +82,13 @@ export function useAvailableSettingsSearchItems() {
         environment.serverConfig !== null &&
         environment.serverConfig.managedPolicy?.limits?.providers?.allowedDrivers === undefined,
     ) === true;
-  const hasSecretProvidersEnvironment = useHasSecretProvidersEnvironment();
-  const hasMcpGatewayEnvironment = useHasMcpGatewayEnvironment();
   const hasThreadAutoSettlement =
     getThreadAutoSettlementSearchAvailability(environments).eligibleEnvironmentIds.length > 0;
-  const primaryEnvironmentId = usePrimaryEnvironmentId();
-  const canMaintain = useEnvironmentScope(primaryEnvironmentId, AuthEnvironmentMaintainScope);
-  const hasPeerLinkHost = usePeerLinkHosts().length > 0;
-  const cloudLinkState = usePrimaryCloudLinkState().data;
+  const hasPeerLinkHost = peerLinkHosts.length > 0;
   // Same fallback as the Connections row: older servers imply a tunnel from `linked`.
   const managedTunnelActive =
     cloudLinkState?.linkRevoked !== true &&
     (cloudLinkState?.managedTunnelActive ?? cloudLinkState?.linked ?? false) === true;
-  const localEnvironmentDisabled = isLocalEnvironmentDisabled() === true;
-  const canManageLocalBackend = !localEnvironmentDisabled && canMaintain;
-  const desktopWsl = useEnvironmentQuery(
-    isElectron && canManageLocalBackend ? desktopWslStateAtom : null,
-    useMessages(),
-  );
   const cloudPublicConfig = hasCloudPublicConfig() === true;
   const wslSettingsRowVisible =
     isWslSettingsRowVisible({ state: desktopWsl.data, error: desktopWsl.error }) === true;
