@@ -325,7 +325,7 @@ export function SourceControlWritingSettingsSection() {
         settingKeys={["reviewGuidesEnabled"]}
         mixed={mixedReviewGuidesEnabled}
         {...setting("review-guides")}
-        description={gt`Add a Guide tab to pull requests. An agent explains the changes and points out decisions that need review.`}
+        description={gt`Show the on-demand Review Guide on pull requests. An agent explains the changes in reading order and points out decisions that need review.`}
         control={
           <Switch
             mixed={mixedReviewGuidesEnabled}

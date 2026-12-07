@@ -11579,9 +11579,9 @@
   "204167c06dc9fb6e": "状态",
   "bc6cbf9d0a6b0fb3": "没有匹配筛选条件的文件。",
   "ed8641f5acb095e1": "没有更改的文件。",
-  "0baa2032708a5921": "added",
-  "78e5396df8d1c1d8": "deleted",
-  "82ca6d43a32dd529": "renamed",
+  "f28eaa3dadf0287b": "Added",
+  "eee2821a20724526": "Deleted",
+  "78d81f1039b99e11": "Renamed",
   "7e23a7462deca63c": "已删除",
   "9aea542ec6a53fc9": "已添加",
   "3f2254956e8df58c": "显示 Mermaid 源码",
@@ -13040,6 +13040,14 @@
   "7629a52e715e3b44": "添加到审查",
   "fd84d6dcf86af841": "添加给智能体",
   "408c4ecef68c639d": "全部提交",
+  "3ce8b82c2613dea2": "Show all commits",
+  "b220feac2662ad6e": "已查看",
+  "ca67d4891e3a5259": "无法读取你的勾选",
+  "0e7b7ed3ae845fce": "此计数只涵盖改动的一部分",
+  "c9ad21889a59a7f5": "此差异的一部分未显示",
+  "8a52f98a7c002b34": "请基于完整改动添加行内评论",
+  "8feccf43a794f3cc": "Switch to stacked diff",
+  "d71663797b594af3": "Switch to split diff",
   "4adc3cf341942f27": [
     [
       "count",
@@ -13050,12 +13058,7 @@
     ]
   ],
   "f192df1431dc553d": ["已在 ", ["app"], " 中查看"],
-  "b220feac2662ad6e": "已查看",
   "5ed25b84783d8069": "这些勾选保存在此处，而非托管平台",
-  "ca67d4891e3a5259": "无法读取你的勾选",
-  "0e7b7ed3ae845fce": "此计数只涵盖改动的一部分",
-  "c9ad21889a59a7f5": "此差异的一部分未显示",
-  "8a52f98a7c002b34": "请基于完整改动添加行内评论",
   "e6aa7d6cb8c10fb1": [
     "正在加载 ",
     [
@@ -13119,8 +13122,6 @@
   "d4ccbc96f4d05950": "有更新",
   "6594b013f63d2a3a": "已查看",
   "687f81dd084a5ab0": "此差异的剩余部分无法加载。",
-  "cf44cf4e3479ea7a": "全部提交",
-  "d27b1db7f856ec3a": "此托管平台不保存你已阅读哪些文件的共享记录，因此这些勾选由当前环境保存。它们会在此环境关联的各应用之间同步，但托管平台自带的网页界面不会显示。",
   "25d20be14de81560": [
     "下方的复选框显示上次读取的状态；如果尚未读取过，则为空。",
     {
@@ -13132,6 +13133,10 @@
   "d01be46a5dda7091": "托管平台未提供此差异的一部分：二进制文件，或体积过大无法内联显示的改动。",
   "0af8911d9ea884e3": "评论会锚定到整个改动，请切换到“全部提交”再写评论。",
   "41997756eb5309f0": "差异选项",
+  "b0124aad73ba648f": "Expand all files",
+  "a6c3949f3155240a": "Collapse all files",
+  "cf44cf4e3479ea7a": "全部提交",
+  "d27b1db7f856ec3a": "此托管平台不保存你已阅读哪些文件的共享记录，因此这些勾选由当前环境保存。它们会在此环境关联的各应用之间同步，但托管平台自带的网页界面不会显示。",
   "cc988b75573bfe24": "堆叠",
   "1ca9279177fc7377": "并排",
   "17767b6a57f72117": [
@@ -13162,6 +13167,31 @@
   "6d4506b6f3c8fade": "评论并重新打开",
   "aaa212f81aa6483f": "正在发表…",
   "c79b18d50cc65904": "评论并关闭",
+  "105692901fd804b5": "Clipboard API is unavailable while copying commit SHA.",
+  "6073fdce618424d0": "Failed to copy commit SHA to the clipboard.",
+  "04e228d8ab05eeb2": "Failed to copy commit SHA",
+  "7c6198fdd5ff505a": "未命名提交",
+  "ffc2e006b3a55ff1": ["Copy commit SHA ", ["sha"]],
+  "778c5822d3b464ca": ["Copy ", ["sha"]],
+  "e17835a202646fa7": ["Inspect diff for ", ["sha"]],
+  "04e0672675b1cdce": "View commit diff",
+  "f0ce9756071343c6": "No commits reported for this pull request.",
+  "40dec5ea30382bf5": [
+    "Filtering changes to commit",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    "."
+  ],
+  "437717f2aa73631f": "Show all commits",
+  "4842a70a611cde2a": "当前",
+  "cace44c25b2529ad": "Filtered",
   "446f0c6ecafe2aef": [
     [
       "count",
@@ -13452,9 +13482,13 @@
   ],
   "becf3e34a74397c7": "无法检查堆叠归属",
   "6b9d2b7e175ebfa0": "正在检查堆叠归属…",
+  "bd7741a66131b68b": "Review view mode",
   "cfed8e1691896c65": "返回到此会话的 PR",
-  "075ad220eb580407": "Hide overview sidebar",
-  "fb1d4e9d664fd370": "Show overview sidebar",
+  "1336fff01139801d": "Jump to discussion",
+  "d7b483541f54da18": "Discussion",
+  "3e8600bbd366d3b6": "复制链接",
+  "f5f471958d16c989": "Hide review navigator",
+  "ff281e70aca0434d": "Show review navigator",
   "d37a348d26551bcc": [
     "收起 ",
     [
@@ -13468,39 +13502,6 @@
     ],
     " 面板"
   ],
-  "667f273235506833": "评论不可用",
-  "3300abccca3cab30": [
-    [
-      "count",
-      "plural",
-      {
-        "other": [["formatted"], " 条评论"]
-      }
-    ]
-  ],
-  "6b51a7f49ba4aec0": "提交不可用",
-  "c5a7e552ba583177": [
-    [
-      "count",
-      "plural",
-      {
-        "other": [["formatted"], " 个提交"]
-      }
-    ]
-  ],
-  "a8d94a4c87b65d96": [
-    [
-      "count",
-      "plural",
-      {
-        "other": [["formatted"], " 个批准"]
-      }
-    ]
-  ],
-  "832f247e367dae53": "先显示最早的动态",
-  "97c62fbe95afd1cf": "先显示最新的动态",
-  "d17f0d32825215a6": "最新在前",
-  "fec209115d4b4c5c": "最早在前",
   "a6881a37378baf12": ["有新的提交被推送。合并或评审仍针对 ", ["sha"], "。"],
   "1643933e3ad3ea2c": "加载新提交",
   "23858658171de9af": [
@@ -13530,8 +13531,10 @@
     ],
     "，或此账户无法查看它。"
   ],
+  "9ca02586cdbe1946": "Guided",
   "2b55951478b71805": "返回到 PR",
   "6d2ebc126fb570a9": "重试查询堆叠",
+  "0e7537ec932620d0": "Guided Walkthrough",
   "ed94b223bff0eb75": "技术详情",
   "9e3dc1ceb802ad3d": "正在加载 PR",
   "48cc5f346d634d9b": [
@@ -13580,6 +13583,48 @@
   "17d60a07476eb42f": "审查者",
   "787b24088356523a": "Thread",
   "b753e30408763c5b": "Issue",
+  "842ced6f4ffb6e4f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " stop"],
+        "other": [["count"], " stops"]
+      }
+    ]
+  ],
+  "3d645f0aa6a3210d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " decision"],
+        "other": [["count"], " decisions"]
+      }
+    ]
+  ],
+  "baab50e5a4e115ba": [["reviewed"], "/", ["total"], " read"],
+  "873719277b0702a3": "Review guides are turned off on this server.",
+  "3a95087441d4c538": "Enable in Settings",
+  "e0da17ce24e3dffd": "Guided Review: analyzing this change…",
+  "932912798355c199": "Guided Review: rewriting walkthrough…",
+  "73fd679fb56b8d8e": "Guided Review: could not generate",
+  "9ea42e3094530669": "Guided Review: walkthrough ready",
+  "19f562ddd840206d": "Guided Review: on-demand walkthrough",
+  "daafcd8343c662a4": "Outdated",
+  "2c996fa263166e67": "Reading the diff in a detached checkout. You can keep reviewing; you will be notified when it is ready.",
+  "c558f32754bdb384": "Check the review guide model or prompt instructions in Settings → Source control & issues.",
+  "79c3d1fd2f8b1045": "Written before the latest push. Rewrite it to cover the newest commits, or keep reading the existing walkthrough.",
+  "faa9e7fa9c250ca7": "Walk through the key changes in reading order with inline code notes, tradeoffs, and full file diffs on demand.",
+  "5b17c26382509116": "Generate a step-by-step tour of this pull request in reading order, highlighting architectural decisions and tradeoffs.",
+  "7d1d804583589bea": "Guide settings",
+  "006decd1d64a45a0": "Rewrite",
+  "f1b20923096a555b": "Regenerate",
+  "75fe26f0ae06559e": "All files",
+  "fc1745c648d87517": "Resume guide",
+  "084376aa597f559b": "Start guide",
+  "912575654bd73319": "Analyzing…",
+  "82936c1b81ea9fdf": "Analyze Now",
   "6c14b6f2efbf820c": "请在“设置 → 版本控制与 issue”中检查审查导览模型。",
   "0ca61af04ea4ec60": "正在阅读改动…",
   "8ef41b4800721c82": "正在编写审查导览",
@@ -13778,6 +13823,19 @@
   "fa14a558fc13996b": "审查总结",
   "f0ca7f4a753eb8c2": "审查结论",
   "befbccd4c77e201f": "提交审查",
+  "dc9e2668cc54a655": "Review navigator",
+  "4d4dd51274505fb7": "Navigator sections",
+  "0ad6e26fba455611": "Changed files",
+  "3ac935f83cb6b6d3": "Resize review navigator",
+  "fc3031aa1fe798f2": "Guide",
+  "36c2b2a3212f7b14": "No changed files to list.",
+  "d663dbca906aec6a": "Diff unavailable for this host.",
+  "7e0d0307cd9c98ce": "Writing review guide…",
+  "7ae4d930cfac2be4": "No guide generated yet",
+  "0371688fd3213c25": "Generate an on-demand guided walkthrough to read this change in order.",
+  "2635de9515820a58": "Generate guide",
+  "e4e5eb5f522ceebe": "No commits loaded.",
+  "004b77e18ca00582": "Head",
   "520831ba9e62761f": "此仓库有访问权限的人数多于此处列出的数量。其余人员请在托管平台上查询。",
   "49c58ff64bf64d07": "此仓库有访问权限的人数多于此处列出的数量。请搜索以找到他们。",
   "15273266fbadf6cb": ["仅在已列出的人员中匹配：托管平台搜索失败。", ["error"]],
@@ -14025,6 +14083,43 @@
   "4aafe1baf113088a": "合并堆叠",
   "8fbfc09ab7f1109c": "正在加载堆叠…",
   "eced1f84abab0149": "此 pull request 已不在堆叠中。",
+  "2ba060f756badf13": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " change requested"],
+        "other": [["count"], " changes requested"]
+      }
+    ]
+  ],
+  "554ec22894c2945f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " approval"],
+        "other": [["count"], " approvals"]
+      }
+    ]
+  ],
+  "f1692ab81499a810": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " prior approval"],
+        "other": [["count"], " prior approvals"]
+      }
+    ]
+  ],
+  "9877c880aa2331ed": "No approvals yet",
+  "8d8428bc64fbf678": "Back to top",
+  "9f331280de6d2fa3": "Merge conflicts",
+  "a76a071c564dd82b": "Merged",
+  "987796c2241442d7": "Closed",
+  "a94f4f487f873c7c": "Draft",
+  "8bab2d861adc005b": "Ready to merge",
   "5a1271fb492ed596": "已评论",
   "d68811ce81b1937b": "待定",
   "bffbde386696893e": "无法保存描述",
@@ -14074,24 +14169,30 @@
     ]
   ],
   "b834492b2dc4da77": "审查已撤销",
-  "a1eaadb274d99e6f": [
-    "在托管平台上打开 ",
+  "a85b47a3f605095c": "Commits",
+  "7f15a7f06acb9bb7": [
     [
-      "term",
-      "select",
+      "count",
+      "plural",
       {
-        "cr": "change request",
-        "mr": "MR",
-        "other": "PR"
+        "other": [
+          "此对话仅部分加载。已加载 ",
+          ["count"],
+          " 条评论；请在托管平台上打开以阅读其余内容。"
+        ]
       }
-    ],
-    " #",
-    ["number"]
+    ]
   ],
-  "2efe0e04c2aa208a": "Pull request properties",
-  "63c1cf4dc81b5546": "Status",
-  "c4fbcbd61e1e6c38": "检查",
-  "e0a509b0238bae7e": "Branch",
+  "89b08e6096e07603": "唯一的评论被筛选条件隐藏了。",
+  "84ce901adefa398d": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["全部 ", ["count"], " 条评论均被筛选条件隐藏。"]
+      }
+    ]
+  ],
   "3f045546196dfa10": [
     "复制 ",
     [
@@ -14106,13 +14207,8 @@
     " 分支"
   ],
   "f02a7d2cb457ef60": "已复制分支名称",
-  "71bd2e95345758b0": "审查者",
-  "615997c970aaf55c": "Add reviewers",
-  "c250e7baa84197cf": "Add labels",
-  "a4bf65132867ca43": "Thread",
-  "1684df36b91fda09": "New thread with PR",
-  "e2d55286b704a4ee": "Issue",
   "8e6a283c3d7f715c": ["Stack ", ["position"], "/", ["total"]],
+  "5aaa582b5d193060": "Pull request context",
   "cc01216ec16e1229": [
     [
       "term",
@@ -14137,49 +14233,40 @@
       }
     ]
   ],
-  "ae0075274e8eb1dd": "Stack",
-  "2d73953823ca7484": [["position"], " of ", ["total"]],
-  "f7551c16659295e4": ["评论（", ["count"], "）"],
   "d2c79b84220983ed": "筛选评论",
   "9ba436dab2b1d109": "筛选",
   "2807ec63d88fcb0e": "先显示最早的评论",
   "1d1fb81999dc9b6b": "先显示最新的评论",
-  "7f15a7f06acb9bb7": [
+  "d17f0d32825215a6": "最新在前",
+  "fec209115d4b4c5c": "最早在前",
+  "08ccce1a7f46af19": "Timeline",
+  "a1eaadb274d99e6f": [
+    "在托管平台上打开 ",
     [
-      "count",
-      "plural",
+      "term",
+      "select",
       {
-        "other": [
-          "此对话仅部分加载。已加载 ",
-          ["count"],
-          " 条评论；请在托管平台上打开以阅读其余内容。"
-        ]
+        "cr": "change request",
+        "mr": "MR",
+        "other": "PR"
       }
-    ]
+    ],
+    " #",
+    ["number"]
   ],
-  "89b08e6096e07603": "唯一的评论被筛选条件隐藏了。",
-  "84ce901adefa398d": [
-    [
-      "count",
-      "plural",
-      {
-        "other": ["全部 ", ["count"], " 条评论均被筛选条件隐藏。"]
-      }
-    ]
-  ],
-  "d4a1dc19818ee3a6": "No reviewers",
-  "746590dd269a274e": "No labels",
-  "add90d534b880b55": "Link thread",
-  "12cde8518d6347f0": "No issues",
-  "b546d266e773faa9": "base:",
-  "933b4d2c58715bf8": "next:",
-  "5b54bfc50ee57e3a": "Stack",
-  "774b2047d6fe4a53": "检查详情已过期。",
-  "fa7305d81d40046f": "刷新",
-  "406bfbc6b51dda02": "未报告任何检查。",
-  "f939b7f9017d62b6": "显示",
-  "2e3383ea80b314bd": "机器人评论",
-  "5d74e0f8203d214e": "已解决或已撤销",
+  "2efe0e04c2aa208a": "Pull request properties",
+  "63c1cf4dc81b5546": "Status",
+  "c4fbcbd61e1e6c38": "检查",
+  "e0a509b0238bae7e": "Branch",
+  "71bd2e95345758b0": "审查者",
+  "615997c970aaf55c": "Add reviewers",
+  "c250e7baa84197cf": "Add labels",
+  "a4bf65132867ca43": "Thread",
+  "1684df36b91fda09": "New thread with PR",
+  "e2d55286b704a4ee": "Issue",
+  "ae0075274e8eb1dd": "Stack",
+  "2d73953823ca7484": [["position"], " of ", ["total"]],
+  "f7551c16659295e4": ["评论（", ["count"], "）"],
   "98707f319f98bb28": "还没有评论。",
   "3c9a17a702c9f5e4": [
     "仅显示最近 ",
@@ -14189,6 +14276,26 @@
     },
     " 个对话"
   ],
+  "ebe56b790e3d15f5": [
+    "Created ",
+    {
+      "i": 1,
+      "v": "rt"
+    }
+  ],
+  "b546d266e773faa9": "base:",
+  "933b4d2c58715bf8": "next:",
+  "f939b7f9017d62b6": "显示",
+  "2e3383ea80b314bd": "机器人评论",
+  "5d74e0f8203d214e": "已解决或已撤销",
+  "d4a1dc19818ee3a6": "No reviewers",
+  "746590dd269a274e": "No labels",
+  "add90d534b880b55": "Link thread",
+  "12cde8518d6347f0": "No issues",
+  "5b54bfc50ee57e3a": "Stack",
+  "774b2047d6fe4a53": "检查详情已过期。",
+  "fa7305d81d40046f": "刷新",
+  "406bfbc6b51dda02": "未报告任何检查。",
   "3a3df3695edb8fe1": [
     "无法取消关联该 ",
     [
@@ -14234,6 +14341,15 @@
     "关联到会话"
   ],
   "7b3d7ebcc289c3e4": "在托管平台上打开动态",
+  "3300abccca3cab30": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["formatted"], " 条评论"]
+      }
+    ]
+  ],
   "14ed940d36adb12d": [
     [
       "count",
@@ -14253,7 +14369,6 @@
     ]
   ],
   "0458289e876625d8": ["查看提交 ", ["sha"]],
-  "7c6198fdd5ff505a": "未命名提交",
   "2f2a5fc737681b69": [
     [
       "term",
@@ -14502,7 +14617,6 @@
   "a47b852425d1385a": "已合并",
   "1b604ba15b1939c0": "在托管平台上打开",
   "90affb45e8855742": ["在 ", ["host"], " 上打开"],
-  "3e8600bbd366d3b6": "复制链接",
   "6a3ad942ccef649c": "无法复制链接",
   "aa33f1bf18961089": "已请求我审查",
   "01ae2533bad86ff9": "我创建的",
@@ -16175,7 +16289,6 @@
   "a2d779b25fa4a143": "结束",
   "dbe99ef5d6f0cbc0": "进程",
   "ae6be3b731a97a6c": "CPU 时间",
-  "4842a70a611cde2a": "当前",
   "7e09fc7d5ec8c2b1": "平均",
   "f43cf926f684788a": "峰值",
   "7a0e38a775cd4e6d": "最大内存",
@@ -17584,9 +17697,6 @@
   "e636ebfc847ff8c6": "该模型已内置。",
   "ce06f2664d54ec51": ["模型标识不能超过 ", ["max"], " 个字符。"],
   "90c8a3431ca24c6e": "该自定义模型已保存。",
-  "c7e606cf784c839f": "筛选模型",
-  "9a2449c6baaee57c": "全部启用",
-  "6b1b2a61ea19e415": "全部停用",
   "d418eea30fe3a72c": [
     [
       "count",
@@ -17605,6 +17715,9 @@
       }
     ]
   ],
+  "9a2449c6baaee57c": "全部启用",
+  "6b1b2a61ea19e415": "全部停用",
+  "c7e606cf784c839f": "筛选模型",
   "984d1a8ef47aef2a": "没有匹配的模型。",
   "a75d7b59cdac8aa8": "此提供方尚未返回模型。",
   "3771eea5f0948aef": "全部",
@@ -19335,7 +19448,7 @@
   "f366112fbffd0d14": "输入每个所选环境应使用的指令。",
   "e45109c8a2f99a65": "提交标题不超过 60 个字符，pull request 说明保持简短直白。",
   "d368f8bcfca38fdd": "自定义提交与 pull request 指令",
-  "dbfe853f1c951250": "为 pull request 添加“导览”标签页。智能体会解释改动，并指出需要审查的决策。",
+  "d95524c3dd42349e": "Show the on-demand Review Guide on pull requests. An agent explains the changes in reading order and points out decisions that need review.",
   "1376d0133ea47960": "审查导览",
   "d5369c73812d6bce": "必须是编程智能体：它会分多步阅读 pull request。关闭时使用文案模型；若文案模型是文本生成器，则改用 Codex 或 Claude。",
   "dec43e2a35a7a286": "审查导览模型",
@@ -21908,9 +22021,11 @@
       }
     ]
   ],
-  "096b3d102dab8453": ["在“代码”标签页中打开 ", ["path"]],
+  "f3eb55db47510701": ["Open ", ["path"], " in Changes"],
   "c6f1cf8fa65bd731": "就这些代码行询问智能体…",
   "b49050ab2461b353": "询问智能体",
+  "81a2c094bb69268f": "Focused excerpt",
+  "c84959663ee72177": "Open in Changes",
   "8808ccb28390d7b6": [
     "正在加载 ",
     {
@@ -21941,7 +22056,7 @@
     },
     " 行不在已加载的差异中。"
   ],
-  "400e883fd0e1a9b6": "在“代码”标签页中打开",
+  "b9b6bbd1e1ea189f": "Full file",
   "67d8d81163c601bc": [
     [
       "count",
@@ -21969,6 +22084,8 @@
   "3e2bfa1bf4ad5551": "产品层面的决策",
   "639eca5ec1a73f26": "需要判断的风险",
   "391039d1a7a1a337": "无障碍方面的考量",
+  "3c1c41bbc42442b6": "Tour progress",
+  "b5f6501ee4e66ef4": ["Go to stop ", ["number"]],
   "4b13408f82da728d": "上一小节",
   "8c1c30d4693ca746": "下一小节",
   "e939b82d11ab1f54": "本小节还包括",
@@ -21991,6 +22108,7 @@
   ],
   "8a79c29136eccfc5": "值得思考的问题",
   "ece7c08d198323df": "询问此小节",
+  "e1521a2f6a7c56ca": "Mark stop files viewed",
   "ebca1b949acd0b6f": [
     "下一站：",
     {

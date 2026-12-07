@@ -11991,9 +11991,9 @@
   "204167c06dc9fb6e": "ステータス",
   "bc6cbf9d0a6b0fb3": "フィルターに一致するファイルがありません。",
   "ed8641f5acb095e1": "変更されたファイルはありません。",
-  "0baa2032708a5921": "added",
-  "78e5396df8d1c1d8": "deleted",
-  "82ca6d43a32dd529": "renamed",
+  "f28eaa3dadf0287b": "Added",
+  "eee2821a20724526": "Deleted",
+  "78d81f1039b99e11": "Renamed",
   "7e23a7462deca63c": "削除",
   "9aea542ec6a53fc9": "追加",
   "3f2254956e8df58c": "Mermaid のソースを表示",
@@ -13450,6 +13450,14 @@
   "7629a52e715e3b44": "レビューに追加",
   "fd84d6dcf86af841": "エージェントに追加",
   "408c4ecef68c639d": "すべてのコミット",
+  "3ce8b82c2613dea2": "Show all commits",
+  "b220feac2662ad6e": "確認済み",
+  "ca67d4891e3a5259": "確認済みマークを読み取れませんでした",
+  "0e7b7ed3ae845fce": "この件数は変更の一部のみを対象としています",
+  "c9ad21889a59a7f5": "この差分の一部は表示されませんでした",
+  "8a52f98a7c002b34": "行コメントは変更全体をもとに作成されます",
+  "8feccf43a794f3cc": "Switch to stacked diff",
+  "d71663797b594af3": "Switch to split diff",
   "4adc3cf341942f27": [
     [
       "count",
@@ -13460,12 +13468,7 @@
     ]
   ],
   "f192df1431dc553d": [["app"], " で確認済み"],
-  "b220feac2662ad6e": "確認済み",
   "5ed25b84783d8069": "これらの確認済みマークはホストではなく、ここに保存されます",
-  "ca67d4891e3a5259": "確認済みマークを読み取れませんでした",
-  "0e7b7ed3ae845fce": "この件数は変更の一部のみを対象としています",
-  "c9ad21889a59a7f5": "この差分の一部は表示されませんでした",
-  "8a52f98a7c002b34": "行コメントは変更全体をもとに作成されます",
   "e6aa7d6cb8c10fb1": [
     [
       "term",
@@ -13522,8 +13525,6 @@
   "d4ccbc96f4d05950": "変更あり",
   "6594b013f63d2a3a": "確認済み",
   "687f81dd084a5ab0": "この差分の残りを読み込めませんでした。",
-  "cf44cf4e3479ea7a": "すべてのコミット",
-  "d27b1db7f856ec3a": "このホストには、どのファイルを読んだかを共有して記録する仕組みがないため、確認済みマークはこの環境に保存されます。この環境に接続したアプリ間では共有されますが、ホストの Web UI には表示されません。",
   "25d20be14de81560": [
     "下のチェックボックスは最後に読み取った状態を示し、まだ何も読み取っていない場合は空です。",
     {
@@ -13535,6 +13536,10 @@
   "d01be46a5dda7091": "ホストはこの差分の一部を省略しました (バイナリファイル、またはインライン表示するには大きすぎる変更)。",
   "0af8911d9ea884e3": "コメントは変更全体に紐付くため、コメントするには [すべてのコミット] に切り替えてください。",
   "41997756eb5309f0": "差分のオプション",
+  "b0124aad73ba648f": "Expand all files",
+  "a6c3949f3155240a": "Collapse all files",
+  "cf44cf4e3479ea7a": "すべてのコミット",
+  "d27b1db7f856ec3a": "このホストには、どのファイルを読んだかを共有して記録する仕組みがないため、確認済みマークはこの環境に保存されます。この環境に接続したアプリ間では共有されますが、ホストの Web UI には表示されません。",
   "cc988b75573bfe24": "縦に並べる",
   "1ca9279177fc7377": "左右に並べる",
   "17767b6a57f72117": [
@@ -13563,6 +13568,31 @@
   "6d4506b6f3c8fade": "コメントして再オープン",
   "aaa212f81aa6483f": "投稿しています...",
   "c79b18d50cc65904": "コメントしてクローズ",
+  "105692901fd804b5": "Clipboard API is unavailable while copying commit SHA.",
+  "6073fdce618424d0": "Failed to copy commit SHA to the clipboard.",
+  "04e228d8ab05eeb2": "Failed to copy commit SHA",
+  "7c6198fdd5ff505a": "無題のコミット",
+  "ffc2e006b3a55ff1": ["Copy commit SHA ", ["sha"]],
+  "778c5822d3b464ca": ["Copy ", ["sha"]],
+  "e17835a202646fa7": ["Inspect diff for ", ["sha"]],
+  "04e0672675b1cdce": "View commit diff",
+  "f0ce9756071343c6": "No commits reported for this pull request.",
+  "40dec5ea30382bf5": [
+    "Filtering changes to commit",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    "."
+  ],
+  "437717f2aa73631f": "Show all commits",
+  "4842a70a611cde2a": "現在",
+  "cace44c25b2529ad": "Filtered",
   "446f0c6ecafe2aef": [
     [
       "count",
@@ -13824,9 +13854,13 @@
   ],
   "becf3e34a74397c7": "スタックへの所属を確認できませんでした",
   "6b9d2b7e175ebfa0": "スタックへの所属を確認しています…",
+  "bd7741a66131b68b": "Review view mode",
   "cfed8e1691896c65": "このスレッドのプルリクエストに戻る",
-  "075ad220eb580407": "Hide overview sidebar",
-  "fb1d4e9d664fd370": "Show overview sidebar",
+  "1336fff01139801d": "Jump to discussion",
+  "d7b483541f54da18": "Discussion",
+  "3e8600bbd366d3b6": "リンクをコピー",
+  "f5f471958d16c989": "Hide review navigator",
+  "ff281e70aca0434d": "Show review navigator",
   "d37a348d26551bcc": [
     [
       "term",
@@ -13838,39 +13872,6 @@
       }
     ]
   ],
-  "667f273235506833": "コメントを利用できません",
-  "3300abccca3cab30": [
-    [
-      "count",
-      "plural",
-      {
-        "other": [["formatted"], " 件のコメント"]
-      }
-    ]
-  ],
-  "6b51a7f49ba4aec0": "コミットを利用できません",
-  "c5a7e552ba583177": [
-    [
-      "count",
-      "plural",
-      {
-        "other": [["formatted"], " 件のコミット"]
-      }
-    ]
-  ],
-  "a8d94a4c87b65d96": [
-    [
-      "count",
-      "plural",
-      {
-        "other": ["承認 ", ["formatted"], " 件"]
-      }
-    ]
-  ],
-  "832f247e367dae53": "古いアクティビティから表示",
-  "97c62fbe95afd1cf": "新しいアクティビティから表示",
-  "d17f0d32825215a6": "新しい順",
-  "fec209115d4b4c5c": "古い順",
   "a6881a37378baf12": [
     "新しいコミットがプッシュされました。マージやレビューは引き続き ",
     ["sha"],
@@ -13899,8 +13900,10 @@
       }
     ]
   ],
+  "9ca02586cdbe1946": "Guided",
   "2b55951478b71805": "プルリクエストに戻る",
   "6d2ebc126fb570a9": "スタックの検索を再試行",
+  "0e7537ec932620d0": "Guided Walkthrough",
   "ed94b223bff0eb75": "技術的な詳細",
   "9e3dc1ceb802ad3d": "プルリクエストを読み込んでいます",
   "48cc5f346d634d9b": [
@@ -13944,6 +13947,48 @@
   "17d60a07476eb42f": "レビュー担当者",
   "787b24088356523a": "Thread",
   "b753e30408763c5b": "Issue",
+  "842ced6f4ffb6e4f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " stop"],
+        "other": [["count"], " stops"]
+      }
+    ]
+  ],
+  "3d645f0aa6a3210d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " decision"],
+        "other": [["count"], " decisions"]
+      }
+    ]
+  ],
+  "baab50e5a4e115ba": [["reviewed"], "/", ["total"], " read"],
+  "873719277b0702a3": "Review guides are turned off on this server.",
+  "3a95087441d4c538": "Enable in Settings",
+  "e0da17ce24e3dffd": "Guided Review: analyzing this change…",
+  "932912798355c199": "Guided Review: rewriting walkthrough…",
+  "73fd679fb56b8d8e": "Guided Review: could not generate",
+  "9ea42e3094530669": "Guided Review: walkthrough ready",
+  "19f562ddd840206d": "Guided Review: on-demand walkthrough",
+  "daafcd8343c662a4": "Outdated",
+  "2c996fa263166e67": "Reading the diff in a detached checkout. You can keep reviewing; you will be notified when it is ready.",
+  "c558f32754bdb384": "Check the review guide model or prompt instructions in Settings → Source control & issues.",
+  "79c3d1fd2f8b1045": "Written before the latest push. Rewrite it to cover the newest commits, or keep reading the existing walkthrough.",
+  "faa9e7fa9c250ca7": "Walk through the key changes in reading order with inline code notes, tradeoffs, and full file diffs on demand.",
+  "5b17c26382509116": "Generate a step-by-step tour of this pull request in reading order, highlighting architectural decisions and tradeoffs.",
+  "7d1d804583589bea": "Guide settings",
+  "006decd1d64a45a0": "Rewrite",
+  "f1b20923096a555b": "Regenerate",
+  "75fe26f0ae06559e": "All files",
+  "fc1745c648d87517": "Resume guide",
+  "084376aa597f559b": "Start guide",
+  "912575654bd73319": "Analyzing…",
+  "82936c1b81ea9fdf": "Analyze Now",
   "6c14b6f2efbf820c": "[設定] → [ソース管理と Issue] でレビューガイドのモデルを確認してください。",
   "0ca61af04ea4ec60": "変更を読んでいます...",
   "8ef41b4800721c82": "レビューガイドを作成しています",
@@ -14139,6 +14184,19 @@
   "fa14a558fc13996b": "レビューの概要",
   "f0ca7f4a753eb8c2": "レビューの判定",
   "befbccd4c77e201f": "レビューを送信",
+  "dc9e2668cc54a655": "Review navigator",
+  "4d4dd51274505fb7": "Navigator sections",
+  "0ad6e26fba455611": "Changed files",
+  "3ac935f83cb6b6d3": "Resize review navigator",
+  "fc3031aa1fe798f2": "Guide",
+  "36c2b2a3212f7b14": "No changed files to list.",
+  "d663dbca906aec6a": "Diff unavailable for this host.",
+  "7e0d0307cd9c98ce": "Writing review guide…",
+  "7ae4d930cfac2be4": "No guide generated yet",
+  "0371688fd3213c25": "Generate an on-demand guided walkthrough to read this change in order.",
+  "2635de9515820a58": "Generate guide",
+  "e4e5eb5f522ceebe": "No commits loaded.",
+  "004b77e18ca00582": "Head",
   "520831ba9e62761f": "このリポジトリにはここに表示されている以上のアクセス権を持つユーザーがいます。残りのユーザーにはホストで依頼してください。",
   "49c58ff64bf64d07": "このリポジトリにはここに表示されている以上のアクセス権を持つユーザーがいます。検索して見つけてください。",
   "15273266fbadf6cb": [
@@ -14376,6 +14434,43 @@
   "4aafe1baf113088a": "スタックをマージ",
   "8fbfc09ab7f1109c": "スタックを読み込んでいます…",
   "eced1f84abab0149": "このプルリクエストはスタックに含まれなくなりました。",
+  "2ba060f756badf13": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " change requested"],
+        "other": [["count"], " changes requested"]
+      }
+    ]
+  ],
+  "554ec22894c2945f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " approval"],
+        "other": [["count"], " approvals"]
+      }
+    ]
+  ],
+  "f1692ab81499a810": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " prior approval"],
+        "other": [["count"], " prior approvals"]
+      }
+    ]
+  ],
+  "9877c880aa2331ed": "No approvals yet",
+  "8d8428bc64fbf678": "Back to top",
+  "9f331280de6d2fa3": "Merge conflicts",
+  "a76a071c564dd82b": "Merged",
+  "987796c2241442d7": "Closed",
+  "a94f4f487f873c7c": "Draft",
+  "8bab2d861adc005b": "Ready to merge",
   "5a1271fb492ed596": "コメント済み",
   "d68811ce81b1937b": "保留中",
   "bffbde386696893e": "説明を保存できませんでした",
@@ -14425,69 +14520,7 @@
     ]
   ],
   "b834492b2dc4da77": "レビューが却下されました",
-  "a1eaadb274d99e6f": [
-    [
-      "term",
-      "select",
-      {
-        "cr": ["ホストで変更リクエスト #", ["number"], " を開く"],
-        "mr": ["ホストでマージリクエスト #", ["number"], " を開く"],
-        "other": ["ホストでプルリクエスト #", ["number"], " を開く"]
-      }
-    ]
-  ],
-  "2efe0e04c2aa208a": "Pull request properties",
-  "63c1cf4dc81b5546": "Status",
-  "c4fbcbd61e1e6c38": "チェック",
-  "e0a509b0238bae7e": "Branch",
-  "3f045546196dfa10": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "変更リクエストのブランチをコピー",
-        "mr": "マージリクエストのブランチをコピー",
-        "other": "プルリクエストのブランチをコピー"
-      }
-    ]
-  ],
-  "f02a7d2cb457ef60": "ブランチ名をコピーしました",
-  "71bd2e95345758b0": "レビュー担当者",
-  "615997c970aaf55c": "Add reviewers",
-  "c250e7baa84197cf": "Add labels",
-  "a4bf65132867ca43": "Thread",
-  "1684df36b91fda09": "New thread with PR",
-  "e2d55286b704a4ee": "Issue",
-  "8e6a283c3d7f715c": ["Stack ", ["position"], "/", ["total"]],
-  "cc01216ec16e1229": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "変更リクエストの説明",
-        "mr": "マージリクエストの説明",
-        "other": "プルリクエストの説明"
-      }
-    ]
-  ],
-  "546a437368d4f6d3": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "この変更リクエストの説明を入力",
-        "mr": "このマージリクエストの説明を入力",
-        "other": "このプルリクエストの説明を入力"
-      }
-    ]
-  ],
-  "ae0075274e8eb1dd": "Stack",
-  "2d73953823ca7484": [["position"], " of ", ["total"]],
-  "f7551c16659295e4": ["コメント (", ["count"], ")"],
-  "d2c79b84220983ed": "コメントを絞り込み",
-  "9ba436dab2b1d109": "フィルター",
-  "2807ec63d88fcb0e": "古いコメントから表示",
-  "1d1fb81999dc9b6b": "新しいコメントから表示",
+  "a85b47a3f605095c": "Commits",
   "7f15a7f06acb9bb7": [
     [
       "count",
@@ -14511,19 +14544,73 @@
       }
     ]
   ],
-  "d4a1dc19818ee3a6": "No reviewers",
-  "746590dd269a274e": "No labels",
-  "add90d534b880b55": "Link thread",
-  "12cde8518d6347f0": "No issues",
-  "b546d266e773faa9": "base:",
-  "933b4d2c58715bf8": "next:",
-  "5b54bfc50ee57e3a": "Stack",
-  "774b2047d6fe4a53": "チェックの詳細が古くなっています。",
-  "fa7305d81d40046f": "更新",
-  "406bfbc6b51dda02": "報告されたチェックはありません。",
-  "f939b7f9017d62b6": "表示",
-  "2e3383ea80b314bd": "ボットのコメント",
-  "5d74e0f8203d214e": "解決済みまたは却下済み",
+  "3f045546196dfa10": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "変更リクエストのブランチをコピー",
+        "mr": "マージリクエストのブランチをコピー",
+        "other": "プルリクエストのブランチをコピー"
+      }
+    ]
+  ],
+  "f02a7d2cb457ef60": "ブランチ名をコピーしました",
+  "8e6a283c3d7f715c": ["Stack ", ["position"], "/", ["total"]],
+  "5aaa582b5d193060": "Pull request context",
+  "cc01216ec16e1229": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "変更リクエストの説明",
+        "mr": "マージリクエストの説明",
+        "other": "プルリクエストの説明"
+      }
+    ]
+  ],
+  "546a437368d4f6d3": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "この変更リクエストの説明を入力",
+        "mr": "このマージリクエストの説明を入力",
+        "other": "このプルリクエストの説明を入力"
+      }
+    ]
+  ],
+  "d2c79b84220983ed": "コメントを絞り込み",
+  "9ba436dab2b1d109": "フィルター",
+  "2807ec63d88fcb0e": "古いコメントから表示",
+  "1d1fb81999dc9b6b": "新しいコメントから表示",
+  "d17f0d32825215a6": "新しい順",
+  "fec209115d4b4c5c": "古い順",
+  "08ccce1a7f46af19": "Timeline",
+  "a1eaadb274d99e6f": [
+    [
+      "term",
+      "select",
+      {
+        "cr": ["ホストで変更リクエスト #", ["number"], " を開く"],
+        "mr": ["ホストでマージリクエスト #", ["number"], " を開く"],
+        "other": ["ホストでプルリクエスト #", ["number"], " を開く"]
+      }
+    ]
+  ],
+  "2efe0e04c2aa208a": "Pull request properties",
+  "63c1cf4dc81b5546": "Status",
+  "c4fbcbd61e1e6c38": "チェック",
+  "e0a509b0238bae7e": "Branch",
+  "71bd2e95345758b0": "レビュー担当者",
+  "615997c970aaf55c": "Add reviewers",
+  "c250e7baa84197cf": "Add labels",
+  "a4bf65132867ca43": "Thread",
+  "1684df36b91fda09": "New thread with PR",
+  "e2d55286b704a4ee": "Issue",
+  "ae0075274e8eb1dd": "Stack",
+  "2d73953823ca7484": [["position"], " of ", ["total"]],
+  "f7551c16659295e4": ["コメント (", ["count"], ")"],
   "98707f319f98bb28": "コメントはまだありません。",
   "3c9a17a702c9f5e4": [
     "最近の会話 ",
@@ -14533,6 +14620,26 @@
     },
     " 件のみ表示"
   ],
+  "ebe56b790e3d15f5": [
+    "Created ",
+    {
+      "i": 1,
+      "v": "rt"
+    }
+  ],
+  "b546d266e773faa9": "base:",
+  "933b4d2c58715bf8": "next:",
+  "f939b7f9017d62b6": "表示",
+  "2e3383ea80b314bd": "ボットのコメント",
+  "5d74e0f8203d214e": "解決済みまたは却下済み",
+  "d4a1dc19818ee3a6": "No reviewers",
+  "746590dd269a274e": "No labels",
+  "add90d534b880b55": "Link thread",
+  "12cde8518d6347f0": "No issues",
+  "5b54bfc50ee57e3a": "Stack",
+  "774b2047d6fe4a53": "チェックの詳細が古くなっています。",
+  "fa7305d81d40046f": "更新",
+  "406bfbc6b51dda02": "報告されたチェックはありません。",
   "3a3df3695edb8fe1": [
     [
       "term",
@@ -14573,6 +14680,15 @@
     "をスレッドにリンク"
   ],
   "7b3d7ebcc289c3e4": "ホストでアクティビティを開く",
+  "3300abccca3cab30": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["formatted"], " 件のコメント"]
+      }
+    ]
+  ],
   "14ed940d36adb12d": [
     [
       "count",
@@ -14592,7 +14708,6 @@
     ]
   ],
   "0458289e876625d8": ["コミット ", ["sha"], " を表示"],
-  "7c6198fdd5ff505a": "無題のコミット",
   "2f2a5fc737681b69": [
     [
       "term",
@@ -14844,7 +14959,6 @@
   "a47b852425d1385a": "マージ済み",
   "1b604ba15b1939c0": "ホストで開く",
   "90affb45e8855742": [["host"], " で開く"],
-  "3e8600bbd366d3b6": "リンクをコピー",
   "6a3ad942ccef649c": "リンクをコピーできませんでした",
   "aa33f1bf18961089": "レビューを依頼されたもの",
   "01ae2533bad86ff9": "作成したもの",
@@ -16542,7 +16656,6 @@
   "a2d779b25fa4a143": "強制終了",
   "dbe99ef5d6f0cbc0": "プロセス",
   "ae6be3b731a97a6c": "CPU 時間",
-  "4842a70a611cde2a": "現在",
   "7e09fc7d5ec8c2b1": "平均",
   "f43cf926f684788a": "ピーク",
   "7a0e38a775cd4e6d": "最大メモリ",
@@ -17986,9 +18099,6 @@
   "e636ebfc847ff8c6": "そのモデルはすでに組み込まれています。",
   "ce06f2664d54ec51": ["モデルのスラッグは ", ["max"], " 文字以内にしてください。"],
   "90c8a3431ca24c6e": "そのカスタムモデルはすでに保存されています。",
-  "c7e606cf784c839f": "モデルを絞り込む",
-  "9a2449c6baaee57c": "すべて有効にする",
-  "6b1b2a61ea19e415": "すべて無効にする",
   "d418eea30fe3a72c": [
     [
       "count",
@@ -18007,6 +18117,9 @@
       }
     ]
   ],
+  "9a2449c6baaee57c": "すべて有効にする",
+  "6b1b2a61ea19e415": "すべて無効にする",
+  "c7e606cf784c839f": "モデルを絞り込む",
   "984d1a8ef47aef2a": "一致するモデルはありません。",
   "a75d7b59cdac8aa8": "このプロバイダーから報告されたモデルはまだありません。",
   "3771eea5f0948aef": "すべて",
@@ -19756,7 +19869,7 @@
   "f366112fbffd0d14": "選択した各環境で使う指示を書いてください。",
   "e45109c8a2f99a65": "コミットの件名は 60 文字未満にしてください。プルリクエストの説明は短く簡潔にしてください。",
   "d368f8bcfca38fdd": "コミットとプルリクエストのカスタム指示",
-  "dbfe853f1c951250": "プルリクエストに「ガイド」タブを追加します。エージェントが変更内容を説明し、レビューが必要な判断を指摘します。",
+  "d95524c3dd42349e": "Show the on-demand Review Guide on pull requests. An agent explains the changes in reading order and points out decisions that need review.",
   "1376d0133ea47960": "レビューガイド",
   "d5369c73812d6bce": "コーディングエージェントである必要があります。多くのステップでプルリクエストを読み込むためです。オフの場合は文章作成モデルを使用し、そのモデルがテキスト生成専用の場合は Codex または Claude を使用します。",
   "dec43e2a35a7a286": "レビューガイドのモデル",
@@ -22440,9 +22553,11 @@
       }
     ]
   ],
-  "096b3d102dab8453": [["path"], " をコードで開く"],
+  "f3eb55db47510701": ["Open ", ["path"], " in Changes"],
   "c6f1cf8fa65bd731": "これらの行についてエージェントに質問…",
   "b49050ab2461b353": "エージェントに質問",
+  "81a2c094bb69268f": "Focused excerpt",
+  "c84959663ee72177": "Open in Changes",
   "8808ccb28390d7b6": [
     {
       "i": 1,
@@ -22472,7 +22587,7 @@
     },
     " 行目は、読み込まれた差分に含まれていません。"
   ],
-  "400e883fd0e1a9b6": "コードで開く",
+  "b9b6bbd1e1ea189f": "Full file",
   "67d8d81163c601bc": [
     [
       "count",
@@ -22500,6 +22615,8 @@
   "3e2bfa1bf4ad5551": "プロダクト上の判断",
   "639eca5ec1a73f26": "判断すべきリスク",
   "391039d1a7a1a337": "アクセシビリティ上の判断",
+  "3c1c41bbc42442b6": "Tour progress",
+  "b5f6501ee4e66ef4": ["Go to stop ", ["number"]],
   "4b13408f82da728d": "前のストップ",
   "8c1c30d4693ca746": "次のストップ",
   "e939b82d11ab1f54": "このストップの他の項目",
@@ -22521,6 +22638,7 @@
   ],
   "8a79c29136eccfc5": "検討すべき質問",
   "ece7c08d198323df": "このストップについて質問",
+  "e1521a2f6a7c56ca": "Mark stop files viewed",
   "ebca1b949acd0b6f": [
     "次: ",
     {

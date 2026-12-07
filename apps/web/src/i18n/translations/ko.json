@@ -11842,9 +11842,9 @@
   "204167c06dc9fb6e": "상태",
   "bc6cbf9d0a6b0fb3": "필터와 일치하는 파일이 없습니다.",
   "ed8641f5acb095e1": "변경된 파일이 없습니다.",
-  "0baa2032708a5921": "added",
-  "78e5396df8d1c1d8": "deleted",
-  "82ca6d43a32dd529": "renamed",
+  "f28eaa3dadf0287b": "Added",
+  "eee2821a20724526": "Deleted",
+  "78d81f1039b99e11": "Renamed",
   "7e23a7462deca63c": "삭제됨",
   "9aea542ec6a53fc9": "추가됨",
   "3f2254956e8df58c": "Mermaid 소스 표시",
@@ -13311,6 +13311,14 @@
   "7629a52e715e3b44": "검토에 추가",
   "fd84d6dcf86af841": "에이전트에 추가",
   "408c4ecef68c639d": "모든 커밋",
+  "3ce8b82c2613dea2": "Show all commits",
+  "b220feac2662ad6e": "확인함",
+  "ca67d4891e3a5259": "체크 표시를 읽을 수 없습니다",
+  "0e7b7ed3ae845fce": "이 개수는 변경 사항의 일부만 포함합니다",
+  "c9ad21889a59a7f5": "이 변경 사항의 일부가 표시되지 않았습니다",
+  "8a52f98a7c002b34": "줄 댓글은 전체 변경 사항을 기준으로 작성됩니다",
+  "8feccf43a794f3cc": "Switch to stacked diff",
+  "d71663797b594af3": "Switch to split diff",
   "4adc3cf341942f27": [
     [
       "count",
@@ -13321,12 +13329,7 @@
     ]
   ],
   "f192df1431dc553d": [["app"], "에서 확인함"],
-  "b220feac2662ad6e": "확인함",
   "5ed25b84783d8069": "이 체크 표시는 호스트가 아닌 여기에 보관됩니다",
-  "ca67d4891e3a5259": "체크 표시를 읽을 수 없습니다",
-  "0e7b7ed3ae845fce": "이 개수는 변경 사항의 일부만 포함합니다",
-  "c9ad21889a59a7f5": "이 변경 사항의 일부가 표시되지 않았습니다",
-  "8a52f98a7c002b34": "줄 댓글은 전체 변경 사항을 기준으로 작성됩니다",
   "e6aa7d6cb8c10fb1": [
     [
       "term",
@@ -13389,8 +13392,6 @@
   "d4ccbc96f4d05950": "변경됨",
   "6594b013f63d2a3a": "확인함",
   "687f81dd084a5ab0": "이 변경 사항의 나머지를 불러올 수 없습니다.",
-  "cf44cf4e3479ea7a": "모든 커밋",
-  "d27b1db7f856ec3a": "이 호스트는 어떤 파일을 읽었는지 공유 기록을 보관하지 않으므로 이 체크 표시는 이 환경에 보관됩니다. 이 환경에 연결된 앱 간에는 따라오지만 호스트의 웹 UI에는 표시되지 않습니다.",
   "25d20be14de81560": [
     "아래 상자는 마지막으로 읽은 상태이며, 아직 읽은 것이 없으면 비어 있습니다. ",
     {
@@ -13402,6 +13403,10 @@
   "d01be46a5dda7091": "호스트에서 이 변경 사항의 일부를 제공하지 않았습니다. 바이너리 파일이거나 인라인으로 표시하기에 너무 큰 변경입니다.",
   "0af8911d9ea884e3": "댓글은 전체 변경 사항에 연결되므로 작성하려면 모든 커밋으로 전환하세요.",
   "41997756eb5309f0": "변경 사항 옵션",
+  "b0124aad73ba648f": "Expand all files",
+  "a6c3949f3155240a": "Collapse all files",
+  "cf44cf4e3479ea7a": "모든 커밋",
+  "d27b1db7f856ec3a": "이 호스트는 어떤 파일을 읽었는지 공유 기록을 보관하지 않으므로 이 체크 표시는 이 환경에 보관됩니다. 이 환경에 연결된 앱 간에는 따라오지만 호스트의 웹 UI에는 표시되지 않습니다.",
   "cc988b75573bfe24": "위아래",
   "1ca9279177fc7377": "좌우 분할",
   "17767b6a57f72117": [
@@ -13432,6 +13437,31 @@
   "6d4506b6f3c8fade": "댓글과 함께 다시 열기",
   "aaa212f81aa6483f": "게시하는 중...",
   "c79b18d50cc65904": "댓글과 함께 닫기",
+  "105692901fd804b5": "Clipboard API is unavailable while copying commit SHA.",
+  "6073fdce618424d0": "Failed to copy commit SHA to the clipboard.",
+  "04e228d8ab05eeb2": "Failed to copy commit SHA",
+  "7c6198fdd5ff505a": "제목 없는 커밋",
+  "ffc2e006b3a55ff1": ["Copy commit SHA ", ["sha"]],
+  "778c5822d3b464ca": ["Copy ", ["sha"]],
+  "e17835a202646fa7": ["Inspect diff for ", ["sha"]],
+  "04e0672675b1cdce": "View commit diff",
+  "f0ce9756071343c6": "No commits reported for this pull request.",
+  "40dec5ea30382bf5": [
+    "Filtering changes to commit",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    "."
+  ],
+  "437717f2aa73631f": "Show all commits",
+  "4842a70a611cde2a": "현재",
+  "cace44c25b2529ad": "Filtered",
   "446f0c6ecafe2aef": [
     [
       "count",
@@ -13719,9 +13749,13 @@
   ],
   "becf3e34a74397c7": "스택 포함 여부를 확인할 수 없습니다",
   "6b9d2b7e175ebfa0": "스택 포함 여부 확인 중…",
+  "bd7741a66131b68b": "Review view mode",
   "cfed8e1691896c65": "이 스레드의 풀 리퀘스트로 돌아가기",
-  "075ad220eb580407": "Hide overview sidebar",
-  "fb1d4e9d664fd370": "Show overview sidebar",
+  "1336fff01139801d": "Jump to discussion",
+  "d7b483541f54da18": "Discussion",
+  "3e8600bbd366d3b6": "링크 복사",
+  "f5f471958d16c989": "Hide review navigator",
+  "ff281e70aca0434d": "Show review navigator",
   "d37a348d26551bcc": [
     [
       "term",
@@ -13734,39 +13768,6 @@
     ],
     " 패널 접기"
   ],
-  "667f273235506833": "댓글을 사용할 수 없음",
-  "3300abccca3cab30": [
-    [
-      "count",
-      "plural",
-      {
-        "other": ["댓글 ", ["formatted"], "개"]
-      }
-    ]
-  ],
-  "6b51a7f49ba4aec0": "커밋을 사용할 수 없음",
-  "c5a7e552ba583177": [
-    [
-      "count",
-      "plural",
-      {
-        "other": ["커밋 ", ["formatted"], "개"]
-      }
-    ]
-  ],
-  "a8d94a4c87b65d96": [
-    [
-      "count",
-      "plural",
-      {
-        "other": ["승인 ", ["formatted"], "개"]
-      }
-    ]
-  ],
-  "832f247e367dae53": "오래된 활동부터 표시",
-  "97c62fbe95afd1cf": "최신 활동부터 표시",
-  "d17f0d32825215a6": "최신순",
-  "fec209115d4b4c5c": "오래된순",
   "a6881a37378baf12": [
     "새 커밋이 푸시되었습니다. 병합이나 리뷰는 여전히 ",
     ["sha"],
@@ -13799,8 +13800,10 @@
     ],
     " 아니라 이슈이거나, 이 계정으로는 볼 수 없는 항목일 수 있습니다."
   ],
+  "9ca02586cdbe1946": "Guided",
   "2b55951478b71805": "풀 리퀘스트로 돌아가기",
   "6d2ebc126fb570a9": "스택 조회 다시 시도",
+  "0e7537ec932620d0": "Guided Walkthrough",
   "ed94b223bff0eb75": "기술 세부 정보",
   "9e3dc1ceb802ad3d": "풀 리퀘스트 불러오는 중",
   "48cc5f346d634d9b": [
@@ -13847,6 +13850,48 @@
   "17d60a07476eb42f": "검토자",
   "787b24088356523a": "Thread",
   "b753e30408763c5b": "Issue",
+  "842ced6f4ffb6e4f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " stop"],
+        "other": [["count"], " stops"]
+      }
+    ]
+  ],
+  "3d645f0aa6a3210d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " decision"],
+        "other": [["count"], " decisions"]
+      }
+    ]
+  ],
+  "baab50e5a4e115ba": [["reviewed"], "/", ["total"], " read"],
+  "873719277b0702a3": "Review guides are turned off on this server.",
+  "3a95087441d4c538": "Enable in Settings",
+  "e0da17ce24e3dffd": "Guided Review: analyzing this change…",
+  "932912798355c199": "Guided Review: rewriting walkthrough…",
+  "73fd679fb56b8d8e": "Guided Review: could not generate",
+  "9ea42e3094530669": "Guided Review: walkthrough ready",
+  "19f562ddd840206d": "Guided Review: on-demand walkthrough",
+  "daafcd8343c662a4": "Outdated",
+  "2c996fa263166e67": "Reading the diff in a detached checkout. You can keep reviewing; you will be notified when it is ready.",
+  "c558f32754bdb384": "Check the review guide model or prompt instructions in Settings → Source control & issues.",
+  "79c3d1fd2f8b1045": "Written before the latest push. Rewrite it to cover the newest commits, or keep reading the existing walkthrough.",
+  "faa9e7fa9c250ca7": "Walk through the key changes in reading order with inline code notes, tradeoffs, and full file diffs on demand.",
+  "5b17c26382509116": "Generate a step-by-step tour of this pull request in reading order, highlighting architectural decisions and tradeoffs.",
+  "7d1d804583589bea": "Guide settings",
+  "006decd1d64a45a0": "Rewrite",
+  "f1b20923096a555b": "Regenerate",
+  "75fe26f0ae06559e": "All files",
+  "fc1745c648d87517": "Resume guide",
+  "084376aa597f559b": "Start guide",
+  "912575654bd73319": "Analyzing…",
+  "82936c1b81ea9fdf": "Analyze Now",
   "6c14b6f2efbf820c": "설정 → 소스 제어 및 이슈에서 검토 가이드 모델을 확인하세요.",
   "0ca61af04ea4ec60": "변경 사항을 읽는 중...",
   "8ef41b4800721c82": "검토 가이드 작성 중",
@@ -14043,6 +14088,19 @@
   "fa14a558fc13996b": "검토 요약",
   "f0ca7f4a753eb8c2": "검토 결과",
   "befbccd4c77e201f": "검토 제출",
+  "dc9e2668cc54a655": "Review navigator",
+  "4d4dd51274505fb7": "Navigator sections",
+  "0ad6e26fba455611": "Changed files",
+  "3ac935f83cb6b6d3": "Resize review navigator",
+  "fc3031aa1fe798f2": "Guide",
+  "36c2b2a3212f7b14": "No changed files to list.",
+  "d663dbca906aec6a": "Diff unavailable for this host.",
+  "7e0d0307cd9c98ce": "Writing review guide…",
+  "7ae4d930cfac2be4": "No guide generated yet",
+  "0371688fd3213c25": "Generate an on-demand guided walkthrough to read this change in order.",
+  "2635de9515820a58": "Generate guide",
+  "e4e5eb5f522ceebe": "No commits loaded.",
+  "004b77e18ca00582": "Head",
   "520831ba9e62761f": "이 저장소에는 여기에 표시된 것보다 많은 사람이 액세스할 수 있습니다. 나머지는 호스트에서 요청하세요.",
   "49c58ff64bf64d07": "이 저장소에는 여기에 표시된 것보다 많은 사람이 액세스할 수 있습니다. 검색하여 찾으세요.",
   "15273266fbadf6cb": ["호스트 검색에 실패하여 이미 표시된 사람만 일치합니다. ", ["error"]],
@@ -14291,6 +14349,43 @@
   "4aafe1baf113088a": "스택 병합",
   "8fbfc09ab7f1109c": "스택 불러오는 중…",
   "eced1f84abab0149": "이 풀 리퀘스트는 더 이상 스택에 없습니다.",
+  "2ba060f756badf13": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " change requested"],
+        "other": [["count"], " changes requested"]
+      }
+    ]
+  ],
+  "554ec22894c2945f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " approval"],
+        "other": [["count"], " approvals"]
+      }
+    ]
+  ],
+  "f1692ab81499a810": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " prior approval"],
+        "other": [["count"], " prior approvals"]
+      }
+    ]
+  ],
+  "9877c880aa2331ed": "No approvals yet",
+  "8d8428bc64fbf678": "Back to top",
+  "9f331280de6d2fa3": "Merge conflicts",
+  "a76a071c564dd82b": "Merged",
+  "987796c2241442d7": "Closed",
+  "a94f4f487f873c7c": "Draft",
+  "8bab2d861adc005b": "Ready to merge",
   "5a1271fb492ed596": "댓글 남김",
   "d68811ce81b1937b": "대기 중",
   "bffbde386696893e": "설명을 저장할 수 없습니다",
@@ -14340,25 +14435,30 @@
     ]
   ],
   "b834492b2dc4da77": "검토 무시됨",
-  "a1eaadb274d99e6f": [
-    "호스트에서 ",
+  "a85b47a3f605095c": "Commits",
+  "7f15a7f06acb9bb7": [
     [
-      "term",
-      "select",
+      "count",
+      "plural",
       {
-        "cr": "변경 요청",
-        "mr": "병합 요청",
-        "other": "풀 리퀘스트"
+        "other": [
+          "이 대화는 일부만 불러왔습니다. 댓글 ",
+          ["count"],
+          "개를 불러왔으며, 나머지는 호스트에서 열어 읽으세요."
+        ]
       }
-    ],
-    " #",
-    ["number"],
-    " 열기"
+    ]
   ],
-  "2efe0e04c2aa208a": "Pull request properties",
-  "63c1cf4dc81b5546": "Status",
-  "c4fbcbd61e1e6c38": "검사",
-  "e0a509b0238bae7e": "Branch",
+  "89b08e6096e07603": "유일한 댓글이 필터로 숨겨졌습니다.",
+  "84ce901adefa398d": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["필터 때문에 댓글 ", ["count"], "개가 모두 숨겨져 있습니다."]
+      }
+    ]
+  ],
   "3f045546196dfa10": [
     [
       "term",
@@ -14372,13 +14472,8 @@
     " 브랜치 복사"
   ],
   "f02a7d2cb457ef60": "브랜치 이름 복사됨",
-  "71bd2e95345758b0": "검토자",
-  "615997c970aaf55c": "Add reviewers",
-  "c250e7baa84197cf": "Add labels",
-  "a4bf65132867ca43": "Thread",
-  "1684df36b91fda09": "New thread with PR",
-  "e2d55286b704a4ee": "Issue",
   "8e6a283c3d7f715c": ["Stack ", ["position"], "/", ["total"]],
+  "5aaa582b5d193060": "Pull request context",
   "cc01216ec16e1229": [
     [
       "term",
@@ -14404,49 +14499,41 @@
     ],
     " 설명 작성"
   ],
-  "ae0075274e8eb1dd": "Stack",
-  "2d73953823ca7484": [["position"], " of ", ["total"]],
-  "f7551c16659295e4": ["댓글(", ["count"], ")"],
   "d2c79b84220983ed": "댓글 필터",
   "9ba436dab2b1d109": "필터",
   "2807ec63d88fcb0e": "오래된 댓글부터 표시",
   "1d1fb81999dc9b6b": "최신 댓글부터 표시",
-  "7f15a7f06acb9bb7": [
+  "d17f0d32825215a6": "최신순",
+  "fec209115d4b4c5c": "오래된순",
+  "08ccce1a7f46af19": "Timeline",
+  "a1eaadb274d99e6f": [
+    "호스트에서 ",
     [
-      "count",
-      "plural",
+      "term",
+      "select",
       {
-        "other": [
-          "이 대화는 일부만 불러왔습니다. 댓글 ",
-          ["count"],
-          "개를 불러왔으며, 나머지는 호스트에서 열어 읽으세요."
-        ]
+        "cr": "변경 요청",
+        "mr": "병합 요청",
+        "other": "풀 리퀘스트"
       }
-    ]
+    ],
+    " #",
+    ["number"],
+    " 열기"
   ],
-  "89b08e6096e07603": "유일한 댓글이 필터로 숨겨졌습니다.",
-  "84ce901adefa398d": [
-    [
-      "count",
-      "plural",
-      {
-        "other": ["필터 때문에 댓글 ", ["count"], "개가 모두 숨겨져 있습니다."]
-      }
-    ]
-  ],
-  "d4a1dc19818ee3a6": "No reviewers",
-  "746590dd269a274e": "No labels",
-  "add90d534b880b55": "Link thread",
-  "12cde8518d6347f0": "No issues",
-  "b546d266e773faa9": "base:",
-  "933b4d2c58715bf8": "next:",
-  "5b54bfc50ee57e3a": "Stack",
-  "774b2047d6fe4a53": "검사 세부 정보가 오래되었습니다.",
-  "fa7305d81d40046f": "새로 고침",
-  "406bfbc6b51dda02": "보고된 검사가 없습니다.",
-  "f939b7f9017d62b6": "표시",
-  "2e3383ea80b314bd": "봇 댓글",
-  "5d74e0f8203d214e": "해결됨 또는 무시됨",
+  "2efe0e04c2aa208a": "Pull request properties",
+  "63c1cf4dc81b5546": "Status",
+  "c4fbcbd61e1e6c38": "검사",
+  "e0a509b0238bae7e": "Branch",
+  "71bd2e95345758b0": "검토자",
+  "615997c970aaf55c": "Add reviewers",
+  "c250e7baa84197cf": "Add labels",
+  "a4bf65132867ca43": "Thread",
+  "1684df36b91fda09": "New thread with PR",
+  "e2d55286b704a4ee": "Issue",
+  "ae0075274e8eb1dd": "Stack",
+  "2d73953823ca7484": [["position"], " of ", ["total"]],
+  "f7551c16659295e4": ["댓글(", ["count"], ")"],
   "98707f319f98bb28": "아직 댓글이 없습니다.",
   "3c9a17a702c9f5e4": [
     "최근 대화 ",
@@ -14456,6 +14543,26 @@
     },
     "개만 표시"
   ],
+  "ebe56b790e3d15f5": [
+    "Created ",
+    {
+      "i": 1,
+      "v": "rt"
+    }
+  ],
+  "b546d266e773faa9": "base:",
+  "933b4d2c58715bf8": "next:",
+  "f939b7f9017d62b6": "표시",
+  "2e3383ea80b314bd": "봇 댓글",
+  "5d74e0f8203d214e": "해결됨 또는 무시됨",
+  "d4a1dc19818ee3a6": "No reviewers",
+  "746590dd269a274e": "No labels",
+  "add90d534b880b55": "Link thread",
+  "12cde8518d6347f0": "No issues",
+  "5b54bfc50ee57e3a": "Stack",
+  "774b2047d6fe4a53": "검사 세부 정보가 오래되었습니다.",
+  "fa7305d81d40046f": "새로 고침",
+  "406bfbc6b51dda02": "보고된 검사가 없습니다.",
   "3a3df3695edb8fe1": [
     [
       "term",
@@ -14499,6 +14606,15 @@
     "스레드에 연결"
   ],
   "7b3d7ebcc289c3e4": "호스트에서 활동 열기",
+  "3300abccca3cab30": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["댓글 ", ["formatted"], "개"]
+      }
+    ]
+  ],
   "14ed940d36adb12d": [
     [
       "count",
@@ -14518,7 +14634,6 @@
     ]
   ],
   "0458289e876625d8": ["커밋 ", ["sha"], " 보기"],
-  "7c6198fdd5ff505a": "제목 없는 커밋",
   "2f2a5fc737681b69": [
     [
       "term",
@@ -14772,7 +14887,6 @@
   "a47b852425d1385a": "병합됨",
   "1b604ba15b1939c0": "호스트에서 열기",
   "90affb45e8855742": [["host"], "에서 열기"],
-  "3e8600bbd366d3b6": "링크 복사",
   "6a3ad942ccef649c": "링크를 복사할 수 없습니다",
   "aa33f1bf18961089": "검토 요청됨",
   "01ae2533bad86ff9": "작성함",
@@ -16459,7 +16573,6 @@
   "a2d779b25fa4a143": "종료",
   "dbe99ef5d6f0cbc0": "프로세스",
   "ae6be3b731a97a6c": "CPU 시간",
-  "4842a70a611cde2a": "현재",
   "7e09fc7d5ec8c2b1": "평균",
   "f43cf926f684788a": "최대",
   "7a0e38a775cd4e6d": "최대 메모리",
@@ -17885,9 +17998,6 @@
   "e636ebfc847ff8c6": "이미 기본 제공되는 모델입니다.",
   "ce06f2664d54ec51": ["모델 슬러그는 ", ["max"], "자 이하여야 합니다."],
   "90c8a3431ca24c6e": "이미 저장된 사용자 지정 모델입니다.",
-  "c7e606cf784c839f": "모델 필터",
-  "9a2449c6baaee57c": "모두 사용",
-  "6b1b2a61ea19e415": "모두 사용 안 함",
   "d418eea30fe3a72c": [
     [
       "count",
@@ -17906,6 +18016,9 @@
       }
     ]
   ],
+  "9a2449c6baaee57c": "모두 사용",
+  "6b1b2a61ea19e415": "모두 사용 안 함",
+  "c7e606cf784c839f": "모델 필터",
   "984d1a8ef47aef2a": "일치하는 모델이 없습니다.",
   "a75d7b59cdac8aa8": "이 제공자가 보고한 모델이 아직 없습니다.",
   "3771eea5f0948aef": "전체",
@@ -19640,7 +19753,7 @@
   "f366112fbffd0d14": "선택한 각 환경에서 사용할 지침을 작성하세요.",
   "e45109c8a2f99a65": "커밋 제목은 60자 이내로 작성하세요. 풀 리퀘스트 설명은 짧고 간결하게 작성하세요.",
   "d368f8bcfca38fdd": "사용자 지정 커밋 및 풀 리퀘스트 지침",
-  "dbfe853f1c951250": "풀 리퀘스트에 가이드 탭을 추가합니다. 에이전트가 변경 사항을 설명하고 검토가 필요한 결정을 짚어 줍니다.",
+  "d95524c3dd42349e": "Show the on-demand Review Guide on pull requests. An agent explains the changes in reading order and points out decisions that need review.",
   "1376d0133ea47960": "검토 가이드",
   "d5369c73812d6bce": "여러 단계에 걸쳐 풀 리퀘스트를 읽으므로 코딩 에이전트여야 합니다. 끄면 작성 모델을 사용하며, 그 모델이 텍스트 생성기라면 Codex나 Claude를 사용합니다.",
   "dec43e2a35a7a286": "검토 가이드 모델",
@@ -22286,9 +22399,11 @@
       }
     ]
   ],
-  "096b3d102dab8453": [["path"], "을(를) 코드에서 열기"],
+  "f3eb55db47510701": ["Open ", ["path"], " in Changes"],
   "c6f1cf8fa65bd731": "이 줄에 대해 에이전트에게 질문…",
   "b49050ab2461b353": "에이전트에게 질문",
+  "81a2c094bb69268f": "Focused excerpt",
+  "c84959663ee72177": "Open in Changes",
   "8808ccb28390d7b6": [
     {
       "i": 1,
@@ -22317,7 +22432,7 @@
     },
     "번째 줄은 불러온 변경 사항에 없습니다."
   ],
-  "400e883fd0e1a9b6": "코드에서 열기",
+  "b9b6bbd1e1ea189f": "Full file",
   "67d8d81163c601bc": [
     [
       "count",
@@ -22345,6 +22460,8 @@
   "3e2bfa1bf4ad5551": "제품 결정",
   "639eca5ec1a73f26": "판단할 위험",
   "391039d1a7a1a337": "접근성 결정",
+  "3c1c41bbc42442b6": "Tour progress",
+  "b5f6501ee4e66ef4": ["Go to stop ", ["number"]],
   "4b13408f82da728d": "이전 단계",
   "8c1c30d4693ca746": "다음 단계",
   "e939b82d11ab1f54": "이 단계의 다른 항목",
@@ -22366,6 +22483,7 @@
   ],
   "8a79c29136eccfc5": "생각해 볼 질문",
   "ece7c08d198323df": "이 단계에 대해 질문",
+  "e1521a2f6a7c56ca": "Mark stop files viewed",
   "ebca1b949acd0b6f": [
     "다음: ",
     {

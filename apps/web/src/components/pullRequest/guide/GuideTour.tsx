@@ -33,6 +33,11 @@ export function GuideTour({
   onAsk,
   onFinish,
   onOpenFile,
+  unifiedHeader,
+  changesBar,
+  hideRail = false,
+  onMarkFilesViewed,
+  scrollContainerRef,
 }: {
   environmentId: EnvironmentId;
   reference: PullRequestRef;
@@ -43,6 +48,11 @@ export function GuideTour({
   onAsk: ((stop: number, question: string) => void) | null;
   onFinish: (() => void) | null;
   onOpenFile: (path: string) => void;
+  unifiedHeader?: ReactNode;
+  changesBar?: ReactNode;
+  hideRail?: boolean;
+  onMarkFilesViewed?: ((paths: ReadonlyArray<string>) => void) | undefined;
+  scrollContainerRef?: ((node: HTMLDivElement | null) => void) | undefined;
 }) {
   const key = guideProgressKey(guideRunKey(environmentId, reference), guide.headSha);
   const tour = useGuideProgress(key);
@@ -70,6 +80,7 @@ export function GuideTour({
   });
 
   const scrollRef = useRef<HTMLDivElement>(null);
+  const stopAnchorRef = useRef<HTMLDivElement>(null);
   const railRef = useRef<HTMLElement>(null);
   const goTo = (next: number) => {
     const focused = document.activeElement;
@@ -82,7 +93,11 @@ export function GuideTour({
       seen: next > position ? new Set(current.seen).add(position) : current.seen,
     }));
     setRailOpen(false);
-    scrollRef.current?.scrollTo({ top: 0 });
+    if (unifiedHeader && stopAnchorRef.current) {
+      stopAnchorRef.current.scrollIntoView({ block: "start" });
+    } else {
+      scrollRef.current?.scrollTo({ top: 0 });
+    }
   };
   const step = (delta: 1 | -1) => goTo(stepTourPosition(position, delta, stopCount));
 
@@ -113,17 +128,31 @@ export function GuideTour({
 
   return (
     <div
-      ref={scrollRef}
+      ref={(node) => {
+        scrollRef.current = node;
+        scrollContainerRef?.(node);
+      }}
       tabIndex={-1}
       data-workspace-focus-default
       aria-keyshortcuts="J K"
       className="@container/guide h-full overflow-y-auto scrollbar-gutter-both outline-none"
     >
-      <div className="mx-auto grid max-w-[100rem] gap-6 px-4 py-4 @min-[56rem]/guide:grid-cols-[16rem_minmax(0,1fr)] @min-[90rem]/guide:gap-8 @min-[90rem]/guide:px-6">
-        <aside ref={railRef} className="sticky top-4 self-start @max-[56rem]/guide:hidden">
-          <GuideRail stops={guide.stops} position={position} seen={tour.seen} onSelect={goTo} />
-        </aside>
+      {unifiedHeader}
+      <div
+        ref={stopAnchorRef}
+        className={
+          hideRail
+            ? "mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 pt-2 pb-16 sm:px-6"
+            : "mx-auto grid max-w-[100rem] gap-6 px-4 py-4 @min-[56rem]/guide:grid-cols-[16rem_minmax(0,1fr)] @min-[90rem]/guide:gap-8 @min-[90rem]/guide:px-6"
+        }
+      >
+        {!hideRail ? (
+          <aside ref={railRef} className="sticky top-4 self-start @max-[56rem]/guide:hidden">
+            <GuideRail stops={guide.stops} position={position} seen={tour.seen} onSelect={goTo} />
+          </aside>
+        ) : null}
         <main className="flex min-w-0 flex-col gap-4">
+          {changesBar}
           {banner}
           {diff.error !== null ? (
             <p className="text-xs text-muted-foreground">
@@ -158,6 +187,7 @@ export function GuideTour({
               diffLoading={diff.loading}
               commenting={commenting}
               onStep={step}
+              onSelectStop={goTo}
               onAsk={onAsk === null ? null : (question) => onAsk(position, question)}
               onFinish={
                 onFinish === null
@@ -168,6 +198,8 @@ export function GuideTour({
                     }
               }
               onOpenFile={onOpenFile}
+              onMarkFilesViewed={onMarkFilesViewed}
+              hasExternalRail={hideRail}
             />
           )}
         </main>

@@ -129,6 +129,7 @@ export function PullRequestPrimaryAction({
   pendingAction,
   perform,
   resolveConflicts,
+  inlineConfirm: providedInlineConfirm,
 }: {
   pullRequestKey: string;
   primaryAction: ReturnType<typeof resolvePullRequestPrimaryControl> | null;
@@ -146,10 +147,12 @@ export function PullRequestPrimaryAction({
   pendingAction: PullRequestAction | null;
   perform: PerformPullRequestAction;
   resolveConflicts: ReactNode;
+  inlineConfirm?: ReturnType<typeof useInlineActionConfirm>;
 }) {
   const gt = useGT();
   const resolve = useMessages();
-  const inlineConfirm = useInlineActionConfirm(pullRequestKey);
+  const fallbackConfirm = useInlineActionConfirm(pullRequestKey);
+  const inlineConfirm = providedInlineConfirm ?? fallbackConfirm;
   const actionPending = pendingAction !== null;
   const hasMergeMenu =
     (allowedMergeMethods.length > 1 && onSelectMergeMethod !== undefined) ||
