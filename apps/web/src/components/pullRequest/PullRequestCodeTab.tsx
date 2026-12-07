@@ -89,7 +89,7 @@ import {
   canResolvePullRequestThread,
 } from "@t3tools/client-runtime/pull-request-editing";
 import { fileDiffRows } from "@t3tools/client-runtime/review-guide-tour";
-import { isTestChangedFile } from "@t3tools/shared/changedFileKind";
+import { classifyChangedFile, isTestChangedFile } from "@t3tools/shared/changedFileKind";
 import { orderDiffFilesForReview } from "@t3tools/client-runtime/diff-file-order";
 import { isWorkspaceImagePreviewPath } from "@t3tools/shared/mediaPreview";
 import {
@@ -258,6 +258,7 @@ const DIFF_CARD_CSS = `
 
 const DIFF_CARD_LAYOUT = { paddingTop: 12, paddingBottom: 24, gap: 12 } as const;
 
+const LARGE_DIFF_AUTO_COLLAPSE_LINES = 500;
 const NO_SLICES: ReadonlyArray<DiffSlice> = [];
 
 // Query results outlive the panel's slices, so their parses survive closing and reopening
@@ -668,7 +669,6 @@ function PullRequestCodeTab({
   // Initialize the shared tokenizer and workers while the diff request is still pending.
   const workerPoolReady = useDiffWorkerPoolReady(useDiffWorkerPool());
   const settings = useClientSettings((settings) => ({
-    diffFilesCollapsed: settings.diffFilesCollapsed,
     diffIgnoreWhitespace: settings.diffIgnoreWhitespace,
     diffLayout: settings.diffLayout,
     wordWrap: settings.wordWrap,
@@ -677,12 +677,7 @@ function PullRequestCodeTab({
   const [markdownModes, setMarkdownModes] = useState<ReadonlyMap<string, MarkdownDiffMode>>(
     () => new Map(),
   );
-  const foldGroup = (path: string) => {
-    const group = isTestChangedFile(path) ? folds.test : folds.source;
-    return group.override === null && settings.diffFilesCollapsed
-      ? { ...group, override: "folded" as const }
-      : group;
-  };
+  const foldGroup = (path: string) => (isTestChangedFile(path) ? folds.test : folds.source);
   const setFoldChoices = (
     path: string,
     update: (choices: FileDiffFoldChoices) => FileDiffFoldChoices,
@@ -1261,8 +1256,25 @@ function PullRequestCodeTab({
 
   const foldsAsViewed = (path: string) =>
     filesViewedEnabled && isFileViewed(path) && !isFileViewedStale(path);
-  const items: CodeViewDiffItem<ReviewAnnotationGroup>[] = annotatedFiles.map(
-    ({
+  const isAutoCollapsedByNoise = (file: (typeof annotatedFiles)[number]): boolean => {
+    if (annotatedFiles.length <= 1) return false;
+    if (
+      file.annotations.some(
+        (annotation) =>
+          annotation.metadata.threads.length > 0 || annotation.metadata.pending.length > 0,
+      )
+    ) {
+      return false;
+    }
+    if (classifyChangedFile(file.path) === "generated" || file.path.endsWith(".snap")) {
+      return true;
+    }
+    return file.fileDiff.unifiedLineCount > LARGE_DIFF_AUTO_COLLAPSE_LINES;
+  };
+  const defaultCollapsedFor = (file: (typeof annotatedFiles)[number]): boolean =>
+    foldsAsViewed(file.path) || isAutoCollapsedByNoise(file);
+  const items: CodeViewDiffItem<ReviewAnnotationGroup>[] = annotatedFiles.map((file) => {
+    const {
       fileKey,
       foldKey,
       path,
@@ -1270,29 +1282,28 @@ function PullRequestCodeTab({
       markdownRendered,
       annotations,
       annotationsVersion,
-    }) => {
-      const group = foldGroup(path);
-      const collapsed = isFileDiffCollapsed(
-        foldKey,
-        group.override,
-        group.choices,
-        foldsAsViewed(path),
-      );
-      const viewedMark = filesViewedEnabled
-        ? `e${isFileViewed(path) ? "v" : ""}${isFileViewedStale(path) ? "s" : ""}`
-        : "";
-      return {
-        id: fileKey,
-        type: "diff" as const,
-        fileDiff: viewerFileDiff,
-        annotations,
-        collapsed,
-        version: fnv1a32(
-          `${collapsed ? "1" : "0"}:${markdownRendered ? "m" : "s"}:${viewedMark}:${annotationsVersion}`,
-        ),
-      };
-    },
-  );
+    } = file;
+    const group = foldGroup(path);
+    const collapsed = isFileDiffCollapsed(
+      foldKey,
+      group.override,
+      group.choices,
+      defaultCollapsedFor(file),
+    );
+    const viewedMark = filesViewedEnabled
+      ? `e${isFileViewed(path) ? "v" : ""}${isFileViewedStale(path) ? "s" : ""}`
+      : "";
+    return {
+      id: fileKey,
+      type: "diff" as const,
+      fileDiff: viewerFileDiff,
+      annotations,
+      collapsed,
+      version: fnv1a32(
+        `${collapsed ? "1" : "0"}:${markdownRendered ? "m" : "s"}:${viewedMark}:${annotationsVersion}`,
+      ),
+    };
+  });
   const fileKeys = items.map((item) => item.id);
   const collapsedFileKeys = new Set(
     items.filter((item) => item.collapsed === true).map((item) => item.id),
@@ -1339,9 +1350,13 @@ function PullRequestCodeTab({
     if (file === undefined) return;
     const { path, foldKey } = file;
     const { override } = foldGroup(path);
-    const viewed = foldsAsViewed(path);
+    const defaultCollapsed = defaultCollapsedFor(file);
     setFoldChoices(path, (current) =>
-      withFileDiffFold(current, foldKey, !isFileDiffCollapsed(foldKey, override, current, viewed)),
+      withFileDiffFold(
+        current,
+        foldKey,
+        !isFileDiffCollapsed(foldKey, override, current, defaultCollapsed),
+      ),
     );
   };
 
@@ -1357,7 +1372,10 @@ function PullRequestCodeTab({
       setViewed(file.path, viewed, commit === null ? file.fileDiff.newObjectId : undefined);
     }
     for (const file of range) {
-      const collapsed = foldGroup(file.path).override === null ? undefined : viewed;
+      const collapsed =
+        foldGroup(file.path).override === null && (viewed || !isAutoCollapsedByNoise(file))
+          ? undefined
+          : viewed;
       setFoldChoices(file.path, (current) => withFileDiffFold(current, file.foldKey, collapsed));
     }
   };

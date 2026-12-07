@@ -195,7 +195,7 @@ export function PullRequestsColumn({
       <WorkspacePageHeader
         electron={isElectron}
         reserveNativeControls={!rightPanelOpen}
-        className="relative bg-background"
+        className="relative bg-background [--workspace-gutter-start:calc(env(safe-area-inset-left)+0.75rem)] [--workspace-gutter-end:calc(env(safe-area-inset-right)+0.75rem)] @lg/pr-list:[--workspace-gutter-start:calc(env(safe-area-inset-left)+1.25rem)] @lg/pr-list:[--workspace-gutter-end:calc(env(safe-area-inset-right)+1.25rem)]"
       >
         {titlebarControls}
         {condensed ? (
@@ -259,7 +259,7 @@ export function PullRequestsColumn({
 
       <div
         ref={scrollRef}
-        className="topbar-scroll-fade scrollbar-gutter-both min-h-0 flex-1 overflow-y-auto"
+        className="topbar-scroll-fade scrollbar-gutter-stable @6xl/pr-list:scrollbar-gutter-both min-h-0 flex-1 overflow-y-auto"
       >
         <WorkspacePageContainer width="expanded" className="min-h-full gap-3">
           <div className="flex flex-col gap-2.5">

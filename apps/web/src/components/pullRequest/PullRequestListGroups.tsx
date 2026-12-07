@@ -53,7 +53,7 @@ function PullRequestGroupHeader({
       type="button"
       aria-expanded={open}
       onClick={onToggle}
-      className="flex w-full cursor-pointer items-center gap-2 rounded-lg bg-muted/50 px-3 py-2 text-left text-xs transition-colors hover:bg-muted/80 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+      className="flex w-full cursor-pointer items-center gap-2 rounded-lg bg-muted/50 px-2 py-2 @lg:px-3 text-left text-xs transition-colors hover:bg-muted/80 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
     >
       <ChevronRightIcon
         aria-hidden

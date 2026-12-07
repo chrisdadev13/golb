@@ -624,7 +624,7 @@ export function IssuesPage() {
         const showScope = new Set(group.rows.map((row) => row.scope.toLowerCase())).size > 1;
         return (
           <section key={issueTrackerKey(group.tracker)} className="flex flex-col gap-1">
-            <h2 className="flex min-w-0 items-center gap-1.5 whitespace-nowrap px-3 text-xs font-medium text-muted-foreground">
+            <h2 className="flex min-w-0 items-center gap-1.5 whitespace-nowrap px-2 @lg:px-3 text-xs font-medium text-muted-foreground">
               <presentation.Icon aria-hidden className="size-3.5 shrink-0" />
               <span className="shrink-0">{presentation.providerName}</span>
               <span className="min-w-0 truncate font-normal">
@@ -642,7 +642,7 @@ export function IssuesPage() {
               </span>
             </h2>
             {!group.tracker.configured ? (
-              <p className="px-3 text-sm text-muted-foreground">
+              <p className="px-2 @lg:px-3 text-sm text-muted-foreground">
                 {group.tracker.detail === null
                   ? gt`This tracker cannot be read right now.`
                   : issueTrackerDetailText(group.tracker.detail, resolve)}
@@ -651,13 +651,13 @@ export function IssuesPage() {
             {group.errors.map((error) => (
               <p
                 key={`${error.environmentId}:${error.projectTitle}`}
-                className="px-3 text-xs text-destructive"
+                className="px-2 @lg:px-3 text-xs text-destructive"
               >
                 {error.projectTitle}: {error.message}
               </p>
             ))}
             {group.tracker.configured && group.rows.length === 0 && group.errors.length === 0 ? (
-              <p className="px-3 text-sm text-muted-foreground">
+              <p className="px-2 @lg:px-3 text-sm text-muted-foreground">
                 {debouncedQuery ? (
                   <T>Nothing matches that.</T>
                 ) : (
@@ -687,7 +687,7 @@ export function IssuesPage() {
               return (
                 <Fragment key={environmentId}>
                   {moreFailure === null ? null : (
-                    <p className="px-3 text-xs text-destructive">{moreFailure}</p>
+                    <p className="px-2 @lg:px-3 text-xs text-destructive">{moreFailure}</p>
                   )}
                   <Button
                     size="sm"
@@ -723,7 +723,7 @@ export function IssuesPage() {
           <WorkspacePageHeader
             electron={isElectron}
             reserveNativeControls={!rightPanelState.isOpen}
-            className="relative bg-background"
+            className="relative bg-background [--workspace-gutter-start:calc(env(safe-area-inset-left)+0.75rem)] [--workspace-gutter-end:calc(env(safe-area-inset-right)+0.75rem)] @lg/issue-list:[--workspace-gutter-start:calc(env(safe-area-inset-left)+1.25rem)] @lg/issue-list:[--workspace-gutter-end:calc(env(safe-area-inset-right)+1.25rem)]"
           >
             <WorkspaceBreadcrumb ariaLabel={gt`Issues breadcrumb`}>
               <WorkspaceBreadcrumbItem current>
@@ -757,7 +757,7 @@ export function IssuesPage() {
             </div>
           </WorkspacePageHeader>
 
-          <div className="topbar-scroll-fade scrollbar-gutter-both min-h-0 flex-1 overflow-y-auto">
+          <div className="topbar-scroll-fade scrollbar-gutter-stable @6xl/issue-list:scrollbar-gutter-both min-h-0 flex-1 overflow-y-auto">
             <WorkspacePageContainer width="expanded" className="min-h-full gap-4">
               <div className="flex flex-wrap items-center gap-2">
                 <div className="min-w-0 basis-full @lg/issue-list:min-w-48 @lg/issue-list:basis-0 @lg/issue-list:flex-1">
