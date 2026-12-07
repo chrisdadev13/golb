@@ -1,121 +1,194 @@
 <p align="center">
-  <a href="https://t3.codes">
-    <img src="./assets/prod/t3-black-web-icon-192x192.png" width="80" height="80" alt="T3 Code logo" />
-  </a>
+  <img src="./assets/prod/black-macos-1024.png" width="88" height="88" alt="Golb logo" />
 </p>
 
-<h1 align="center">T3 Code</h1>
+<h1 align="center">Golb</h1>
 
-<p align="center">The open-source control plane for coding agents.</p>
+<p align="center">An unofficial fork of <a href="https://github.com/pingdotgg/t3code">T3 Code</a> for running coding agents locally and in cloud machines.</p>
 
 <p align="center">
-  <a href="https://t3.codes/download"><strong>Download</strong></a> ·
-  <a href="https://apps.apple.com/us/app/t3-code-remote-claude-more/id6787819824">iOS</a> ·
-  <a href="https://play.google.com/store/apps/details?id=com.t3tools.t3code">Android</a> ·
-  <a href="https://app.t3.codes">Web</a> ·
+  <a href="#build-from-source"><strong>Build from source</strong></a> ·
+  <a href="#screenshots">Screenshots</a> ·
+  <a href="#whats-different-in-this-fork">What's different</a> ·
   <a href="./docs/README.md">Docs</a> ·
-  <a href="https://discord.gg/jn4EGJjrvv">Discord</a>
+  <a href="https://github.com/pingdotgg/t3code">Upstream T3 Code</a> ·
+  <a href="./LICENSE">License</a> ·
+  <a href="#trademarks-and-attribution">Trademarks</a>
 </p>
+
+> [!IMPORTANT]
+> **Golb is an unofficial, independent fork based on the MIT-licensed [T3 Code](https://github.com/pingdotgg/t3code) source code** created by Theo and T3 Tools, Inc. It is **not affiliated with, endorsed by, sponsored by, or maintained by T3 Tools, Inc.**
+>
+> Looking for the official T3 Code desktop app, CLI, hosted web app, or mobile apps? See the official upstream repository at [github.com/pingdotgg/t3code](https://github.com/pingdotgg/t3code) or [t3.codes](https://t3.codes).
 
 <p align="center">
-  <a href="https://t3.codes">
-    <img src="./.github/readme/hero.webp" width="100%" alt="T3 Code on desktop with a finished Claude thread, next to the phone app asking to approve a command from Codex" />
-  </a>
+  <img src="./.github/readme/hero.webp" width="100%" alt="Golb workspace showing an active thread with lifted tabs, pixel-grid sidebar status icons, compact composer, and a split Changes file tree" />
 </p>
 
-T3 Code runs the coding agents on your machine and gives them one fast interface. Start a thread at your desk, then approve the next step from your phone.
+Golb runs the coding agents installed on your machine—or inside your own cloud sandboxes—behind one fast interface. Because it is a fork of [T3 Code](https://github.com/pingdotgg/t3code), it inherits the core server, orchestration, and provider ecosystem while experimenting with cloud machines, CI offloading, automations, and a redesigned workspace UI.
 
-It works with Claude Code, Codex, OpenCode, Grok Build, Antigravity, Kiro, Pi, Muse Code, fx, and any [ACP](./docs/user/providers-acp.md) agent. If an agent is set up on your computer, T3 Code can control it.
+It works with Claude Code, Codex, OpenCode, Grok Build, Antigravity, Kiro, Pi, Muse Code, fx, and any [ACP](./docs/user/providers-acp.md) agent using your existing accounts and subscriptions.
 
-## What you get
+## Screenshots
 
-- **Your subscriptions.** T3 Code does not resell tokens. It drives the agents you are already signed in to.
-- **Every agent in one place.** Change models in the middle of a thread. Let Claude hand a task to Codex.
-- **Desktop, web, and phone.** One server, and every client shows the same threads. There are apps for iOS and Android.
-- **Remote ready.** Run agents on any machine. Connect over your local network, Tailscale, or [T3 Connect](./docs/user/remote-access.md).
-- **Git built in.** Each thread can work in its own worktree. Review the diff, then commit, push, and open a pull request with one button.
-- **Fast.** Performance is a feature here. We measure it, and we treat a dropped frame as a bug.
-- **Open.** Source code is MIT licensed. If you don't like something, fork it under your own branding (see [Trademarks and forks](#trademarks-and-forks)).
+<table>
+  <tr>
+    <td width="50%">
+      <img src="./.github/readme/home.webp" width="100%" alt="Golb two-column Home page with project switcher, scoped search, and recent threads" />
+      <br />
+      <sub><strong>Home</strong> — two-column project switcher, scoped thread search, and live status list.</sub>
+    </td>
+    <td width="50%">
+      <img src="./.github/readme/prompt-canvas.webp" width="100%" alt="Golb minimalist new-thread prompt canvas with model picker, checkout selector, and branch indicator" />
+      <br />
+      <sub><strong>Prompt canvas</strong> — minimalist new-thread composer with model, checkout, and branch controls.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <img src="./.github/readme/diff-review.webp" width="100%" alt="Golb full-panel unified diff review showing additions, deletions, and changed files tree" />
+      <br />
+      <sub><strong>Diff review</strong> — full-panel unified diff view with a clean file tree tab.</sub>
+    </td>
+    <td width="50%">
+      <img src="./.github/readme/cloud-machines.webp" width="100%" alt="Golb Cloud machines settings with AI-guided setup, Boat.dev, Vercel Sandbox, custom drivers, and base snapshot pre-baking" />
+      <br />
+      <sub><strong>Cloud machines</strong> — BYOC sandboxes (Boat.dev, Vercel Sandbox, or custom commands) with AI-guided setup and base snapshots.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <img src="./.github/readme/automations.webp" width="100%" alt="Golb Automations page showing suggested scheduled prompts and New automation button" />
+      <br />
+      <sub><strong>Automations</strong> — scheduled local or cloud prompts with a full-page editor.</sub>
+    </td>
+    <td width="50%">
+      <img src="./.github/readme/models.webp" width="100%" alt="Golb Models settings page showing five drag-to-reorder default model slots across providers" />
+      <br />
+      <sub><strong>Model loadouts</strong> — drag-to-reorder default model slots across configured providers.</sub>
+    </td>
+  </tr>
+</table>
 
-## Install
+## What's different in this fork
 
-### Desktop app
+Everything in Golb builds directly on [upstream T3 Code](https://github.com/pingdotgg/t3code). Current fork additions and changes include:
 
-[Download T3 Code](https://t3.codes/download) for macOS, Windows, or Linux. You can also use a package manager:
+- **BYOC Cloud Machines & sandboxes.** Launch agent threads in isolated cloud sandboxes via [Boat.dev](https://boat.dev), Vercel Sandbox, or a custom shell command driver—with GitHub-first auth, auto-pairing, Base Snapshots, local work handoff, AI-guided setup (persisted install scripts and environment variables), tunnel fallback, and automatic cleanup.
+- **CI Mode.** Offload checks and git hooks to synced cloud runners with incremental git-patch sync and base-commit alignment.
+- **Automations.** Dedicated Automations view under Home with a full-page editor supporting scheduled local or cloud execution.
+- **Redesigned Home and workspace.** Two-column Home page with project switcher, scoped search, and GitHub owner avatar fallbacks; inset workspace chrome; minimalist new-thread prompt canvas and compact composer; default thread tabs with side chats (`Cmd+T`); animated 3×3 pixel-grid thread and PR status indicators in the sidebar; and a full-page Settings layout.
+- **Model loadouts.** Default model loadout picker and settings page for quick switching across providers.
+- **Unified PR review flow.** Status-grouped PR list, relevance-sorted diffs, markdown diff rendering, auto-collapsed sidebar, expanded diffs by default, and on-demand guided reviews.
+- **Notification chimes.** OpenCode-style notification chimes with per-event sound pickers.
+- **Isolated branding and local state.** Packaged as `golb` (`com.golb.desktop`, `golb://` and `golb-dev://` URL schemes) with desktop state stored under `~/.golb` (`golb-v2` / `golb-dev` user data) so it can run alongside an official T3 Code installation without colliding.
 
-| Platform       | Command                                                              |
-| -------------- | -------------------------------------------------------------------- |
-| macOS          | `brew install --cask t3-code`                                        |
-| Windows        | `winget install T3Tools.T3Code` or `scoop install extras/t3code`     |
-| Arch Linux     | `yay -S t3code-bin`                                                  |
-| Nix            | `nix profile add github:NixOS/nixpkgs/nixos-unstable#t3code`         |
-| Debian, Ubuntu | `.deb` from [Releases](https://github.com/pingdotgg/t3code/releases) |
+## Core capabilities (inherited from T3 Code)
 
-### Command line
+- **Your subscriptions.** Drives the coding agents you are already signed in to without reselling tokens.
+- **Every agent in one place.** Switch models mid-thread and hand tasks between agents.
+- **Local and remote ready.** Run agents on your machine or connect over your local network, SSH, or Tailscale.
+- **Git built in.** Per-thread worktrees, diff review, commit, push, and pull request workflows.
+- **Open source.** MIT-licensed source code forked from [T3 Code](https://github.com/pingdotgg/t3code).
 
-This installs the `t3` command. Run `t3` to start the server and open the web app.
+## Build from source
+
+> [!NOTE]
+> **Golb is currently source-only.** There are no prebuilt Golb installers, Homebrew casks, npm packages, or app store releases. Official install scripts (`t3.codes`), `npx t3@latest`, and the official mobile app store listings belong to upstream **T3 Code**, not this fork.
+
+### 1. Install Vite+
+
+Install [Vite+](https://viteplus.dev/guide/) (`vp` manages the pinned Node.js version declared in [`package.json`](./package.json)):
 
 ```bash
-curl -fsSL https://t3.codes/install.sh | sh
+curl -fsSL https://vite.plus | bash
 ```
 
 On Windows, in PowerShell:
 
 ```powershell
-irm https://t3.codes/install.ps1 | iex
+irm https://vite.plus/ps1 | iex
 ```
 
-To try it once without an install, run `npx t3@latest`.
+_(Optional: install Rust/Cargo if you want the native process telemetry helper in `native/resource-monitor`.)_
 
-### Phone
+### 2. Clone and install dependencies
 
-Get the app from the [App Store](https://apps.apple.com/us/app/t3-code-remote-claude-more/id6787819824) or [Google Play](https://play.google.com/store/apps/details?id=com.t3tools.t3code). Then follow [remote access](./docs/user/remote-access.md) to connect it to your computer.
+```bash
+git clone https://github.com/chrisdadev13/golb.git
+cd golb
+vp i
+```
 
-### Sign in to an agent
+On Windows, clone with long paths enabled so `.repos/` checks out cleanly:
 
-T3 Code needs one agent that is installed and signed in. For example, install [Claude Code](https://claude.com/product/claude-code) and run `claude auth login`, or install [Codex CLI](https://developers.openai.com/codex/cli) and run `codex login`.
+```powershell
+git clone -c core.longpaths=true https://github.com/chrisdadev13/golb.git
+```
 
-[Provider setup](./docs/user/install.md#providers) has the steps for each agent. [Install T3 Code](./docs/user/install.md) covers nightly builds, AppImage, WSL, and NixOS.
+### 3. Run or package Golb
 
-## "Wait, what are you selling me?"
+| Goal                                                      | Command                      |
+| --------------------------------------------------------- | ---------------------------- |
+| Run local server + web app (open the printed pairing URL) | `vp run dev`                 |
+| Run Electron desktop app in dev mode                      | `vp run dev:desktop`         |
+| Build & install `golb (Beta).app` on Apple Silicon macOS  | `vp run install:desktop:mac` |
+| Package macOS `.dmg`                                      | `vp run dist:desktop:dmg`    |
+| Package Windows installer                                 | `vp run dist:desktop:win`    |
+| Package Linux `AppImage`                                  | `vp run dist:desktop:linux`  |
 
-Nothing. We built T3 Code because we wanted the best possible development experience with agents. We were inspired by existing solutions like the Codex desktop app, Conductor, Claude Desktop and Cursor Glass, but none met our bar.
+The packaged Golb desktop app stores its local state in `~/.golb`. When running dev servers from source, refer to [`docs/operations/00_development.md`](./docs/operations/00_development.md) for dev state directories and port offsets.
 
-We wanted something performant, remote-ready, and truly open. If we ever go the wrong direction, we want you to have everything you need to fork the source code and build the tool that you want, under your own name and branding.
+### 4. Sign in to an agent
+
+Like upstream T3 Code, Golb needs at least one coding agent installed and signed in—for example [Claude Code](https://claude.com/product/claude-code) (`claude auth login`) or [Codex CLI](https://developers.openai.com/codex/cli) (`codex login`). See [provider setup](./docs/user/install.md#providers) for every supported agent.
 
 ## Documentation
 
-- [Install and first run](./docs/user/install.md)
-- [Remote access from a phone or another machine](./docs/user/remote-access.md)
+The documentation under [`docs/`](./docs/README.md) is inherited from upstream [T3 Code](https://github.com/pingdotgg/t3code) and still refers to T3 Code in places, including upstream install instructions, internal `@t3tools/*` workspace names, and `T3CODE_*` environment variables:
+
+- [Provider setup and inherited install notes](./docs/user/install.md)
+- [Remote access](./docs/user/remote-access.md)
 - [Permission modes](./docs/user/permission-modes.md)
 - [Source control](./docs/user/source-control.md)
 - [Connect outside agents over MCP](./docs/user/outside-agents.md)
 - [FAQ](./docs/user/faq.md)
 
-[All docs](./docs/README.md) has the full list.
+[All docs](./docs/README.md) has the full index.
 
-## Contributing
+## Contributing and issues
 
-We have limited review capacity. Small, focused fixes are the most likely to be merged. Features need an approved discussion first.
+Golb is an independent, unofficial fork of T3 Code.
 
-- Read [CONTRIBUTING.md](./CONTRIBUTING.md) before you report a bug or open a pull request.
-- Put feature requests in [Ideas](https://github.com/pingdotgg/t3code/discussions/categories/ideas).
-- Build from source with the [development runbook](./docs/operations/00_development.md#first-checkout). The [architecture overview](./docs/internals/01_architecture.md) explains how it works.
-- Get help in [Discord](https://discord.gg/jn4EGJjrvv).
+- Open issues and pull requests for Golb at [github.com/chrisdadev13/golb/issues](https://github.com/chrisdadev13/golb/issues).
+- **Please do not report Golb bugs or issues to the upstream T3 Code repository or Discord** unless you have reproduced them on an official build of [pingdotgg/t3code](https://github.com/pingdotgg/t3code).
+- For source builds and internals, see the [development runbook](./docs/operations/00_development.md#first-checkout) and [architecture overview](./docs/internals/01_architecture.md).
+
+_(Looking for the earlier standalone Electrobun experiment previously hosted at `chrisdadev13/golb`? It has been moved to [chrisdadev13/golb-legacy](https://github.com/chrisdadev13/golb-legacy).)_
+
+## Credits and upstream
+
+Massive thanks to Theo, T3 Tools, Inc., and all contributors to [T3 Code](https://github.com/pingdotgg/t3code) for creating T3 Code and releasing its source code under the MIT License. Almost all of the foundation powering Golb comes from upstream T3 Code.
 
 ## License
 
-The source code in this repository is licensed under the [MIT License](./LICENSE).
+The source code in this repository is licensed under the [MIT License](./LICENSE), derived from [pingdotgg/t3code](https://github.com/pingdotgg/t3code). The original `Copyright (c) 2026 T3 Tools Inc.` copyright notice and permission notice in [`LICENSE`](./LICENSE) are preserved in full.
 
-## Trademarks and forks
+## Trademarks and attribution
 
-The MIT license applies **only to the source code**. It does not grant any rights to T3 Tools, Inc.'s trademarks, branding, or trade dress, including the **T3 Code** name, wordmark, logos, and application icons.
+The MIT License applies **only to the source code**. It does not grant any rights to T3 Tools, Inc.'s trademarks, service marks, trade names, trade dress, or branding—including the names **T3 Code**, **T3 Connect**, and **T3 Tools**, the **T3** wordmark, logos, application icons, official domains, or official package and app store listings.
 
-If you fork, redistribute, or build on T3 Code's source code:
+- **Unofficial fork.** Golb is an unofficial derivative work and is not affiliated with, endorsed by, sponsored by, or maintained by T3 Tools, Inc. All references to T3 Code here are strictly factual attribution to the upstream open-source project.
+- **Internal identifiers.** To keep upstream compatibility manageable, some internal file names, workspace package scopes (`@t3tools/*`), environment variables (`T3CODE_*`), and inherited docs still reflect the upstream codebase. They do not indicate official status or affiliation.
+- **Further forks.** If you fork or redistribute this repository, you must preserve the [`LICENSE`](./LICENSE) notice and comply with T3 Tools, Inc.'s trademark and branding policy in [`TRADEMARK.md`](./TRADEMARK.md).
 
-- **Use your own branding.** Replace the T3 Code name, wordmark, logos, and application icons in any public fork, redistributed build, website, package, or app store listing.
-- **Be explicitly clear that your project is unofficial.** Do not use the T3 Code name, wordmark, logo, or branding in your own projects without making it unmistakably clear that your project is unofficial and not affiliated with or endorsed by T3 Tools, Inc.
+### Official T3 Code channels
 
-Using our name, wordmark, logo, or branding in a way that suggests official status or affiliation is trademark infringement and unlawful. **Any project indicating or implying that it is an official version of T3 Code when it is not will be pursued to the full extent of the law.**
+For the official T3 Code project maintained by T3 Tools, Inc., use only:
 
-See [TRADEMARK.md](./TRADEMARK.md) for the full trademark and branding policy.
+- Websites: [t3.codes](https://t3.codes) and [app.t3.codes](https://app.t3.codes)
+- Source repository and releases: [github.com/pingdotgg/t3code](https://github.com/pingdotgg/t3code)
+- CLI package: [`t3` on npm](https://www.npmjs.com/package/t3)
+- Mobile apps: [iOS App Store](https://apps.apple.com/us/app/t3-code-remote-claude-more/id6787819824) and [Google Play](https://play.google.com/store/apps/details?id=com.t3tools.t3code)
+
+See [`TRADEMARK.md`](./TRADEMARK.md) for the complete upstream trademark and branding policy.
