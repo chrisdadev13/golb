@@ -614,7 +614,7 @@ export const makeBoatSandboxDriver = Effect.fn("BoatSandboxDriver.make")(functio
     const launchCommand = () =>
       requestJson("exec", "POST", `/sandboxes/${encodedId}/commands`, Schema.Unknown, {
         command: input.script,
-        detached: true,
+        detached: input.synchronous !== true,
       });
     const started = yield* launchCommand().pipe(
       Effect.catchIf(
