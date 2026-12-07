@@ -2058,17 +2058,10 @@ export default function ChatView(props: ChatViewProps) {
   const knownIsGitRepo = liveIsGitRepo ?? recallCheckoutIsRepo(environmentId, gitStatusCwd);
   const isGitRepo = knownIsGitRepo ?? true;
   // A plain folder holding tracked repositories has turn diffs without being a Git repository.
-  const hasRepositoryChanges =
-    knownIsGitRepo === true ||
+  const diffAvailable =
+    isGitRepo ||
     (activeProject?.trackedFolders?.length ?? 0) > 0 ||
     turnDiffSummaries.some((summary) => summary.repositories !== undefined);
-  const diffAvailable = knownIsGitRepo === undefined || hasRepositoryChanges;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- seeds the saved tab list when repository discovery confirms a diff is available
-  useEffect(() => {
-    if (activeThreadRef && !embedded && hasRepositoryChanges) {
-      useRightPanelStore.getState().ensureDefaultDiffTab(activeThreadRef);
-    }
-  }, [activeThreadRef, embedded, hasRepositoryChanges]);
   // Provider-native subagents cannot take messages; approvals and questions go to the top-level parent.
   const showProviderSubagentBar = isProviderSubagent;
   const composerMounted = !showProviderSubagentBar;

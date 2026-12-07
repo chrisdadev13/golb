@@ -90,7 +90,7 @@ The server automatically links open PRs matching an unsettled thread's branch. O
 
 ## Open a thread beside the one you are in
 
-On web and desktop, Git threads start with an **All changes** tab. You can move or close it like the other tabs and reopen it from **+ → Diff**. Use **+** to open a terminal, side chat, or another tab. Select the thread title in the panel to return to the full chat.
+On web and desktop, use **+** (or **Changes** in the right panel) to open a diff, terminal, side chat, or another tab. Select the thread title in the panel to return to the full chat.
 
 Subagents, side chats, and [threads on linked machines](./remote-access.md#read-a-linked-machines-threads) open as a tab in the right panel by default so your main thread stays visible.
 

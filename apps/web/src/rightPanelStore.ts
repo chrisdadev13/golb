@@ -140,7 +140,7 @@ export function decodeThreadSurface(surface: object): ThreadSurface | null {
 }
 
 const RIGHT_PANEL_STORAGE_KEY = "t3code:right-panel-state:v2";
-const RIGHT_PANEL_STORAGE_VERSION = 18;
+const RIGHT_PANEL_STORAGE_VERSION = 19;
 
 export const PULL_REQUESTS_PANEL_REF = scopeThreadRef(
   EnvironmentId.make("pull-requests-panel"),
@@ -166,7 +166,6 @@ export interface ThreadRightPanelState {
   isOpen: boolean;
   activeSurfaceId: string | null;
   surfaces: RightPanelSurface[];
-  defaultDiffTabAdded?: true;
   dismissedDeviceSurfaceIds?: string[];
   maximized?: true;
   proactiveDiffTurnId?: RunId;
@@ -187,7 +186,6 @@ interface RightPanelStoreState {
   closeRevisionByThreadKey: Record<string, number>;
   /** Panel terminals the server last listed, per thread and terminal manager snapshot. */
   terminalObservationsByThreadKey: Record<string, PanelTerminalObservation>;
-  ensureDefaultDiffTab: (ref: ScopedThreadRef) => void;
   getUserActionRevision: (ref: ScopedThreadRef) => number;
   markUserAction: (ref: ScopedThreadRef) => number;
   /** Refused if the user chose a panel after expectedUserActionRevision was read. */
@@ -507,7 +505,6 @@ const updateThreadStateMap = (
     !next.isOpen &&
     next.activeSurfaceId === null &&
     next.surfaces.length === 0 &&
-    !next.defaultDiffTabAdded &&
     !next.dismissedDeviceSurfaceIds?.length &&
     next.proactiveDiffTurnId === undefined
   ) {
@@ -715,7 +712,7 @@ export function migratePersistedRightPanelState(persistedState: unknown): {
       ? Object.fromEntries(
           Object.entries(persistedState.byThreadKey as Record<string, ThreadRightPanelState>)
             .filter(([threadKey]) => !isPullRequestsPanelKey(threadKey))
-            .map(([threadKey, threadState]) => {
+            .flatMap(([threadKey, threadState]) => {
               const validThreadState =
                 threadState && typeof threadState === "object" ? threadState : null;
               const renamedSurfaceIds = new Map<unknown, string>();
@@ -840,19 +837,28 @@ export function migratePersistedRightPanelState(persistedState: unknown): {
                 )
                   surfacesById.set(surface.id, surface);
               }
-              const surfaces = [...surfacesById.values()];
+              const deduplicatedSurfaces = [...surfacesById.values()];
               const rawActiveSurfaceId =
                 typeof savedActiveSurfaceId === "string" &&
                 savedActiveSurfaceId.startsWith("side-chat:")
                   ? `thread:${savedActiveSurfaceId.slice("side-chat:".length)}`
                   : (renamedSurfaceIds.get(savedActiveSurfaceId) ?? savedActiveSurfaceId);
-              const persistedActiveSurfaceId = surfaces.some(
+              const persistedActiveSurfaceId = deduplicatedSurfaces.some(
                 (surface) => surface.id === rawActiveSurfaceId,
               )
                 ? (rawActiveSurfaceId ?? null)
                 : rawActiveSurfaceId === "pull-request"
-                  ? (surfaces.find((surface) => surface.kind === "pull-request")?.id ?? null)
+                  ? (deduplicatedSurfaces.find((surface) => surface.kind === "pull-request")?.id ??
+                    null)
                   : null;
+              // Older builds auto-seeded a diff tab on every Git thread; drop it when it was not
+              // the active surface so untouched threads start without an "All changes" tab.
+              const dropAutoSeededDiff =
+                (validThreadState as { defaultDiffTabAdded?: unknown } | null)
+                  ?.defaultDiffTabAdded === true && persistedActiveSurfaceId !== "diff";
+              const surfaces = dropAutoSeededDiff
+                ? deduplicatedSurfaces.filter((surface) => surface.kind !== "diff")
+                : deduplicatedSurfaces;
               const isOpen =
                 surfaces.length > 0 &&
                 (typeof validThreadState?.isOpen === "boolean"
@@ -863,30 +869,42 @@ export function migratePersistedRightPanelState(persistedState: unknown): {
                 ? null
                 : (persistedActiveSurfaceId ??
                   (isOpen || rawActiveSurfaceId === "agents" ? (surfaces[0]?.id ?? null) : null));
+              const dismissedDeviceSurfaceIds = Array.isArray(
+                validThreadState?.dismissedDeviceSurfaceIds,
+              )
+                ? validThreadState.dismissedDeviceSurfaceIds.filter(
+                    (id): id is string => typeof id === "string",
+                  )
+                : undefined;
+              const proactiveDiffTurnId =
+                typeof validThreadState?.proactiveDiffTurnId === "string"
+                  ? RunId.make(validThreadState.proactiveDiffTurnId)
+                  : undefined;
+              if (
+                !isOpen &&
+                activeSurfaceId === null &&
+                surfaces.length === 0 &&
+                !dismissedDeviceSurfaceIds?.length &&
+                proactiveDiffTurnId === undefined
+              ) {
+                return [];
+              }
               return [
-                threadKey,
-                {
-                  isOpen,
-                  surfaces,
-                  activeSurfaceId,
-                  ...(validThreadState?.defaultDiffTabAdded === true
-                    ? { defaultDiffTabAdded: true as const }
-                    : {}),
-                  ...(typeof validThreadState?.proactiveDiffTurnId === "string"
-                    ? { proactiveDiffTurnId: RunId.make(validThreadState.proactiveDiffTurnId) }
-                    : {}),
-                  ...(Array.isArray(validThreadState?.dismissedDeviceSurfaceIds)
-                    ? {
-                        dismissedDeviceSurfaceIds:
-                          validThreadState.dismissedDeviceSurfaceIds.filter(
-                            (id): id is string => typeof id === "string",
-                          ),
-                      }
-                    : {}),
-                  ...(isOpen && validThreadState?.maximized === true
-                    ? { maximized: true as const }
-                    : {}),
-                },
+                [
+                  threadKey,
+                  {
+                    isOpen,
+                    surfaces,
+                    activeSurfaceId,
+                    ...(proactiveDiffTurnId !== undefined ? { proactiveDiffTurnId } : {}),
+                    ...(dismissedDeviceSurfaceIds !== undefined
+                      ? { dismissedDeviceSurfaceIds }
+                      : {}),
+                    ...(isOpen && validThreadState?.maximized === true
+                      ? { maximized: true as const }
+                      : {}),
+                  },
+                ] as const,
               ];
             }),
         )
@@ -927,18 +945,6 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
       userActionRevisionByThreadKey: {},
       closeRevisionByThreadKey: {},
       terminalObservationsByThreadKey: {},
-      ensureDefaultDiffTab: (ref) =>
-        set((state) => {
-          const key = scopedThreadKey(ref);
-          if (state.byThreadKey[key]?.defaultDiffTabAdded) return state;
-          return automaticUpdate(state, key, (thread) => ({
-            ...thread,
-            defaultDiffTabAdded: true,
-            surfaces: thread.surfaces.some((surface) => surface.kind === "diff")
-              ? thread.surfaces
-              : [singletonSurface("diff"), ...thread.surfaces],
-          }));
-        }),
       getUserActionRevision: (ref) =>
         get().userActionRevisionByThreadKey[scopedThreadKey(ref)] ?? 0,
       markUserAction: (ref) => {

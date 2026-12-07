@@ -57,21 +57,53 @@ describe("rightPanelStore", () => {
     );
   });
 
-  it("adds the default diff tab without switching views and remembers closing it", async () => {
-    const store = useRightPanelStore.getState();
-    const readPanel = () =>
-      selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA);
-    store.ensureDefaultDiffTab(refA);
-    expect(readPanel().isOpen).toBe(false);
-    expect(readPanel().surfaces.map((surface) => surface.id)).toEqual(["diff"]);
-    store.activateSurface(refA, "diff");
-    expect(readPanel().activeSurfaceId).toBe("diff");
-    store.closeSurface(refA, "diff");
-    await reloadRightPanelStore();
-    store.ensureDefaultDiffTab(refA);
-    expect(readPanel().surfaces).toEqual([]);
-    store.open(refA, "diff");
-    expect(readPanel().activeSurfaceId).toBe("diff");
+  it("drops inactive auto-seeded diff tabs on migration while keeping active ones", () => {
+    const refC = scopeThreadRef("env-1" as EnvironmentId, ThreadId.make("thread-C"));
+    const migrated = migratePersistedRightPanelState({
+      byThreadKey: {
+        "env-1:thread-A": {
+          isOpen: false,
+          activeSurfaceId: null,
+          surfaces: [{ id: "diff", kind: "diff" }],
+          defaultDiffTabAdded: true,
+        },
+        "env-1:thread-B": {
+          isOpen: true,
+          activeSurfaceId: "file:src/app.ts",
+          surfaces: [
+            { id: "diff", kind: "diff" },
+            {
+              id: "file:src/app.ts",
+              kind: "file",
+              relativePath: "src/app.ts",
+              revealLine: null,
+              revealRequestId: 1,
+            },
+          ],
+          defaultDiffTabAdded: true,
+        },
+        "env-1:thread-C": {
+          isOpen: true,
+          activeSurfaceId: "diff",
+          surfaces: [{ id: "diff", kind: "diff" }],
+          defaultDiffTabAdded: true,
+        },
+      },
+    });
+    expect("env-1:thread-A" in migrated.byThreadKey).toBe(false);
+    expect(selectThreadRightPanelState(migrated.byThreadKey, refA)).toEqual({
+      isOpen: false,
+      activeSurfaceId: null,
+      surfaces: [],
+    });
+    expect(
+      selectThreadRightPanelState(migrated.byThreadKey, refB).surfaces.map((s) => s.id),
+    ).toEqual(["file:src/app.ts"]);
+    expect(selectThreadRightPanelState(migrated.byThreadKey, refC)).toEqual({
+      isOpen: true,
+      activeSurfaceId: "diff",
+      surfaces: [{ id: "diff", kind: "diff" }],
+    });
   });
 
   it("records single and bulk tab closes, newest first", () => {
@@ -704,10 +736,8 @@ describe("rightPanelStore", () => {
     const readPanel = () =>
       selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA);
 
-    store.ensureDefaultDiffTab(refA);
-    store.show(refA);
+    store.open(refA, "diff");
     store.setMaximized(refA, true);
-    store.activateSurface(refA, "diff");
     expect(readPanel()).toMatchObject({
       isOpen: true,
       maximized: true,
@@ -769,7 +799,6 @@ describe("rightPanelStore", () => {
       isOpen: false,
       activeSurfaceId: null,
       surfaces: [{ id: "diff", kind: "diff" }],
-      defaultDiffTabAdded: true,
     });
     expect(selectThreadRightPanelState(migrated.byThreadKey, refB)).toEqual({
       isOpen: true,
