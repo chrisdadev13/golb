@@ -258,23 +258,35 @@ export function StyledDiffCodeView<LAnnotation = undefined>({
       ? options.themeType
       : renderedAppearance;
   const disableFileHeader = options?.disableFileHeader === true;
+  const skipDefaultHeader = disableFileHeader || props.renderCustomHeader !== undefined;
 
-  const changeStatusLabel = (item: CodeViewItem<LAnnotation>) => {
+  const changeStatusBadge = (item: CodeViewItem<LAnnotation>) => {
     if (item.type !== "diff") return null;
     switch (item.fileDiff.type) {
       case "new":
-        return gt({ context: "diff file status" })`added`;
+        return {
+          label: gt({ context: "diff file status" })`Added`,
+          className:
+            "rounded-sm bg-success/12 px-1.5 py-0.5 text-3xs font-medium text-success-foreground",
+        };
       case "deleted":
-        return gt({ context: "diff file status" })`deleted`;
+        return {
+          label: gt({ context: "diff file status" })`Deleted`,
+          className:
+            "rounded-sm bg-destructive/12 px-1.5 py-0.5 text-3xs font-medium text-destructive-foreground",
+        };
       case "rename-pure":
       case "rename-changed":
-        return gt({ context: "diff file status" })`renamed`;
+        return {
+          label: gt({ context: "diff file status" })`Renamed`,
+          className: "rounded-sm bg-muted px-1.5 py-0.5 text-3xs font-medium text-muted-foreground",
+        };
       default:
         return null;
     }
   };
 
-  const resolvedRenderHeaderPrefix = disableFileHeader
+  const resolvedRenderHeaderPrefix = skipDefaultHeader
     ? renderHeaderPrefix
     : (item: CodeViewItem<LAnnotation>) => {
         const prefix = renderHeaderPrefix?.(item);
@@ -287,15 +299,15 @@ export function StyledDiffCodeView<LAnnotation = undefined>({
         );
       };
 
-  const resolvedRenderHeaderMetadata = disableFileHeader
+  const resolvedRenderHeaderMetadata = skipDefaultHeader
     ? renderHeaderMetadata
     : (item: CodeViewItem<LAnnotation>) => {
-        const status = changeStatusLabel(item);
+        const status = changeStatusBadge(item);
         const metadata = renderHeaderMetadata?.(item) ?? null;
         if (status === null) return metadata;
         return (
-          <span className="inline-flex items-center gap-2.5">
-            <span className="text-2xs text-muted-foreground">{status}</span>
+          <span className="inline-flex items-center gap-2">
+            <span className={status.className}>{status.label}</span>
             {metadata}
           </span>
         );

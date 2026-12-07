@@ -6,7 +6,7 @@ import type {
 } from "@pierre/diffs";
 import { FileDiff } from "@pierre/diffs/react";
 import type { PullRequestReviewGuideExcerpt, PullRequestReviewPosition } from "@t3tools/contracts";
-import { ArrowUpRightIcon } from "lucide-react";
+import { ArrowUpRightIcon, Maximize2Icon, Minimize2Icon } from "lucide-react";
 import { T, useGT, Var, plural, part } from "gt-react";
 import { useState } from "react";
 
@@ -36,6 +36,7 @@ import type { PendingReviewComment } from "../pullRequestReviewStore";
 import { excerptRows, fileDiffRows, rowsToPatch } from "@t3tools/client-runtime/review-guide-tour";
 import type { PullRequestCompletionScope } from "../PullRequestMarkdownTextarea";
 import { excerptLoader } from "./GuideExcerpt.logic";
+import { GuideFileDiff } from "./GuideFileDiff";
 import { GuideNoteMarker } from "./GuideNotes";
 import { GuideProse } from "./GuideProse";
 
@@ -47,7 +48,11 @@ const EXCERPT_UNSAFE_CSS = `${DIFF_VIEW_UNSAFE_CSS}
 
 export interface ExcerptNoteMarker {
   readonly line: number;
-  readonly markers: ReadonlyArray<{ readonly marker: string; readonly title: string }>;
+  readonly markers: ReadonlyArray<{
+    readonly marker: string;
+    readonly title: string;
+    readonly body?: string | undefined;
+  }>;
 }
 
 export interface ExcerptCommenting {
@@ -118,27 +123,55 @@ export function GuideExcerpt({
 }) {
   // Keep selections outside ExcerptDiff to survive head reloads.
   const [draft, setDraft] = useState<CommentDraft | null>(null);
+  const [expandedFullFile, setExpandedFullFile] = useState(false);
   const slice = excerptSlice(file, excerpt);
+  const canExpandFullFile = file !== null && slice !== null && slice.shown < slice.total;
 
   return (
     <figure className="flex min-w-0 flex-col gap-1.5">
       {excerpt.caption.trim() !== "" ? (
-        <figcaption className="text-xs text-muted-foreground">
+        <figcaption className="text-xs font-medium text-muted-foreground">
           <GuideProse text={excerpt.caption} plain />
         </figcaption>
       ) : null}
       {slice !== null && file !== null ? (
-        <ExcerptDiff
-          excerpt={excerpt}
-          file={file}
-          slice={slice}
-          draft={draft}
-          setDraft={setDraft}
-          loadDiffFiles={loadDiffFiles}
-          notes={notes}
-          commenting={commenting}
-          onOpenFile={onOpenFile}
-        />
+        expandedFullFile ? (
+          <div className="min-w-0 overflow-hidden rounded-xl border border-border/70">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 bg-muted/30 px-3 py-1.5 text-xs">
+              <span className="min-w-0 truncate font-mono text-foreground">{excerpt.path}</span>
+              <div className="flex shrink-0 items-center gap-1">
+                <Button size="xs" variant="ghost-muted" onClick={() => setExpandedFullFile(false)}>
+                  <Minimize2Icon aria-hidden />
+                  <T>Focused excerpt</T>
+                </Button>
+                <Button size="xs" variant="ghost-muted" onClick={() => onOpenFile(excerpt.path)}>
+                  <ArrowUpRightIcon aria-hidden />
+                  <T>Open in Changes</T>
+                </Button>
+              </div>
+            </div>
+            <GuideFileDiff
+              path={excerpt.path}
+              file={file}
+              commenting={commenting}
+              loadDiffFiles={loadDiffFiles}
+            />
+          </div>
+        ) : (
+          <ExcerptDiff
+            excerpt={excerpt}
+            file={file}
+            slice={slice}
+            draft={draft}
+            setDraft={setDraft}
+            loadDiffFiles={loadDiffFiles}
+            notes={notes}
+            commenting={commenting}
+            canExpandFullFile={canExpandFullFile}
+            onExpandFullFile={() => setExpandedFullFile(true)}
+            onOpenFile={onOpenFile}
+          />
+        )
       ) : loading ? (
         <p className="rounded-lg border border-border/60 px-3 py-2 text-xs text-muted-foreground">
           <T>
@@ -156,7 +189,7 @@ export function GuideExcerpt({
             </T>
           </span>
           <Button size="xs" variant="outline" onClick={() => onOpenFile(excerpt.path)}>
-            <T>Open in Code</T>
+            <T>Open in Changes</T>
           </Button>
         </div>
       )}
@@ -173,6 +206,8 @@ function ExcerptDiff({
   loadDiffFiles,
   notes,
   commenting,
+  canExpandFullFile,
+  onExpandFullFile,
   onOpenFile,
 }: {
   excerpt: PullRequestReviewGuideExcerpt;
@@ -183,6 +218,8 @@ function ExcerptDiff({
   loadDiffFiles: FileDiffContentsLoader;
   notes: ReadonlyArray<ExcerptNoteMarker>;
   commenting: ExcerptCommenting | null;
+  canExpandFullFile: boolean;
+  onExpandFullFile: () => void;
   onOpenFile: (path: string) => void;
 }) {
   const resolvedTheme = useRenderedAppearance();
@@ -260,7 +297,7 @@ function ExcerptDiff({
   };
 
   return (
-    <div className="min-w-0 overflow-hidden rounded-lg border border-border/60">
+    <div className="min-w-0 overflow-hidden rounded-xl border border-border/70">
       <FileDiff<ExcerptAnnotation>
         fileDiff={slice.fileDiff}
         options={options}
@@ -269,12 +306,22 @@ function ExcerptDiff({
         renderAnnotation={(annotation) => (
           <div className="font-sans">
             {annotation.metadata.markers.length > 0 ? (
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1 text-xs">
+              <div className="space-y-1.5 border-y border-info/20 bg-info/6 px-3.5 py-2.5 text-xs">
                 {annotation.metadata.markers.map((entry) => (
-                  <span key={entry.marker} className="inline-flex items-center gap-1.5">
+                  <div
+                    key={entry.marker}
+                    className="flex items-start gap-2.5 border-l-2 border-info/70 pl-2.5"
+                  >
                     <GuideNoteMarker marker={entry.marker} />
-                    <span className="text-foreground">{entry.title}</span>
-                  </span>
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <p className="font-medium text-foreground">{entry.title}</p>
+                      {entry.body && entry.body.trim() !== "" ? (
+                        <div className="leading-relaxed text-muted-foreground">
+                          <GuideProse text={entry.body} />
+                        </div>
+                      ) : null}
+                    </div>
+                  </div>
                 ))}
               </div>
             ) : null}
@@ -297,7 +344,7 @@ function ExcerptDiff({
           </div>
         )}
         renderHeaderMetadata={() => (
-          <span className="flex items-center gap-2 text-xs text-muted-foreground">
+          <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <span className="tabular-nums">
               {excerpt.side === "old"
                 ? gt`${plural(
@@ -315,11 +362,27 @@ function ExcerptDiff({
                     },
                   )}`}
             </span>
+            {canExpandFullFile ? (
+              <Button
+                size="xs"
+                variant="ghost-muted"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onExpandFullFile();
+                }}
+              >
+                <Maximize2Icon aria-hidden />
+                <T>Full file</T>
+              </Button>
+            ) : null}
             <Button
               size="icon-xs"
               variant="ghost-muted"
-              aria-label={gt`Open ${{ path: excerpt.path }} in Code`}
-              onClick={() => onOpenFile(excerpt.path)}
+              aria-label={gt`Open ${{ path: excerpt.path }} in Changes`}
+              onClick={(event) => {
+                event.stopPropagation();
+                onOpenFile(excerpt.path);
+              }}
             >
               <ArrowUpRightIcon aria-hidden />
             </Button>

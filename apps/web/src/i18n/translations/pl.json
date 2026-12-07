@@ -13570,9 +13570,9 @@
   "204167c06dc9fb6e": "Status",
   "bc6cbf9d0a6b0fb3": "Żadne pliki nie pasują do filtra.",
   "ed8641f5acb095e1": "Brak zmienionych plików.",
-  "0baa2032708a5921": "added",
-  "78e5396df8d1c1d8": "deleted",
-  "82ca6d43a32dd529": "renamed",
+  "f28eaa3dadf0287b": "Added",
+  "eee2821a20724526": "Deleted",
+  "78d81f1039b99e11": "Renamed",
   "7e23a7462deca63c": "Usunięte",
   "9aea542ec6a53fc9": "Dodane",
   "3f2254956e8df58c": "Pokaż źródło Mermaid",
@@ -15183,6 +15183,14 @@
   "7629a52e715e3b44": "Dodaj do przeglądu",
   "fd84d6dcf86af841": "Dodaj do agenta",
   "408c4ecef68c639d": "Wszystkie commity",
+  "3ce8b82c2613dea2": "Show all commits",
+  "b220feac2662ad6e": "przeglągnięto",
+  "ca67d4891e3a5259": "Nie udało się odczytać Twoich znaczników",
+  "0e7b7ed3ae845fce": "Ten licznik obejmuje tylko część zmiany",
+  "c9ad21889a59a7f5": "Część tych różnic nie została pokazana",
+  "8a52f98a7c002b34": "Komentarze do wierszy są zapisywane z całej zmiany",
+  "8feccf43a794f3cc": "Switch to stacked diff",
+  "d71663797b594af3": "Switch to split diff",
   "4adc3cf341942f27": [
     [
       "count",
@@ -15196,12 +15204,7 @@
     ]
   ],
   "f192df1431dc553d": ["przeglągnięto w ", ["app"]],
-  "b220feac2662ad6e": "przeglągnięto",
   "5ed25b84783d8069": "Te znaczniki są przechowywane tutaj, a nie na hoście",
-  "ca67d4891e3a5259": "Nie udało się odczytać Twoich znaczników",
-  "0e7b7ed3ae845fce": "Ten licznik obejmuje tylko część zmiany",
-  "c9ad21889a59a7f5": "Część tych różnic nie została pokazana",
-  "8a52f98a7c002b34": "Komentarze do wierszy są zapisywane z całej zmiany",
   "e6aa7d6cb8c10fb1": [
     "Wczytywanie różnic ",
     [
@@ -15268,8 +15271,6 @@
   "d4ccbc96f4d05950": "Zmienione",
   "6594b013f63d2a3a": "Przeglągnięte",
   "687f81dd084a5ab0": "Nie udało się wczytać pozostałej części tych różnic.",
-  "cf44cf4e3479ea7a": "Wszystkie commity",
-  "d27b1db7f856ec3a": "Ten host nie przechowuje wspólnego zapisu, które pliki przeczytałeś, więc te znaczniki są przechowywane przez to środowisko. Towarzyszą Ci między aplikacjami z nim połączonymi, ale własny interfejs webowy hosta nie będzie ich wyświetlał.",
   "25d20be14de81560": [
     "Pola poniżej pokazują to, co odczytano ostatnio, i są puste, jeśli niczego jeszcze nie odczytano. ",
     {
@@ -15281,6 +15282,10 @@
   "d01be46a5dda7091": "Host zatrzymał część tych różnic: plik binarny lub zmiana zbyt duża, aby osadzić ją w treści.",
   "0af8911d9ea884e3": "Komentarz jest zakotwiczony w całej zmianie, więc przełącz się na Wszystkie commity, aby go napisać.",
   "41997756eb5309f0": "Opcje różnic",
+  "b0124aad73ba648f": "Expand all files",
+  "a6c3949f3155240a": "Collapse all files",
+  "cf44cf4e3479ea7a": "Wszystkie commity",
+  "d27b1db7f856ec3a": "Ten host nie przechowuje wspólnego zapisu, które pliki przeczytałeś, więc te znaczniki są przechowywane przez to środowisko. Towarzyszą Ci między aplikacjami z nim połączonymi, ale własny interfejs webowy hosta nie będzie ich wyświetlał.",
   "cc988b75573bfe24": "Jeden pod drugim",
   "1ca9279177fc7377": "Obok siebie",
   "17767b6a57f72117": [
@@ -15310,6 +15315,31 @@
   "6d4506b6f3c8fade": "Otwórz ponownie z komentarzem",
   "aaa212f81aa6483f": "Publikowanie...",
   "c79b18d50cc65904": "Zamknij z komentarzem",
+  "105692901fd804b5": "Clipboard API is unavailable while copying commit SHA.",
+  "6073fdce618424d0": "Failed to copy commit SHA to the clipboard.",
+  "04e228d8ab05eeb2": "Failed to copy commit SHA",
+  "7c6198fdd5ff505a": "Commit bez tytułu",
+  "ffc2e006b3a55ff1": ["Copy commit SHA ", ["sha"]],
+  "778c5822d3b464ca": ["Copy ", ["sha"]],
+  "e17835a202646fa7": ["Inspect diff for ", ["sha"]],
+  "04e0672675b1cdce": "View commit diff",
+  "f0ce9756071343c6": "No commits reported for this pull request.",
+  "40dec5ea30382bf5": [
+    "Filtering changes to commit",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    "."
+  ],
+  "437717f2aa73631f": "Show all commits",
+  "4842a70a611cde2a": "Bieżące",
+  "cace44c25b2529ad": "Filtered",
   "446f0c6ecafe2aef": [
     [
       "count",
@@ -15644,9 +15674,13 @@
   ],
   "becf3e34a74397c7": "Nie udało się sprawdzić przynależności do stacka",
   "6b9d2b7e175ebfa0": "Sprawdzanie przynależności do stacka…",
+  "bd7741a66131b68b": "Review view mode",
   "cfed8e1691896c65": "Powrót do pull requestów tego wątku",
-  "075ad220eb580407": "Hide overview sidebar",
-  "fb1d4e9d664fd370": "Show overview sidebar",
+  "1336fff01139801d": "Jump to discussion",
+  "d7b483541f54da18": "Discussion",
+  "3e8600bbd366d3b6": "Kopiuj link",
+  "f5f471958d16c989": "Hide review navigator",
+  "ff281e70aca0434d": "Show review navigator",
   "d37a348d26551bcc": [
     "Zwiń panel ",
     [
@@ -15659,48 +15693,6 @@
       }
     ]
   ],
-  "667f273235506833": "Komentarze niedostępne",
-  "3300abccca3cab30": [
-    [
-      "count",
-      "plural",
-      {
-        "few": [["formatted"], " komentarze"],
-        "many": [["formatted"], " komentarzy"],
-        "one": [["formatted"], " komentarz"],
-        "other": [["formatted"], " komentarzy"]
-      }
-    ]
-  ],
-  "6b51a7f49ba4aec0": "Commity niedostępne",
-  "c5a7e552ba583177": [
-    [
-      "count",
-      "plural",
-      {
-        "few": [["formatted"], " commity"],
-        "many": [["formatted"], " commitów"],
-        "one": [["formatted"], " commit"],
-        "other": [["formatted"], " commitów"]
-      }
-    ]
-  ],
-  "a8d94a4c87b65d96": [
-    [
-      "count",
-      "plural",
-      {
-        "few": [["formatted"], " zatwierdzenia"],
-        "many": [["formatted"], " zatwierdzeń"],
-        "one": [["formatted"], " zatwierdzenie"],
-        "other": [["formatted"], " zatwierdzeń"]
-      }
-    ]
-  ],
-  "832f247e367dae53": "Pokazuj najpierw najstarszą aktywność",
-  "97c62fbe95afd1cf": "Pokazuj najpierw najnowszą aktywność",
-  "d17f0d32825215a6": "Od najnowszych",
-  "fec209115d4b4c5c": "Od najstarszych",
   "a6881a37378baf12": [
     "Nowe commity zostały wypchnięte. Scalanie lub przegląd nadal dotyczy ",
     ["sha"],
@@ -15734,8 +15726,10 @@
     ],
     ", albo to konto go nie widzi."
   ],
+  "9ca02586cdbe1946": "Guided",
   "2b55951478b71805": "Powrót do pull requestów",
   "6d2ebc126fb570a9": "Ponów wyszukiwanie stacka",
+  "0e7537ec932620d0": "Guided Walkthrough",
   "ed94b223bff0eb75": "Szczegóły techniczne",
   "9e3dc1ceb802ad3d": "Wczytywanie pull requestów",
   "48cc5f346d634d9b": [
@@ -15782,6 +15776,48 @@
   "17d60a07476eb42f": "Recenzenci",
   "787b24088356523a": "Thread",
   "b753e30408763c5b": "Issue",
+  "842ced6f4ffb6e4f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " stop"],
+        "other": [["count"], " stops"]
+      }
+    ]
+  ],
+  "3d645f0aa6a3210d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " decision"],
+        "other": [["count"], " decisions"]
+      }
+    ]
+  ],
+  "baab50e5a4e115ba": [["reviewed"], "/", ["total"], " read"],
+  "873719277b0702a3": "Review guides are turned off on this server.",
+  "3a95087441d4c538": "Enable in Settings",
+  "e0da17ce24e3dffd": "Guided Review: analyzing this change…",
+  "932912798355c199": "Guided Review: rewriting walkthrough…",
+  "73fd679fb56b8d8e": "Guided Review: could not generate",
+  "9ea42e3094530669": "Guided Review: walkthrough ready",
+  "19f562ddd840206d": "Guided Review: on-demand walkthrough",
+  "daafcd8343c662a4": "Outdated",
+  "2c996fa263166e67": "Reading the diff in a detached checkout. You can keep reviewing; you will be notified when it is ready.",
+  "c558f32754bdb384": "Check the review guide model or prompt instructions in Settings → Source control & issues.",
+  "79c3d1fd2f8b1045": "Written before the latest push. Rewrite it to cover the newest commits, or keep reading the existing walkthrough.",
+  "faa9e7fa9c250ca7": "Walk through the key changes in reading order with inline code notes, tradeoffs, and full file diffs on demand.",
+  "5b17c26382509116": "Generate a step-by-step tour of this pull request in reading order, highlighting architectural decisions and tradeoffs.",
+  "7d1d804583589bea": "Guide settings",
+  "006decd1d64a45a0": "Rewrite",
+  "f1b20923096a555b": "Regenerate",
+  "75fe26f0ae06559e": "All files",
+  "fc1745c648d87517": "Resume guide",
+  "084376aa597f559b": "Start guide",
+  "912575654bd73319": "Analyzing…",
+  "82936c1b81ea9fdf": "Analyze Now",
   "6c14b6f2efbf820c": "Sprawdź model przewodnika po przeglądzie w Ustawienia → Kontrola wersji i zgłoszenia.",
   "0ca61af04ea4ec60": "Czytanie zmiany...",
   "8ef41b4800721c82": "Pisanie przewodnika po przeglądzie",
@@ -15994,6 +16030,19 @@
   "fa14a558fc13996b": "Podsumowanie przeglądu",
   "f0ca7f4a753eb8c2": "Werdykt przeglądu",
   "befbccd4c77e201f": "Prześlij przegląd",
+  "dc9e2668cc54a655": "Review navigator",
+  "4d4dd51274505fb7": "Navigator sections",
+  "0ad6e26fba455611": "Changed files",
+  "3ac935f83cb6b6d3": "Resize review navigator",
+  "fc3031aa1fe798f2": "Guide",
+  "36c2b2a3212f7b14": "No changed files to list.",
+  "d663dbca906aec6a": "Diff unavailable for this host.",
+  "7e0d0307cd9c98ce": "Writing review guide…",
+  "7ae4d930cfac2be4": "No guide generated yet",
+  "0371688fd3213c25": "Generate an on-demand guided walkthrough to read this change in order.",
+  "2635de9515820a58": "Generate guide",
+  "e4e5eb5f522ceebe": "No commits loaded.",
+  "004b77e18ca00582": "Head",
   "520831ba9e62761f": "To repozytorium ma więcej osób z dostępem niż wymieniono tutaj. O pozostałe poproś na hoście.",
   "49c58ff64bf64d07": "To repozytorium ma więcej osób z dostępem niż wymieniono tutaj. Wyszukaj, aby je znaleźć.",
   "15273266fbadf6cb": [
@@ -16410,6 +16459,43 @@
   "4aafe1baf113088a": "Scal stack",
   "8fbfc09ab7f1109c": "Wczytywanie stacku…",
   "eced1f84abab0149": "Ten pull request nie znajduje się już w stacku.",
+  "2ba060f756badf13": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " change requested"],
+        "other": [["count"], " changes requested"]
+      }
+    ]
+  ],
+  "554ec22894c2945f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " approval"],
+        "other": [["count"], " approvals"]
+      }
+    ]
+  ],
+  "f1692ab81499a810": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " prior approval"],
+        "other": [["count"], " prior approvals"]
+      }
+    ]
+  ],
+  "9877c880aa2331ed": "No approvals yet",
+  "8d8428bc64fbf678": "Back to top",
+  "9f331280de6d2fa3": "Merge conflicts",
+  "a76a071c564dd82b": "Merged",
+  "987796c2241442d7": "Closed",
+  "a94f4f487f873c7c": "Draft",
+  "8bab2d861adc005b": "Ready to merge",
   "5a1271fb492ed596": "Skomentowano",
   "d68811ce81b1937b": "Oczekujące",
   "bffbde386696893e": "Nie udało się zapisać opisu",
@@ -16465,76 +16551,7 @@
     ]
   ],
   "b834492b2dc4da77": "Odrzucono przegląd",
-  "a1eaadb274d99e6f": [
-    "Otwórz ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " #",
-    ["number"],
-    " na hoście"
-  ],
-  "2efe0e04c2aa208a": "Pull request properties",
-  "63c1cf4dc81b5546": "Status",
-  "c4fbcbd61e1e6c38": "Sprawdzenia",
-  "e0a509b0238bae7e": "Branch",
-  "3f045546196dfa10": [
-    "Skopiuj gałąź ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ]
-  ],
-  "f02a7d2cb457ef60": "Skopiowano nazwę gałęzi",
-  "71bd2e95345758b0": "Recenzenci",
-  "615997c970aaf55c": "Add reviewers",
-  "c250e7baa84197cf": "Add labels",
-  "a4bf65132867ca43": "Thread",
-  "1684df36b91fda09": "New thread with PR",
-  "e2d55286b704a4ee": "Issue",
-  "8e6a283c3d7f715c": ["Stack ", ["position"], "/", ["total"]],
-  "cc01216ec16e1229": [
-    "Opis ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "Change request",
-        "mr": "Merge request",
-        "other": "Pull request"
-      }
-    ]
-  ],
-  "546a437368d4f6d3": [
-    "Opisz ten ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ]
-  ],
-  "ae0075274e8eb1dd": "Stack",
-  "2d73953823ca7484": [["position"], " of ", ["total"]],
-  "f7551c16659295e4": ["Komentarze (", ["count"], ")"],
-  "d2c79b84220983ed": "Filtruj komentarze",
-  "9ba436dab2b1d109": "Filtruj",
-  "2807ec63d88fcb0e": "Pokazuj najpierw najstarsze komentarze",
-  "1d1fb81999dc9b6b": "Pokazuj najpierw najnowsze komentarze",
+  "a85b47a3f605095c": "Commits",
   "7f15a7f06acb9bb7": [
     [
       "count",
@@ -16576,19 +16593,80 @@
       }
     ]
   ],
-  "d4a1dc19818ee3a6": "No reviewers",
-  "746590dd269a274e": "No labels",
-  "add90d534b880b55": "Link thread",
-  "12cde8518d6347f0": "No issues",
-  "b546d266e773faa9": "base:",
-  "933b4d2c58715bf8": "next:",
-  "5b54bfc50ee57e3a": "Stack",
-  "774b2047d6fe4a53": "Szczegóły sprawdzenia są nieaktualne.",
-  "fa7305d81d40046f": "Odśwież",
-  "406bfbc6b51dda02": "Brak zgłoszonych sprawdzeń.",
-  "f939b7f9017d62b6": "Pokaż",
-  "2e3383ea80b314bd": "Komentarze botów",
-  "5d74e0f8203d214e": "Rozwiązane lub odrzucone",
+  "3f045546196dfa10": [
+    "Skopiuj gałąź ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ]
+  ],
+  "f02a7d2cb457ef60": "Skopiowano nazwę gałęzi",
+  "8e6a283c3d7f715c": ["Stack ", ["position"], "/", ["total"]],
+  "5aaa582b5d193060": "Pull request context",
+  "cc01216ec16e1229": [
+    "Opis ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "Change request",
+        "mr": "Merge request",
+        "other": "Pull request"
+      }
+    ]
+  ],
+  "546a437368d4f6d3": [
+    "Opisz ten ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ]
+  ],
+  "d2c79b84220983ed": "Filtruj komentarze",
+  "9ba436dab2b1d109": "Filtruj",
+  "2807ec63d88fcb0e": "Pokazuj najpierw najstarsze komentarze",
+  "1d1fb81999dc9b6b": "Pokazuj najpierw najnowsze komentarze",
+  "d17f0d32825215a6": "Od najnowszych",
+  "fec209115d4b4c5c": "Od najstarszych",
+  "08ccce1a7f46af19": "Timeline",
+  "a1eaadb274d99e6f": [
+    "Otwórz ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ],
+    " #",
+    ["number"],
+    " na hoście"
+  ],
+  "2efe0e04c2aa208a": "Pull request properties",
+  "63c1cf4dc81b5546": "Status",
+  "c4fbcbd61e1e6c38": "Sprawdzenia",
+  "e0a509b0238bae7e": "Branch",
+  "71bd2e95345758b0": "Recenzenci",
+  "615997c970aaf55c": "Add reviewers",
+  "c250e7baa84197cf": "Add labels",
+  "a4bf65132867ca43": "Thread",
+  "1684df36b91fda09": "New thread with PR",
+  "e2d55286b704a4ee": "Issue",
+  "ae0075274e8eb1dd": "Stack",
+  "2d73953823ca7484": [["position"], " of ", ["total"]],
+  "f7551c16659295e4": ["Komentarze (", ["count"], ")"],
   "98707f319f98bb28": "Brak komentarzy.",
   "3c9a17a702c9f5e4": [
     "Pokaż tylko ",
@@ -16598,6 +16676,26 @@
     },
     " ostatnich rozmów"
   ],
+  "ebe56b790e3d15f5": [
+    "Created ",
+    {
+      "i": 1,
+      "v": "rt"
+    }
+  ],
+  "b546d266e773faa9": "base:",
+  "933b4d2c58715bf8": "next:",
+  "f939b7f9017d62b6": "Pokaż",
+  "2e3383ea80b314bd": "Komentarze botów",
+  "5d74e0f8203d214e": "Rozwiązane lub odrzucone",
+  "d4a1dc19818ee3a6": "No reviewers",
+  "746590dd269a274e": "No labels",
+  "add90d534b880b55": "Link thread",
+  "12cde8518d6347f0": "No issues",
+  "5b54bfc50ee57e3a": "Stack",
+  "774b2047d6fe4a53": "Szczegóły sprawdzenia są nieaktualne.",
+  "fa7305d81d40046f": "Odśwież",
+  "406bfbc6b51dda02": "Brak zgłoszonych sprawdzeń.",
   "3a3df3695edb8fe1": [
     "Nie udało się cofnąć powiązania ",
     [
@@ -16643,6 +16741,18 @@
     "z wątkiem"
   ],
   "7b3d7ebcc289c3e4": "Otwórz aktywność na hoście",
+  "3300abccca3cab30": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["formatted"], " komentarze"],
+        "many": [["formatted"], " komentarzy"],
+        "one": [["formatted"], " komentarz"],
+        "other": [["formatted"], " komentarzy"]
+      }
+    ]
+  ],
   "14ed940d36adb12d": [
     [
       "count",
@@ -16668,7 +16778,6 @@
     ]
   ],
   "0458289e876625d8": ["Pokaż commit ", ["sha"]],
-  "7c6198fdd5ff505a": "Commit bez tytułu",
   "2f2a5fc737681b69": [
     [
       "term",
@@ -16928,7 +17037,6 @@
   "a47b852425d1385a": "Scalone",
   "1b604ba15b1939c0": "Otwórz na hoście",
   "90affb45e8855742": ["Otwórz na ", ["host"]],
-  "3e8600bbd366d3b6": "Kopiuj link",
   "6a3ad942ccef649c": "Nie udało się skopiować linku",
   "aa33f1bf18961089": "Zażądano przeglądu",
   "01ae2533bad86ff9": "Autorstwo",
@@ -18765,7 +18873,6 @@
   "a2d779b25fa4a143": "Zabij",
   "dbe99ef5d6f0cbc0": "Proces",
   "ae6be3b731a97a6c": "Czas CPU",
-  "4842a70a611cde2a": "Bieżące",
   "7e09fc7d5ec8c2b1": "Średnia",
   "f43cf926f684788a": "Szczyt",
   "7a0e38a775cd4e6d": "Maks. pamięć",
@@ -20270,9 +20377,6 @@
   "e636ebfc847ff8c6": "Ten model jest już wbudowany.",
   "ce06f2664d54ec51": ["Slugi modeli mogą mieć maksymalnie ", ["max"], " znaków."],
   "90c8a3431ca24c6e": "Ten model niestandardowy jest już zapisany.",
-  "c7e606cf784c839f": "Filtruj modele",
-  "9a2449c6baaee57c": "Włącz wszystkie",
-  "6b1b2a61ea19e415": "Wyłącz wszystkie",
   "d418eea30fe3a72c": [
     [
       "count",
@@ -20296,6 +20400,9 @@
       }
     ]
   ],
+  "9a2449c6baaee57c": "Włącz wszystkie",
+  "6b1b2a61ea19e415": "Wyłącz wszystkie",
+  "c7e606cf784c839f": "Filtruj modele",
   "984d1a8ef47aef2a": "Brak pasujących modeli.",
   "a75d7b59cdac8aa8": "Ten dostawca nie zgłosił jeszcze żadnych modeli.",
   "3771eea5f0948aef": "Wszystkie",
@@ -22090,7 +22197,7 @@
   "f366112fbffd0d14": "Napisz instrukcje, których ma używać każde wybrane środowisko.",
   "e45109c8a2f99a65": "Zachowuj tematy commitów poniżej 60 znaków. Utrzymuj opisy pull requestów krótkie i proste.",
   "d368f8bcfca38fdd": "Niestandardowe instrukcje commitów i pull requestów",
-  "dbfe853f1c951250": "Dodaje zakładkę Przewodnik do pull requestów. Agent wyjaśnia zmiany i wskazuje decyzje wymagające przeglądu.",
+  "d95524c3dd42349e": "Show the on-demand Review Guide on pull requests. An agent explains the changes in reading order and points out decisions that need review.",
   "1376d0133ea47960": "Przewodniki przeglądu",
   "d5369c73812d6bce": "Musi to być agent kodujący: czyta pull request wieloma krokami. Opcja Wył. używa modelu zapisu albo Codex lub Claude, jeśli ten model jest generatorem tekstu.",
   "dec43e2a35a7a286": "Model przewodnika przeglądu",
@@ -25071,9 +25178,11 @@
       }
     ]
   ],
-  "096b3d102dab8453": ["Otwórz ", ["path"], " w Code"],
+  "f3eb55db47510701": ["Open ", ["path"], " in Changes"],
   "c6f1cf8fa65bd731": "Zapytaj agenta o te linie…",
   "b49050ab2461b353": "Zapytaj agenta",
+  "81a2c094bb69268f": "Focused excerpt",
+  "c84959663ee72177": "Open in Changes",
   "8808ccb28390d7b6": [
     "Wczytywanie ",
     {
@@ -25104,7 +25213,7 @@
     },
     " nie ma we wczytanym diffie."
   ],
-  "400e883fd0e1a9b6": "Otwórz w Code",
+  "b9b6bbd1e1ea189f": "Full file",
   "67d8d81163c601bc": [
     [
       "count",
@@ -25138,6 +25247,8 @@
   "3e2bfa1bf4ad5551": "Decyzja produktowa",
   "639eca5ec1a73f26": "Ryzyko do oceny",
   "391039d1a7a1a337": "Decyzja dotycząca dostępności",
+  "3c1c41bbc42442b6": "Tour progress",
+  "b5f6501ee4e66ef4": ["Go to stop ", ["number"]],
   "4b13408f82da728d": "Poprzedni przystanek",
   "8c1c30d4693ca746": "Następny przystanek",
   "e939b82d11ab1f54": "Także w tym przystanku",
@@ -25159,6 +25270,7 @@
   ],
   "8a79c29136eccfc5": "Pytania do rozważenia",
   "ece7c08d198323df": "Zapytaj o ten przystanek",
+  "e1521a2f6a7c56ca": "Mark stop files viewed",
   "ebca1b949acd0b6f": [
     "Następny: ",
     {

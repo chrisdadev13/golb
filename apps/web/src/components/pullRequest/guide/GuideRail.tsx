@@ -42,17 +42,27 @@ export function GuideRail({
     </li>
   );
 
+  const progressPercent = stops.length > 0 ? Math.round((reviewed / stops.length) * 100) : 0;
+
   return (
-    <nav aria-label={gt`Review tour`} className="flex min-h-0 flex-col gap-4">
-      <p className="text-xs text-muted-foreground tabular-nums @max-[56rem]/guide:hidden">
-        {gt`${plural(
-          { total: stops.length },
-          {
-            one: part`${{ reviewed }} of ${{ total: stops.length }} read`,
-            other: part`${{ reviewed }} of ${{ total: stops.length }} read`,
-          },
-        )}`}
-      </p>
+    <nav aria-label={gt`Review tour`} className="flex min-h-0 flex-col gap-3">
+      <div className="space-y-1.5">
+        <p className="text-xs text-muted-foreground tabular-nums">
+          {gt`${plural(
+            { total: stops.length },
+            {
+              one: part`${{ reviewed }} of ${{ total: stops.length }} read`,
+              other: part`${{ reviewed }} of ${{ total: stops.length }} read`,
+            },
+          )}`}
+        </p>
+        <div className="h-1 w-full overflow-hidden rounded-full bg-muted">
+          <div
+            className="h-full rounded-full bg-success/80 transition-[width] duration-200"
+            style={{ width: `${progressPercent}%` }}
+          />
+        </div>
+      </div>
       <div className="flex flex-col gap-4">
         <ol className="flex flex-col gap-0.5">{stops.map(renderStop)}</ol>
       </div>

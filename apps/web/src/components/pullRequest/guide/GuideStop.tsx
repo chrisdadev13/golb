@@ -5,6 +5,7 @@ import type {
 } from "@t3tools/contracts";
 import {
   ArrowRightIcon,
+  CheckIcon,
   ChevronDownIcon,
   ChevronRightIcon,
   ChevronUpIcon,
@@ -21,6 +22,7 @@ import { cn } from "~/lib/utils";
 
 import { DiffWorkerPoolProvider } from "../../DiffWorkerPoolProvider";
 import { Alert, AlertDescription, AlertTitle } from "../../ui/alert";
+import { Badge } from "../../ui/badge";
 import { Button } from "../../ui/button";
 import { Kbd } from "../../ui/kbd";
 import { PullRequestDiffStat } from "../pullRequestPresentation";
@@ -29,7 +31,7 @@ import { GuideExcerpt, type ExcerptCommenting } from "./GuideExcerpt";
 import { GuideFileDiff } from "./GuideFileDiff";
 import { GuideNotes } from "./GuideNotes";
 import { GuideProse } from "./GuideProse";
-import { letterStopNotes } from "@t3tools/client-runtime/review-guide-tour";
+import { letterStopNotes, stopFilePaths } from "@t3tools/client-runtime/review-guide-tour";
 
 const ATTENTION_LABELS = {
   tradeoff: msg("A tradeoff to weigh"),
@@ -38,6 +40,14 @@ const ATTENTION_LABELS = {
   risk: msg("A risk to judge"),
   accessibility: msg("An accessibility call"),
 } as const satisfies Record<PullRequestReviewGuideAttention["kind"], string>;
+
+const ATTENTION_VARIANTS = {
+  tradeoff: "warning",
+  contract: "info",
+  product: "info",
+  risk: "warning",
+  accessibility: "info",
+} as const satisfies Record<PullRequestReviewGuideAttention["kind"], "warning" | "info">;
 
 export function GuideStop({
   stop,
@@ -52,9 +62,12 @@ export function GuideStop({
   diffLoading,
   commenting,
   onStep,
+  onSelectStop,
   onAsk,
   onFinish,
   onOpenFile,
+  onMarkFilesViewed,
+  hasExternalRail = false,
 }: {
   stop: PullRequestReviewGuideStop;
   index: number;
@@ -68,17 +81,27 @@ export function GuideStop({
   diffLoading: boolean;
   commenting: ExcerptCommenting | null;
   onStep: (delta: 1 | -1) => void;
+  onSelectStop?: ((position: number) => void) | undefined;
   onAsk: ((question: string) => void) | null;
   onFinish: (() => void) | null;
   onOpenFile: (path: string) => void;
+  onMarkFilesViewed?: ((paths: ReadonlyArray<string>) => void) | undefined;
+  hasExternalRail?: boolean;
 }) {
   const gt = useGT();
   const resolve = useMessages();
   const { lettered, byExcerpt } = letterStopNotes(stop);
+  const noteBodyByMarker = new Map(lettered.map(({ marker, note }) => [marker, note.body]));
   const excerptPaths = new Set(stop.excerpts.map((excerpt) => excerpt.path));
   const otherFiles = stop.files.filter((file) => !excerptPaths.has(file.path));
+  const stopPaths = stopFilePaths(stop);
 
-  const hasNotes = lettered.length > 0;
+  // Notes whose target line rendered inline inside an excerpt do not need a duplicate list below.
+  const inlinedMarkers = new Set(
+    byExcerpt.flatMap((list) => list.flatMap((entry) => entry.markers.map((m) => m.marker))),
+  );
+  const unplacedNotes = lettered.filter(({ marker }) => !inlinedMarkers.has(marker));
+  const hasNotes = unplacedNotes.length > 0;
 
   return (
     <div
@@ -86,24 +109,65 @@ export function GuideStop({
     >
       <article className="flex min-w-0 flex-col gap-5">
         <Collapsible open={railOpen} onOpenChange={onRailOpenChange}>
-          <header className="flex items-center justify-between gap-2">
-            <p className="text-xs text-muted-foreground tabular-nums @max-[56rem]/guide:hidden">
-              <T>
-                Stop <Var>{index + 1}</Var> of <Var>{stopCount}</Var>
-              </T>
-            </p>
-            <CollapsibleTrigger
-              render={
-                <Button size="xs" variant="ghost-muted" className="@min-[56rem]/guide:hidden" />
-              }
-            >
-              <span className="tabular-nums">
-                <T>
-                  Stop <Var>{index + 1}</Var> of <Var>{stopCount}</Var>
-                </T>
-              </span>
-              <ChevronDownIcon aria-hidden className={cn(railOpen && "rotate-180")} />
-            </CollapsibleTrigger>
+          <header className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/60 bg-muted/25 px-3.5 py-2">
+            <div className="flex min-w-0 items-center gap-3">
+              {hasExternalRail ? (
+                <p className="text-xs font-medium text-foreground tabular-nums">
+                  <T>
+                    Stop <Var>{index + 1}</Var> of <Var>{stopCount}</Var>
+                  </T>
+                </p>
+              ) : (
+                <>
+                  <p className="text-xs font-medium text-foreground tabular-nums @max-[56rem]/guide:hidden">
+                    <T>
+                      Stop <Var>{index + 1}</Var> of <Var>{stopCount}</Var>
+                    </T>
+                  </p>
+                  <CollapsibleTrigger
+                    render={
+                      <Button
+                        size="xs"
+                        variant="ghost-muted"
+                        className="@min-[56rem]/guide:hidden"
+                      />
+                    }
+                  >
+                    <span className="tabular-nums">
+                      <T>
+                        Stop <Var>{index + 1}</Var> of <Var>{stopCount}</Var>
+                      </T>
+                    </span>
+                    <ChevronDownIcon aria-hidden className={cn(railOpen && "rotate-180")} />
+                  </CollapsibleTrigger>
+                </>
+              )}
+              {stopCount > 1 && onSelectStop ? (
+                <div
+                  className="hidden items-center gap-1 sm:flex"
+                  role="group"
+                  aria-label={gt`Tour progress`}
+                >
+                  {Array.from({ length: stopCount }, (_, stepIndex) => (
+                    <button
+                      key={stepIndex}
+                      type="button"
+                      aria-label={gt`Go to stop ${{ number: stepIndex + 1 }}`}
+                      aria-current={stepIndex === index ? "step" : undefined}
+                      onClick={() => onSelectStop(stepIndex)}
+                      className={cn(
+                        "h-1.5 cursor-pointer rounded-full transition-all",
+                        stepIndex === index
+                          ? "w-6 bg-primary"
+                          : stepIndex < index
+                            ? "w-2.5 bg-success/70 hover:bg-success"
+                            : "w-2.5 bg-border hover:bg-muted-foreground/50",
+                      )}
+                    />
+                  ))}
+                </div>
+              ) : null}
+            </div>
             <div className="flex items-center gap-1">
               <Button
                 size="icon-xs"
@@ -132,22 +196,29 @@ export function GuideStop({
               </span>
             </div>
           </header>
-          <CollapsiblePanel className="@min-[56rem]/guide:hidden">
-            <div className="pt-3">{stopList}</div>
-          </CollapsiblePanel>
+          {!hasExternalRail ? (
+            <CollapsiblePanel className="@min-[56rem]/guide:hidden">
+              <div className="pt-3">{stopList}</div>
+            </CollapsiblePanel>
+          ) : null}
         </Collapsible>
 
         <div className="flex max-w-[60rem] flex-col gap-2">
-          <h2 className="text-lg font-semibold text-foreground">{stop.title}</h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge size="sm" variant="secondary">
+              {index + 1} / {stopCount}
+            </Badge>
+            <h2 className="text-lg font-semibold tracking-tight text-foreground">{stop.title}</h2>
+          </div>
           {stop.summary.trim() !== "" ? (
-            <div className="text-sm text-muted-foreground">
+            <div className="text-sm leading-relaxed text-muted-foreground">
               <GuideProse text={stop.summary} />
             </div>
           ) : null}
         </div>
 
         {stop.attention !== null ? (
-          <Alert controlAlignment="first-line">
+          <Alert variant={ATTENTION_VARIANTS[stop.attention.kind]} controlAlignment="first-line">
             <EyeIcon />
             <AlertTitle>{resolve(ATTENTION_LABELS[stop.attention.kind])}</AlertTitle>
             <AlertDescription>
@@ -167,7 +238,15 @@ export function GuideStop({
                   excerpt={excerpt}
                   file={files.get(excerpt.path) ?? null}
                   loading={diffLoading}
-                  notes={byExcerpt[excerptIndex] ?? []}
+                  notes={(byExcerpt[excerptIndex] ?? []).map((entry) => ({
+                    line: entry.line,
+                    markers: entry.markers.map((marker) => ({
+                      ...marker,
+                      ...(noteBodyByMarker.has(marker.marker)
+                        ? { body: noteBodyByMarker.get(marker.marker) }
+                        : {}),
+                    })),
+                  }))}
                   commenting={commenting}
                   loadDiffFiles={loadDiffFiles}
                   onOpenFile={onOpenFile}
@@ -176,7 +255,7 @@ export function GuideStop({
             </DiffWorkerPoolProvider>
           </div>
         ) : null}
-        <GuideNotes notes={lettered} className="@min-[90rem]/guide:hidden" />
+        <GuideNotes notes={unplacedNotes} className="@min-[90rem]/guide:hidden" />
 
         {otherFiles.length > 0 ? (
           <section className="flex flex-col gap-1.5">
@@ -184,10 +263,13 @@ export function GuideStop({
               {stop.excerpts.length > 0 ? gt`Also in this stop` : gt`Files in this stop`}
             </h3>
             <DiffWorkerPoolProvider>
-              <ul className="flex flex-col overflow-hidden rounded-lg border border-border/60">
+              <ul className="flex flex-col overflow-hidden rounded-xl border border-border/60">
                 {otherFiles.map((file) => {
                   const diff = files.get(file.path);
                   const stat = diff === undefined ? null : getDiffLineStat([diff]);
+                  const slash = file.path.lastIndexOf("/");
+                  const fileName = slash >= 0 ? file.path.slice(slash + 1) : file.path;
+                  const dirPath = slash >= 0 ? file.path.slice(0, slash) : null;
                   return (
                     <li key={file.path} className="border-border/60 not-first:border-t">
                       <Collapsible>
@@ -200,11 +282,16 @@ export function GuideStop({
                             aria-hidden
                             className="size-3.5 shrink-0 text-muted-foreground"
                           />
-                          <span className="min-w-0 truncate font-mono text-foreground">
-                            {file.path}
+                          <span className="min-w-0 truncate font-mono font-medium text-foreground">
+                            {fileName}
                           </span>
+                          {dirPath !== null ? (
+                            <span className="min-w-0 truncate font-mono text-2xs text-muted-foreground/75 @max-[30rem]/guide:hidden">
+                              {dirPath}
+                            </span>
+                          ) : null}
                           {file.note !== undefined && file.note.trim() !== "" ? (
-                            <span className="ml-auto min-w-0 truncate text-muted-foreground @max-[30rem]/guide:hidden">
+                            <span className="ml-auto min-w-0 truncate text-muted-foreground @max-[38rem]/guide:hidden">
                               <GuideProse text={file.note} plain />
                             </span>
                           ) : null}
@@ -212,7 +299,10 @@ export function GuideStop({
                             <PullRequestDiffStat
                               additions={stat.additions}
                               deletions={stat.deletions}
-                              className="shrink-0 font-mono"
+                              className={cn(
+                                "shrink-0 font-mono",
+                                !(file.note && file.note.trim() !== "") && "ml-auto",
+                              )}
                             />
                           ) : null}
                         </CollapsibleTrigger>
@@ -248,7 +338,7 @@ export function GuideStop({
                 <T>Questions to consider</T>
               </h3>
             ) : null}
-            <div className="flex flex-col items-start gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               {stop.questions.map((question) =>
                 onAsk === null ? (
                   <div key={question} className="text-sm text-foreground">
@@ -259,7 +349,7 @@ export function GuideStop({
                     key={question}
                     type="button"
                     onClick={() => onAsk(question)}
-                    className="flex min-w-0 items-start gap-2 rounded-lg border border-border/60 px-3 py-1.5 text-left text-sm text-foreground outline-none hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                    className="flex min-w-0 cursor-pointer items-start gap-2 rounded-lg border border-border/60 bg-muted/25 px-3 py-1.5 text-left text-xs text-foreground outline-none transition-colors hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
                   >
                     <MessageCircleQuestionIcon
                       aria-hidden
@@ -273,7 +363,7 @@ export function GuideStop({
                 ),
               )}
               {onAsk !== null ? (
-                <Button size="sm" variant="ghost-muted" onClick={() => onAsk("")}>
+                <Button size="xs" variant="ghost-muted" onClick={() => onAsk("")}>
                   <MessageCircleQuestionIcon aria-hidden />
                   <T>Ask about this stop</T>
                 </Button>
@@ -282,27 +372,49 @@ export function GuideStop({
           </section>
         ) : null}
 
-        <footer className="flex flex-wrap items-center justify-end gap-3 border-t border-border/60 pt-4">
-          {nextTitle !== null ? (
-            <Button size="multiline" className="max-w-full" onClick={() => onStep(1)}>
-              <span className="min-w-0 break-words">
-                <T>
-                  Next: <Var>{nextTitle}</Var>
-                </T>
-              </span>
-              <ArrowRightIcon aria-hidden />
+        <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-4">
+          {onMarkFilesViewed && stopPaths.length > 0 ? (
+            <Button size="xs" variant="outline" onClick={() => onMarkFilesViewed(stopPaths)}>
+              <CheckIcon aria-hidden />
+              <T>Mark stop files viewed</T>
             </Button>
-          ) : onFinish !== null ? (
-            <Button onClick={onFinish}>
-              <MessageSquareIcon aria-hidden />
-              <T>Finish review</T>
-            </Button>
-          ) : null}
+          ) : (
+            <span />
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {nextTitle !== null ? (
+              <Button
+                size="multiline"
+                className="max-w-full"
+                onClick={() => {
+                  if (onMarkFilesViewed && stopPaths.length > 0) onMarkFilesViewed(stopPaths);
+                  onStep(1);
+                }}
+              >
+                <span className="min-w-0 break-words">
+                  <T>
+                    Next: <Var>{nextTitle}</Var>
+                  </T>
+                </span>
+                <ArrowRightIcon aria-hidden />
+              </Button>
+            ) : onFinish !== null ? (
+              <Button
+                onClick={() => {
+                  if (onMarkFilesViewed && stopPaths.length > 0) onMarkFilesViewed(stopPaths);
+                  onFinish();
+                }}
+              >
+                <MessageSquareIcon aria-hidden />
+                <T>Finish review</T>
+              </Button>
+            ) : null}
+          </div>
         </footer>
       </article>
       {hasNotes ? (
         <aside className="hidden @min-[90rem]/guide:block @min-[90rem]/guide:sticky @min-[90rem]/guide:top-4 @min-[90rem]/guide:self-start">
-          <GuideNotes notes={lettered} />
+          <GuideNotes notes={unplacedNotes} />
         </aside>
       ) : null}
     </div>

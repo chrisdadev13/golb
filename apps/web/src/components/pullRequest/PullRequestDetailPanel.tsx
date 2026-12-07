@@ -28,15 +28,15 @@ import {
   type ScopedThreadRef,
 } from "@t3tools/contracts";
 import {
-  ArrowDownUpIcon,
   ArrowLeftIcon,
-  GitCommitHorizontalIcon,
+  ExternalLinkIcon,
+  Link2Icon,
   MessageSquareIcon,
   PanelRightIcon,
   TriangleAlertIcon,
 } from "lucide-react";
 import { lazy, Suspense, use, useEffect, useEffectEvent, useRef, useState } from "react";
-import { msg, T, useGT, useMessages, select, plural, part, type Msg } from "gt-react";
+import { msg, T, useGT, useMessages, select, type Msg } from "gt-react";
 
 import { m } from "~/i18n/messages";
 
@@ -57,6 +57,8 @@ import {
 } from "./usePullRequestActions";
 import { offHeadPullRequestCheckoutToast } from "./pullRequestCheckoutToast";
 import { usePreparePullRequestThreadAction } from "~/state/sourceControlActions";
+import { useOpenLink } from "~/browser/useOpenLink";
+import { observeIntersection } from "~/lib/observeIntersection";
 import { cn } from "~/lib/utils";
 import { readLocalApi } from "~/localApi";
 import type { ReviewCommentContext } from "~/reviewCommentContext";
@@ -69,7 +71,6 @@ import { pullRequestEnvironment, usePullRequestTurnRefresh } from "~/state/pullR
 import { useAtomCommand } from "~/state/use-atom-command";
 import { PullRequestStackMenu } from "./PullRequestStackMenu";
 import { pullRequestCompletionScope } from "./PullRequestMarkdownTextarea";
-import { PullRequestChangeBreakdownStat } from "./PullRequestChangeBreakdownStat";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { PullRequestThreadLinks } from "./PullRequestThreadLinks";
 import { vcsEnvironment } from "~/state/vcs";
@@ -78,8 +79,8 @@ import { useUiStateStore } from "~/uiStateStore";
 import { BackgroundThreadContext } from "../chat/backgroundThread";
 import { Alert, AlertAction, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
+import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { toastManager } from "../ui/toast";
-import { PullRequestDetailTabBar } from "./PullRequestDetailLayout";
 import { PullRequestDetailGhost, PullRequestTimelineGhost } from "./PullRequestGhosts";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -103,8 +104,12 @@ import { openOnHostLabel } from "./pullRequestLinkContextMenu";
 import { PullRequestMarkdownContext } from "./PullRequestMarkdown";
 import { pullRequestMarkdownExtensions } from "./pullRequestMarkdown.logic";
 import { PullRequestComposer } from "./PullRequestComposer";
-import { PullRequestSummaryTab } from "./PullRequestSummaryTab";
+import { PullRequestSummaryTab, type PullRequestContextSubTab } from "./PullRequestSummaryTab";
 import { PullRequestTimelineTab } from "./PullRequestTimelineTab";
+import { PullRequestStatusBar } from "./PullRequestStatusBar";
+import { PullRequestReviewNavigator, type ReviewNavigatorTab } from "./PullRequestReviewNavigator";
+import { useInlineActionConfirm } from "./useInlineActionConfirm";
+import { usePullRequestFilesViewed } from "./usePullRequestFilesViewed";
 import {
   buildAddSelectionToAgentHandoff,
   buildAskAboutGuideStopHandoff,
@@ -141,16 +146,15 @@ import {
   shouldRefreshPullRequestActivity,
 } from "./pullRequestDetail.logic";
 import { resolvePickableEnvironments } from "./pullRequestProjectAssignment.logic";
-import {
-  PullRequestMetaLine,
-  PullRequestReviewOutcomeIcon,
-  pullRequestChecksState,
-  pullRequestReviewOutcomeToneClassName,
-  resolvePullRequestState,
-} from "./pullRequestPresentation";
+import { pullRequestChecksState, resolvePullRequestState } from "./pullRequestPresentation";
 import { resolveFilterOptions } from "./pullRequestListOptions";
 import { PullRequestGuideTab } from "./PullRequestGuideTab";
-import { guideRunKey, useGuideRunStore } from "./guide/guideRunStore";
+import {
+  guideProgressKey,
+  guideRunKey,
+  useGuideProgress,
+  useGuideRunStore,
+} from "./guide/guideRunStore";
 import { useReviewGuideWriter } from "./guide/useReviewGuideWriter";
 
 import { changeRequestTermKind, type ChangeRequestTermKind } from "./changeRequestTerm";
@@ -338,6 +342,7 @@ function linkedTab(anchor: PullRequestAnchor | null): PullRequestDetailTab | nul
 }
 
 const NOOP_SCROLLER_REF = () => {};
+const NullableBooleanSchema = Schema.NullOr(Schema.Boolean);
 
 export function PullRequestDetailPanel({
   environmentId,
@@ -456,6 +461,7 @@ export function PullRequestDetailPanel({
   const guideKey = guideRunKey(environmentId, reference);
   // Derived after the query hooks so React Compiler caches closures keyed on it.
   const pullRequestKey = pullRequestRefKey(reference);
+  const tabScopeKey = `${environmentId}:${pullRequestKey}`;
   const pageTab = useGuideRunStore((state) =>
     tabOnPage ? (state.pageDetailTabs[guideKey] ?? null) : null,
   );
@@ -471,7 +477,27 @@ export function PullRequestDetailPanel({
     if (next === "code") onRequestMaximize?.();
     onTabChange?.(next);
   };
-  const [timelineOrder, setTimelineOrder] = useState<"newest" | "oldest">("newest");
+  const [contextTabState, setContextTabState] = useState<{
+    readonly pullRequestKey: string;
+    readonly tab: PullRequestContextSubTab;
+  }>(() => ({ pullRequestKey, tab: "description" }));
+  const contextTab: PullRequestContextSubTab =
+    contextTabState.pullRequestKey === pullRequestKey ? contextTabState.tab : "description";
+  const setContextTab = (next: PullRequestContextSubTab) => {
+    setContextTabState({ pullRequestKey, tab: next });
+  };
+  const [storedNavigatorOpen, setNavigatorOpen] = useLocalStorage(
+    "t3code.pullRequestReviewNavigatorOpen",
+    null,
+    NullableBooleanSchema,
+  );
+  const primaryInlineConfirm = useInlineActionConfirm(pullRequestKey);
+  const navigatorOpen = storedNavigatorOpen ?? false;
+  const [navigatorTab, setNavigatorTab] = useState<ReviewNavigatorTab>("files");
+  const [activeFilePath, setActiveFilePath] = useState<string | null>(null);
+  const [floatingStatusVisible, setFloatingStatusVisible] = useState(false);
+  const canvasScrollerRef = useRef<HTMLDivElement | null>(null);
+  const openLink = useOpenLink(threadRef);
   const [codeCommitScope, setCodeCommitScope] = useState<{
     readonly pullRequestKey: string;
     readonly oid: string | null;
@@ -481,9 +507,19 @@ export function PullRequestDetailPanel({
   const selectCodeCommit = (oid: string | null) => {
     setCodeCommitScope({ pullRequestKey, oid });
   };
-  const openCommit = (oid: string) => {
+  const scrollToTop = () => {
+    canvasScrollerRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+  };
+  const scrollToChanges = () => {
+    const target = canvasScrollerRef.current?.querySelector<HTMLElement>(
+      "[data-pr-changes-header]",
+    );
+    target?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+  const openCommit = (oid: string | null) => {
     selectCodeCommit(oid);
-    selectTab("code");
+    if (tab === "guide") selectTab("code");
+    if (oid !== null) scrollToChanges();
   };
   const [codeRevealRequest, setCodeRevealRequest] = useState<{
     readonly path: string;
@@ -491,9 +527,10 @@ export function PullRequestDetailPanel({
   } | null>(null);
   const openFileInCode = (path: string) => {
     selectCodeCommit(null);
+    setActiveFilePath(path);
     setCodeRevealRequest((previous) => ({ path, nonce: (previous?.nonce ?? 0) + 1 }));
     void loadCodeTab();
-    selectTab("code");
+    if (tab === "guide") selectTab("code");
   };
   // Cached activity can predate a linked comment, so a miss waits for one host read. `after` is
   // when that read's invalidation finished; null while it runs.
@@ -511,6 +548,12 @@ export function PullRequestDetailPanel({
     if (next === "code") {
       selectCodeCommit(pullRequestLinkCommit(revealUrl));
       void loadCodeTab();
+    } else if (revealAnchor?.kind === "commits") {
+      setContextTab("commits");
+    } else if (revealAnchor?.kind === "timeline") {
+      setContextTab("timeline");
+    } else if (revealAnchor?.kind === "summary") {
+      setContextTab("description");
     }
     selectTab(next);
     // These name a tab, not a place in it.
@@ -522,38 +565,6 @@ export function PullRequestDetailPanel({
     followLink();
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- each clicked link is a navigation request
   }, [revealUrl]);
-  const tabScopeKey = `${environmentId}:${pullRequestKey}`;
-  const [tabMountState, setTabMountState] = useState(() => ({
-    key: tabScopeKey,
-    tabs: new Set<PullRequestDetailTab>([tab]),
-  }));
-  // Hidden Code tabs must not fetch later pull requests' diffs.
-  const mountedTabs =
-    tabMountState.key === tabScopeKey ? tabMountState.tabs : new Set<PullRequestDetailTab>([tab]);
-  if (tabMountState.key !== tabScopeKey) {
-    setTabMountState({ key: tabScopeKey, tabs: new Set([tab]) });
-  } else if (!tabMountState.tabs.has(tab)) {
-    setTabMountState({ key: tabScopeKey, tabs: new Set(tabMountState.tabs).add(tab) });
-  }
-  // A pointer on the Code tab reads the page it opens on; only intent costs the host a read.
-  const [codeIntentKey, setCodeIntentKey] = useState<string | null>(null);
-  useEnvironmentQuery(
-    codeIntentKey === pullRequestKey && !mountedTabs.has("code")
-      ? pullRequestEnvironment.diff({ environmentId, input: { ...reference } })
-      : null,
-  );
-  // Scoped to the pull request key so query updates keep tab handlers stable
-  // while a pending hover timer still targets the pull request that started it.
-  const handleTabIntent = (item: PullRequestDetailTab) => {
-    if (item !== "code") return;
-    void loadCodeTab();
-    setCodeIntentKey(pullRequestKey);
-  };
-  const [overviewSidebarOpen, setOverviewSidebarOpen] = useLocalStorage(
-    "t3code.pullRequestOverviewSidebarOpen",
-    true,
-    Schema.Boolean,
-  );
   const lastSelectedMergeMethod = useUiStateStore((state) => state.pullRequestMergeMethod);
   const setLastSelectedMergeMethod = useUiStateStore((state) => state.setPullRequestMergeMethod);
   const resolveProjectDefaultMergeMethod = usePullRequestDefaultMergeMethodResolver(
@@ -969,9 +980,46 @@ export function PullRequestDetailPanel({
     title: detail?.title ?? null,
   });
   const guideRun = guideWriter.data?.run;
+  const activeGuide = guideWriter.data?.guide ?? null;
+  const guideCurrentHeadSha = guideWriter.data?.currentHeadSha ?? null;
+  const guideStale =
+    activeGuide !== null &&
+    guideCurrentHeadSha !== null &&
+    guideCurrentHeadSha !== activeGuide.headSha;
+  const guideProgress = useGuideProgress(guideProgressKey(guideKey, activeGuide?.headSha ?? ""));
+  const filesViewed = usePullRequestFilesViewed({
+    environmentId,
+    reference,
+    enabled: detail?.capabilities.viewedFiles !== undefined,
+  });
+  const markGuideStopFilesViewed = (paths: ReadonlyArray<string>) => {
+    if (!filesViewed.enabled) return;
+    for (const path of paths) {
+      if (!filesViewed.isViewed(path) || filesViewed.isStale(path)) {
+        filesViewed.setViewed(path, true);
+      }
+    }
+  };
   const writeGuide = () => {
     void guideWriter.write();
-    if (guideWriter.data?.guide == null) selectTab("guide");
+  };
+  const setChangesMode = (mode: "files" | "guided") => {
+    if (mode === "guided" && reviewGuidesEnabled) {
+      selectTab("guide");
+      setNavigatorTab("guide");
+    } else {
+      selectTab("code");
+      if (navigatorTab === "guide") setNavigatorTab("files");
+    }
+  };
+  const selectGuideStopFromNav = (stopIndex: number) => {
+    if (activeGuide === null) return;
+    const progressKey = guideProgressKey(guideKey, activeGuide.headSha);
+    useGuideRunStore.getState().setProgress(progressKey, (current) => ({
+      ...current,
+      position: stopIndex,
+    }));
+    selectTab("guide");
   };
 
   const openThreadWithTask = async (
@@ -1498,12 +1546,19 @@ export function PullRequestDetailPanel({
   };
   const showsApproveWorkflows =
     workflowApprovalsRequired > 0 && !checksStale && can("approve-workflows");
-  const approvalCount =
+  const reviewOutcomes =
     detail && !detail.commentsTruncated
-      ? latestPullRequestReviewOutcomes(detail.comments, detail.commits).filter(
-          (entry) => entry.outcome === "approved" && !entry.stale,
-        ).length
-      : 0;
+      ? latestPullRequestReviewOutcomes(detail.comments, detail.commits)
+      : [];
+  const approvalCount = reviewOutcomes.filter(
+    (entry) => entry.outcome === "approved" && !entry.stale,
+  ).length;
+  const staleApprovalCount = reviewOutcomes.filter(
+    (entry) => entry.outcome === "approved" && entry.stale,
+  ).length;
+  const changesRequestedCount = reviewOutcomes.filter(
+    (entry) => entry.outcome === "changes-requested" && !entry.stale,
+  ).length;
 
   const resolveConflictsControl = (
     <PullRequestResolveConflictsButton
@@ -1566,6 +1621,25 @@ export function PullRequestDetailPanel({
     setThreadPickerOpen(true);
   });
   const canActionStable = useStableCallback(can);
+  const statusBarSentinelRef = useStableCallback((node: HTMLDivElement | null) => {
+    if (node === null) {
+      setFloatingStatusVisible(false);
+      return;
+    }
+    return observeIntersection(
+      node,
+      (entry) => {
+        const containerTop = canvasScrollerRef.current?.getBoundingClientRect().top ?? 0;
+        const hiddenAbove =
+          !entry.isIntersecting && entry.boundingClientRect.bottom <= containerTop;
+        setFloatingStatusVisible(hiddenAbove);
+      },
+      { root: canvasScrollerRef.current, threshold: 0 },
+    );
+  });
+  const attachCanvasScroller = useStableCallback((node: HTMLDivElement | null) => {
+    canvasScrollerRef.current = node;
+  });
 
   if (detailQuery.isPending && !detail) {
     return (
@@ -1589,6 +1663,164 @@ export function PullRequestDetailPanel({
     );
   }
 
+  const changesMode: "files" | "guided" =
+    tab === "guide" && reviewGuidesEnabled ? "guided" : "files";
+
+  const primaryActionControl = detail ? (
+    <PullRequestPrimaryAction
+      mergeBlockedReason={mergeBlockedReason}
+      pullRequestKey={pullRequestKey}
+      primaryAction={primaryAction}
+      autoMergeArmed={autoMergeArmed}
+      armedAutoMergeLabel={armedAutoMergeLabel}
+      pendingAutoMergeLabel={pendingAutoMergeLabel}
+      selectedMergeMethod={selectedMergeMethod}
+      selectedMergeMethodLabel={selectedMergeMethodLabel}
+      allowedMergeMethods={allowedMergeMethods}
+      onSelectMergeMethod={selectMergeMethod}
+      showsAutoMerge={showsAutoMerge}
+      showsMergeNow={showsMergeNow}
+      statePresentation={statePresentation}
+      pendingAction={pendingAction}
+      perform={perform}
+      resolveConflicts={resolveConflictsControl}
+      inlineConfirm={primaryInlineConfirm}
+    />
+  ) : null;
+
+  const statusBarInline = detail ? (
+    <div ref={statusBarSentinelRef}>
+      <PullRequestStatusBar
+        detail={detail}
+        threadRef={threadRef}
+        checksState={checksState}
+        checksStale={checksStale}
+        approvalCount={approvalCount}
+        staleApprovalCount={staleApprovalCount}
+        changesRequestedCount={changesRequestedCount}
+        approveWorkflowsControl={approveWorkflowsControl}
+        stackMenuControl={stackOwnsMerge ? stackMenuControl : null}
+        primaryActionControl={primaryActionControl}
+      />
+    </div>
+  ) : null;
+
+  const timelineContent = detail ? (
+    activityPending ? (
+      <div className="p-4">
+        <PullRequestTimelineGhost />
+      </div>
+    ) : activityError ? (
+      <PullRequestActivityUnavailableState
+        error={activityError}
+        term={changeRequestTermKind(terminology)}
+        onRetry={activityQuery.refresh}
+      />
+    ) : (
+      <PullRequestTimelineTab
+        scrollerRef={NOOP_SCROLLER_REF}
+        revealUrl={contextTab === "timeline" ? revealUrl : undefined}
+        onRevealSettled={settleReveal}
+        detail={detail}
+        environmentId={environmentId}
+        threadRef={threadRef}
+        reference={reference}
+        order="newest"
+        onOpenCommit={openCommit}
+        {...(attachTarget === null ? {} : { onAddToChat: addCommentToChat })}
+        onRefresh={refreshDetail}
+      />
+    )
+  ) : null;
+
+  const unifiedHeaderContent = detail ? (
+    <PullRequestSummaryTab
+      layout="unified"
+      scrollerRef={NOOP_SCROLLER_REF}
+      revealUrl={
+        contextTab === "description" || contextTab === "discussion" ? revealUrl : undefined
+      }
+      onRevealSettled={settleRevealStable}
+      environmentId={environmentId}
+      threadRef={threadRef}
+      reference={reference}
+      pullRequestKey={pullRequestKey}
+      detail={detail}
+      observedAt={observedAt}
+      canWriteSourceControl={canWriteSourceControl}
+      checksState={checksState}
+      nativeStack={nativeStack}
+      isStackedPullRequest={isStackedPullRequest}
+      actionPending={actionPending}
+      canAction={canActionStable}
+      onAction={performStatusActionStable}
+      onUpdateBranch={updateBranchStable}
+      onSelectPullRequest={onSelectPullRequest}
+      onNewThread={
+        context === "page" && checkoutRoot !== null && canPrepareWorktree
+          ? startWorktreeCheckoutStable
+          : undefined
+      }
+      onLinkThread={context === "page" ? openThreadPickerStable : undefined}
+      handoffPending={handoff !== null}
+      stackActionsSlot={!stackOwnsMerge ? stackMenuControl : undefined}
+      approveWorkflowsControl={approveWorkflowsControl}
+      activityPending={activityPending}
+      checksStale={checksStale}
+      activityError={activityError}
+      pendingFinding={handoff}
+      fixFindingLabel={handoffLabels.fixFinding}
+      fixCheckLabel={handoffLabels.fixCheck}
+      {...(canFixFindings ? { onFixFinding: startFixFindingStable } : {})}
+      {...(attachTarget === null ? {} : { onAddToChat: addCommentToChatStable })}
+      onRefresh={refreshDetail}
+      onRefreshChecks={refreshFromHostStable}
+      contextTab={contextTab}
+      onContextTabChange={setContextTab}
+      guideCard={{
+        enabled: reviewGuidesEnabled,
+        canWrite: guideWriter.canWrite,
+        running: guideWriter.running,
+        stale: guideStale,
+        failure:
+          guideRun?._tag === "Failed" && guideRun.headSha === guideCurrentHeadSha
+            ? guideRun.detail
+            : null,
+        guide: activeGuide,
+        reviewedStops: guideProgress.seen.size,
+        activeMode: changesMode,
+        onWrite: writeGuide,
+        onSetMode: setChangesMode,
+      }}
+      statusBarSlot={statusBarInline}
+      selectedCommitOid={selectedCodeCommitOid}
+      onSelectCommit={openCommit}
+      timelineContent={timelineContent}
+      onOpenFile={openFileInCode}
+    />
+  ) : null;
+
+  const changesModeToggle =
+    reviewGuidesEnabled && activeGuide !== null ? (
+      <ToggleGroup
+        aria-label={gt`Review view mode`}
+        variant="segmented"
+        size="sm"
+        value={[changesMode]}
+        onValueChange={(next) => {
+          const mode = next[0];
+          if (mode === "files" || mode === "guided") setChangesMode(mode);
+        }}
+      >
+        <Toggle value="files">
+          <T>Files</T>
+        </Toggle>
+        <Toggle value="guided">
+          <T>Guided</T>
+        </Toggle>
+      </ToggleGroup>
+    ) : null;
+
   return (
     <div className="relative flex h-full min-h-0 w-full flex-col bg-background">
       {threadPickerOpen && detail ? (
@@ -1609,7 +1841,7 @@ export function PullRequestDetailPanel({
           !detail && !onClose && "hidden",
         )}
       >
-        <div className="flex h-10 min-w-0 items-center gap-2 border-b border-border/60 px-4">
+        <div className="flex h-10 min-w-0 items-center gap-2 px-3 sm:px-4">
           {onBack ? (
             <SharedTooltipTrigger
               render={
@@ -1617,7 +1849,7 @@ export function PullRequestDetailPanel({
                   size="icon-micro"
                   variant="ghost-muted"
                   onClick={onBack}
-                  className="-ml-1.5 shrink-0"
+                  className="-ml-1 shrink-0"
                   aria-label={gt`Back to this thread's pull requests`}
                 >
                   <ArrowLeftIcon aria-hidden className="size-3.5" />
@@ -1636,6 +1868,14 @@ export function PullRequestDetailPanel({
                 aria-hidden
                 className={cn("size-4 shrink-0", statePresentation.toneClassName)}
               />
+              <button
+                type="button"
+                onClick={(event) => void openLink(detail.url, { event }).catch(console.error)}
+                className="shrink-0 cursor-pointer font-mono text-xs text-muted-foreground hover:text-foreground hover:underline @max-[28rem]/pr-header:hidden"
+                aria-label={openOnHostText}
+              >
+                {detail.repository}#{detail.number}
+              </button>
               <SharedTooltipTrigger
                 render={
                   <span className="min-w-0 truncate text-sm font-medium text-foreground">
@@ -1644,14 +1884,19 @@ export function PullRequestDetailPanel({
                 }
                 label={detail.title}
               />
-              <PullRequestChangeBreakdownStat
-                environmentId={environmentId}
-                reference={reference}
-                additions={detail.additions}
-                deletions={detail.deletions}
-                className="shrink-0 font-mono text-2xs @max-[32rem]/pr-header:hidden"
-                eager
-              />
+              <SharedTooltipTrigger
+                render={
+                  <Button
+                    size="icon-micro"
+                    variant="ghost-muted"
+                    aria-label={openOnHostText}
+                    onClick={(event) => void openLink(detail.url, { event }).catch(console.error)}
+                  />
+                }
+                label={openOnHostText}
+              >
+                <ExternalLinkIcon aria-hidden className="size-3" />
+              </SharedTooltipTrigger>
             </div>
           ) : (
             <div className="min-w-0 flex-1" />
@@ -1664,6 +1909,52 @@ export function PullRequestDetailPanel({
                     <T>Retry stack lookup</T>
                   </Button>
                 ) : null}
+                <SharedTooltipTrigger
+                  render={
+                    <Button
+                      size="xs"
+                      variant={contextTab === "discussion" ? "secondary" : "ghost-muted"}
+                      aria-label={gt`Jump to discussion`}
+                      onClick={() => {
+                        setContextTab("discussion");
+                        scrollToTop();
+                      }}
+                    />
+                  }
+                  label={gt`Discussion`}
+                >
+                  <MessageSquareIcon aria-hidden className="size-3.5" />
+                  {detail.commentCount > 0 ? (
+                    <span className="tabular-nums">{detail.commentCount}</span>
+                  ) : null}
+                </SharedTooltipTrigger>
+                <SharedTooltipTrigger
+                  render={
+                    <Button
+                      size="icon-xs"
+                      variant="ghost-muted"
+                      aria-label={gt`Copy link`}
+                      onClick={() =>
+                        copyReference(
+                          detail.url,
+                          resolve(
+                            msg`Failed to copy ${select(
+                              { term: changeRequestTermKind(terminology) },
+                              {
+                                mr: "MR",
+                                cr: "change request",
+                                other: "PR",
+                              },
+                            )} link`,
+                          ),
+                        )
+                      }
+                    />
+                  }
+                  label={gt`Copy link`}
+                >
+                  <Link2Icon aria-hidden className="size-3.5" />
+                </SharedTooltipTrigger>
                 <PullRequestActionsMenu
                   environmentId={environmentId}
                   reference={reference}
@@ -1688,7 +1979,7 @@ export function PullRequestDetailPanel({
                   handoffLabels={handoffLabels}
                   canWriteGuide={reviewGuidesEnabled && guideWriter.canWrite}
                   guideRunning={guideWriter.running}
-                  guideWritten={guideWriter.data?.guide != null}
+                  guideWritten={activeGuide != null}
                   writeGuide={writeGuide}
                   canCheckoutWorktree={checkoutRoot !== null && canPrepareWorktree}
                   canCheckoutLocal={checkoutRoot !== null && prepareThread.isAllowed}
@@ -1715,29 +2006,41 @@ export function PullRequestDetailPanel({
                   openOnHostText={openOnHostText}
                   copyReference={copyReference}
                 />
-                {tab === "summary" ? (
-                  <SharedTooltipTrigger
-                    render={
-                      <Button
-                        size="icon-xs"
-                        variant={overviewSidebarOpen ? "secondary" : "ghost"}
-                        className="hidden @3xl/pr-header:inline-flex"
-                        aria-label={
-                          overviewSidebarOpen
-                            ? gt`Hide overview sidebar`
-                            : gt`Show overview sidebar`
-                        }
-                        aria-pressed={overviewSidebarOpen}
-                        onClick={() => setOverviewSidebarOpen(!overviewSidebarOpen)}
-                      />
-                    }
-                    label={
-                      overviewSidebarOpen ? gt`Hide overview sidebar` : gt`Show overview sidebar`
-                    }
-                  >
-                    <PanelRightIcon className="size-3.5" />
-                  </SharedTooltipTrigger>
-                ) : null}
+                <PullRequestComposer
+                  key={JSON.stringify([
+                    environmentId,
+                    reference.projectId,
+                    reference.host,
+                    reference.repository,
+                    reference.number,
+                  ])}
+                  placement="toolbar"
+                  environmentId={environmentId}
+                  reference={reference}
+                  detail={detail}
+                  shownHeadSha={shownHeadSha}
+                  actionPending={actionPending}
+                  onCommentAction={performCommentAction}
+                  onCommented={refreshDetail}
+                  onReviewSubmitted={refreshDetail}
+                  openReviewRequest={openReviewRequest}
+                />
+                <SharedTooltipTrigger
+                  render={
+                    <Button
+                      size="icon-xs"
+                      variant={navigatorOpen ? "secondary" : "ghost-muted"}
+                      aria-label={
+                        navigatorOpen ? gt`Hide review navigator` : gt`Show review navigator`
+                      }
+                      aria-pressed={navigatorOpen}
+                      onClick={() => setNavigatorOpen(!navigatorOpen)}
+                    />
+                  }
+                  label={navigatorOpen ? gt`Hide review navigator` : gt`Show review navigator`}
+                >
+                  <PanelRightIcon aria-hidden className="size-3.5" />
+                </SharedTooltipTrigger>
               </>
             ) : null}
             {onClose ? (
@@ -1760,159 +2063,8 @@ export function PullRequestDetailPanel({
           </div>
         </div>
 
-        {detail ? (
-          <PullRequestDetailTabBar
-            tabs={visibleTabs}
-            value={tab}
-            onValueChange={selectTab}
-            onTabIntent={handleTabIntent}
-          >
-            <div className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-1.5">
-              {tab === "timeline" ? (
-                <div className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
-                  <PullRequestMetaLine
-                    className={cn(
-                      "whitespace-nowrap text-2xs transition-opacity",
-                      (activityPending || activityError) && "opacity-35",
-                    )}
-                  >
-                    <span
-                      className="inline-flex items-center gap-1"
-                      aria-label={
-                        activityError
-                          ? gt`Comments unavailable`
-                          : gt`${plural(
-                              { count: detail.commentCount },
-                              {
-                                one: part`${{ formatted: detail.commentCount.toLocaleString() }} comment`,
-                                other: part`${{ formatted: detail.commentCount.toLocaleString() }} comments`,
-                              },
-                            )}`
-                      }
-                    >
-                      <MessageSquareIcon aria-hidden className="size-3" />
-                      {activityError
-                        ? "-"
-                        : activityPending
-                          ? "…"
-                          : detail.commentCount.toLocaleString()}
-                    </span>
-                    <span
-                      className="inline-flex items-center gap-1"
-                      aria-label={
-                        activityError
-                          ? gt`Commits unavailable`
-                          : gt`${plural(
-                              { count: detail.commits.length },
-                              {
-                                one: part`${{ formatted: detail.commits.length.toLocaleString() }} commit`,
-                                other: part`${{ formatted: detail.commits.length.toLocaleString() }} commits`,
-                              },
-                            )}`
-                      }
-                    >
-                      <GitCommitHorizontalIcon aria-hidden className="size-3" />
-                      {activityError
-                        ? "-"
-                        : activityPending
-                          ? "…"
-                          : detail.commits.length.toLocaleString()}
-                    </span>
-                    {approvalCount > 0 ? (
-                      <span
-                        className={cn(
-                          "inline-flex items-center gap-1",
-                          pullRequestReviewOutcomeToneClassName("approved"),
-                        )}
-                      >
-                        <PullRequestReviewOutcomeIcon outcome="approved" className="size-3" />
-                        <span aria-hidden>{approvalCount.toLocaleString()}</span>
-                        <span className="sr-only">
-                          {gt`${plural(
-                            { count: approvalCount },
-                            {
-                              one: part`${{ formatted: approvalCount.toLocaleString() }} approval`,
-                              other: part`${{ formatted: approvalCount.toLocaleString() }} approvals`,
-                            },
-                          )}`}
-                        </span>
-                      </span>
-                    ) : null}
-                  </PullRequestMetaLine>
-                  <Button
-                    size="xs"
-                    variant="ghost-muted"
-                    aria-label={
-                      timelineOrder === "newest"
-                        ? gt`Show oldest activity first`
-                        : gt`Show newest activity first`
-                    }
-                    onClick={() =>
-                      setTimelineOrder((value) => (value === "newest" ? "oldest" : "newest"))
-                    }
-                  >
-                    <ArrowDownUpIcon aria-hidden className="size-3" />
-                    {timelineOrder === "newest" ? gt`Newest first` : gt`Oldest first`}
-                  </Button>
-                </div>
-              ) : null}
-              {tab !== "summary" ? approveWorkflowsControl : null}
-              {tab === "summary" ? (
-                <div className="hidden @3xl/pr-header:block">
-                  <Button
-                    variant="secondary"
-                    disabled={handoff !== null}
-                    onClick={askAboutPullRequest}
-                  >
-                    <MessageSquareIcon aria-hidden />
-                    {handoff === "ask" ? gt`Opening...` : gt`Ask a question`}
-                  </Button>
-                </div>
-              ) : null}
-              <PullRequestComposer
-                key={JSON.stringify([
-                  environmentId,
-                  reference.projectId,
-                  reference.host,
-                  reference.repository,
-                  reference.number,
-                ])}
-                placement="toolbar"
-                environmentId={environmentId}
-                reference={reference}
-                detail={detail}
-                shownHeadSha={shownHeadSha}
-                actionPending={actionPending}
-                onCommentAction={performCommentAction}
-                onCommented={refreshDetail}
-                onReviewSubmitted={refreshDetail}
-                openReviewRequest={openReviewRequest}
-              />
-              {stackOwnsMerge ? stackMenuControl : null}
-              <PullRequestPrimaryAction
-                mergeBlockedReason={mergeBlockedReason}
-                pullRequestKey={pullRequestKey}
-                primaryAction={primaryAction}
-                autoMergeArmed={autoMergeArmed}
-                armedAutoMergeLabel={armedAutoMergeLabel}
-                pendingAutoMergeLabel={pendingAutoMergeLabel}
-                selectedMergeMethod={selectedMergeMethod}
-                selectedMergeMethodLabel={selectedMergeMethodLabel}
-                allowedMergeMethods={allowedMergeMethods}
-                onSelectMergeMethod={selectMergeMethod}
-                showsAutoMerge={showsAutoMerge}
-                showsMergeNow={showsMergeNow}
-                statePresentation={statePresentation}
-                pendingAction={pendingAction}
-                perform={perform}
-                resolveConflicts={resolveConflictsControl}
-              />
-            </div>
-          </PullRequestDetailTabBar>
-        ) : null}
-
         {unseenHeadSha !== undefined && shownHeadSha !== undefined ? (
-          <div className="px-4 pb-2">
+          <div className="border-t border-border/60 px-4 py-2">
             <Alert variant="warning">
               <TriangleAlertIcon />
               <AlertDescription>
@@ -1945,7 +2097,7 @@ export function PullRequestDetailPanel({
         repository={reference.repository}
         className="border-b border-border/60"
       />
-      <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+      <div className="relative flex min-h-0 flex-1 overflow-hidden">
         {detailQuery.error && !detail ? (
           <PullRequestsUnavailableState
             {...(isPullRequestNotFound(detailQuery.failure)
@@ -1985,137 +2137,67 @@ export function PullRequestDetailPanel({
           />
         ) : detail ? (
           <PullRequestMarkdownContext value={markdownContext}>
-            {mountedTabs.has("summary") ? (
-              <div className={cn("absolute inset-0", tab !== "summary" && "invisible")}>
-                <PullRequestSummaryTab
-                  scrollerRef={NOOP_SCROLLER_REF}
-                  revealUrl={tab === "summary" ? revealUrl : undefined}
-                  onRevealSettled={settleRevealStable}
-                  environmentId={environmentId}
-                  threadRef={threadRef}
-                  reference={reference}
-                  pullRequestKey={pullRequestKey}
-                  detail={detail}
-                  observedAt={observedAt}
-                  canWriteSourceControl={canWriteSourceControl}
-                  checksState={checksState}
-                  nativeStack={nativeStack}
-                  isStackedPullRequest={isStackedPullRequest}
-                  actionPending={actionPending}
-                  canAction={canActionStable}
-                  onAction={performStatusActionStable}
-                  onUpdateBranch={updateBranchStable}
-                  onSelectPullRequest={onSelectPullRequest}
-                  onNewThread={
-                    context === "page" && checkoutRoot !== null && canPrepareWorktree
-                      ? startWorktreeCheckoutStable
-                      : undefined
-                  }
-                  onLinkThread={context === "page" ? openThreadPickerStable : undefined}
-                  handoffPending={handoff !== null}
-                  stackActionsSlot={!stackOwnsMerge ? stackMenuControl : undefined}
-                  approveWorkflowsControl={approveWorkflowsControl}
-                  activityPending={activityPending}
-                  checksStale={checksStale}
-                  activityError={activityError}
-                  pendingFinding={handoff}
-                  fixFindingLabel={handoffLabels.fixFinding}
-                  fixCheckLabel={handoffLabels.fixCheck}
-                  {...(canFixFindings ? { onFixFinding: startFixFindingStable } : {})}
-                  {...(attachTarget === null ? {} : { onAddToChat: addCommentToChatStable })}
-                  onRefresh={refreshDetail}
-                  onRefreshChecks={refreshFromHostStable}
-                  guide={{
-                    enabled: reviewGuidesEnabled,
-                    canWrite: guideWriter.canWrite,
-                    running: guideWriter.running,
-                    failure:
-                      guideRun?._tag === "Failed" &&
-                      guideRun.headSha === guideWriter.data?.currentHeadSha
-                        ? guideRun.detail
-                        : null,
-                    model: guideWriter.data?.guide?.modelSelection.model ?? null,
-                    onWrite: writeGuide,
-                    onOpen: () => selectTab("guide"),
-                  }}
-                  onOpenFile={openFileInCode}
-                  sidebarOpen={overviewSidebarOpen}
-                />
-              </div>
-            ) : null}
-            {mountedTabs.has("guide") ? (
-              <div
-                className={cn("absolute inset-0", tab !== "guide" && "invisible")}
-                // Read by the guide run notifier, which stays quiet for a guide on screen.
-                data-guide-shown={tab === "guide" ? guideKey : undefined}
-              >
-                <PullRequestGuideTab
-                  environmentId={environmentId}
-                  reference={reference}
-                  active={tab === "guide"}
-                  title={detail.title}
-                  workspaceRoot={detail.workspaceRoot}
-                  canComment={
-                    detail.capabilities.review.inlineComment && detail.viewerPermissions.comment
-                  }
-                  rangeComments={detail.capabilities.review.rangeComment === true}
-                  completionScope={pullRequestCompletionScope(detail, environmentId, reference)}
-                  onAskAboutLines={(comment, request) =>
-                    addSelectionToAgent({ comment, request }, { keepGuide: true })
-                  }
-                  onAskAboutStop={askAboutGuideStop}
-                  onFinishReview={
-                    detail.capabilities.review.verdicts.some((verdict) =>
-                      detail.viewerPermissions.verdicts.includes(verdict),
-                    )
-                      ? () => setOpenReviewRequest((count) => count + 1)
-                      : null
-                  }
-                  onOpenFile={openFileInCode}
-                  onTourShown={onGuideShown}
-                />
-              </div>
-            ) : null}
-            {mountedTabs.has("timeline") ? (
-              <div className={cn("absolute inset-0", tab !== "timeline" && "invisible")}>
-                {activityPending ? (
-                  <div tabIndex={-1} data-workspace-focus-default className="h-full outline-none">
-                    <PullRequestTimelineGhost />
-                  </div>
-                ) : activityError ? (
-                  <PullRequestActivityUnavailableState
-                    error={activityError}
-                    term={changeRequestTermKind(terminology)}
-                    onRetry={activityQuery.refresh}
-                  />
-                ) : (
-                  <PullRequestTimelineTab
-                    scrollerRef={NOOP_SCROLLER_REF}
-                    revealUrl={tab === "timeline" ? revealUrl : undefined}
-                    onRevealSettled={settleReveal}
-                    detail={detail}
+            <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+              {changesMode === "guided" ? (
+                <div
+                  className="h-full min-h-0 flex-1"
+                  // Read by the guide run notifier, which stays quiet for a guide on screen.
+                  data-guide-shown={guideKey}
+                >
+                  <PullRequestGuideTab
                     environmentId={environmentId}
-                    threadRef={threadRef}
                     reference={reference}
-                    order={timelineOrder}
-                    onOpenCommit={openCommit}
-                    {...(attachTarget === null ? {} : { onAddToChat: addCommentToChat })}
-                    onRefresh={refreshDetail}
+                    active
+                    title={detail.title}
+                    workspaceRoot={detail.workspaceRoot}
+                    canComment={
+                      detail.capabilities.review.inlineComment && detail.viewerPermissions.comment
+                    }
+                    rangeComments={detail.capabilities.review.rangeComment === true}
+                    completionScope={pullRequestCompletionScope(detail, environmentId, reference)}
+                    onAskAboutLines={(comment, request) =>
+                      addSelectionToAgent({ comment, request }, { keepGuide: true })
+                    }
+                    onAskAboutStop={askAboutGuideStop}
+                    onFinishReview={
+                      detail.capabilities.review.verdicts.some((verdict) =>
+                        detail.viewerPermissions.verdicts.includes(verdict),
+                      )
+                        ? () => setOpenReviewRequest((count) => count + 1)
+                        : null
+                    }
+                    onOpenFile={openFileInCode}
+                    onTourShown={onGuideShown}
+                    unifiedHeader={unifiedHeaderContent}
+                    changesBar={
+                      <div
+                        data-pr-changes-header=""
+                        className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-4"
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <h2 className="text-sm font-semibold text-foreground">
+                            <T>Guided Walkthrough</T>
+                          </h2>
+                          {changesModeToggle}
+                        </div>
+                      </div>
+                    }
+                    hideRail={navigatorOpen}
+                    onMarkFilesViewed={filesViewed.enabled ? markGuideStopFilesViewed : undefined}
+                    scrollContainerRef={attachCanvasScroller}
                   />
-                )}
-              </div>
-            ) : null}
-            {mountedTabs.has("code") ? (
-              <div className={cn("absolute inset-0", tab !== "code" && "invisible")}>
+                </div>
+              ) : detail.capabilities.diff ? (
                 <Suspense
                   fallback={
-                    // Loading placeholders hold panel focus until the tab's scroller replaces them.
                     <div
+                      ref={attachCanvasScroller}
                       tabIndex={-1}
                       data-workspace-focus-default
-                      className="scrollbar-gutter-both h-full overflow-auto px-4 sm:px-6 outline-none"
+                      className="scrollbar-gutter-both h-full overflow-auto outline-none"
                     >
-                      <div className="mx-auto w-full max-w-4xl py-3">
+                      {unifiedHeaderContent}
+                      <div className="mx-auto w-full max-w-4xl px-4 py-4 sm:px-6">
                         <DiffPanelLoadingState
                           label={gt`Loading ${select(
                             { term: changeRequestTermKind(terminology) },
@@ -2131,7 +2213,11 @@ export function PullRequestDetailPanel({
                   }
                 >
                   <PullRequestCodeTab
-                    scrollerRef={NOOP_SCROLLER_REF}
+                    unified
+                    headerContent={unifiedHeaderContent}
+                    changesModeAccessory={changesModeToggle}
+                    onActiveFilePathChange={setActiveFilePath}
+                    scrollerRef={attachCanvasScroller}
                     onAddToAgentSelection={addSelectionToAgent}
                     environmentId={environmentId}
                     threadRef={threadRef}
@@ -2147,13 +2233,63 @@ export function PullRequestDetailPanel({
                     refreshToken={refreshToken}
                     backgroundRefreshToken={turnRefresh ?? 0}
                     revealRequest={codeRevealRequest}
-                    revealUrl={tab === "code" ? revealUrl : undefined}
+                    revealUrl={revealUrl}
                     onRevealSettled={settleReveal}
                     maximized={maximized}
                     {...(onRequestMaximize ? { onRequestMaximize } : {})}
                   />
                 </Suspense>
-              </div>
+              ) : (
+                <div
+                  ref={attachCanvasScroller}
+                  tabIndex={-1}
+                  data-workspace-focus-default
+                  className="scrollbar-gutter-both h-full overflow-y-auto outline-none"
+                >
+                  {unifiedHeaderContent}
+                </div>
+              )}
+
+              {floatingStatusVisible ? (
+                <div className="pointer-events-none absolute inset-x-4 bottom-4 z-20 flex justify-center">
+                  <PullRequestStatusBar
+                    floating
+                    detail={detail}
+                    threadRef={threadRef}
+                    checksState={checksState}
+                    checksStale={checksStale}
+                    approvalCount={approvalCount}
+                    staleApprovalCount={staleApprovalCount}
+                    changesRequestedCount={changesRequestedCount}
+                    approveWorkflowsControl={approveWorkflowsControl}
+                    stackMenuControl={stackOwnsMerge ? stackMenuControl : null}
+                    primaryActionControl={primaryActionControl}
+                    onScrollToTop={scrollToTop}
+                  />
+                </div>
+              ) : null}
+            </div>
+
+            {navigatorOpen ? (
+              <PullRequestReviewNavigator
+                environmentId={environmentId}
+                reference={reference}
+                detail={detail}
+                selectedCommitOid={selectedCodeCommitOid}
+                activeTab={navigatorTab}
+                onTabChange={setNavigatorTab}
+                selectedFilePath={activeFilePath}
+                onSelectFile={openFileInCode}
+                onSelectCommit={openCommit}
+                guide={activeGuide}
+                guideEnabled={reviewGuidesEnabled}
+                guideRunning={guideWriter.running}
+                canWriteGuide={reviewGuidesEnabled && guideWriter.canWrite}
+                guidePosition={guideProgress.position}
+                guideSeen={guideProgress.seen}
+                onSelectGuideStop={selectGuideStopFromNav}
+                onWriteGuide={writeGuide}
+              />
             ) : null}
           </PullRequestMarkdownContext>
         ) : null}

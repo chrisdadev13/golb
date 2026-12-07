@@ -19,6 +19,7 @@ import {
 } from "@t3tools/contracts";
 import {
   ArrowDownUpIcon,
+  ArrowLeftIcon,
   ChevronDownIcon,
   ChevronRightIcon,
   CircleCheckIcon,
@@ -146,6 +147,10 @@ import {
   PullRequestOverviewSidebar,
   type PullRequestOverviewGuideState,
 } from "./PullRequestOverviewSidebar";
+import { PullRequestCommitsSection } from "./PullRequestCommitsSection";
+import { PullRequestGuideCard, type PullRequestGuideCardState } from "./PullRequestGuideCard";
+
+export type PullRequestContextSubTab = "description" | "discussion" | "commits" | "timeline";
 
 function reviewerKey(login: string): string {
   return login.toLowerCase();
@@ -495,6 +500,7 @@ function CollapsibleDescriptionBody({
   threadRef,
   onTaskListChange,
   editButton,
+  compact = false,
 }: {
   expandedKey: string;
   forceExpanded: boolean;
@@ -504,8 +510,10 @@ function CollapsibleDescriptionBody({
   threadRef: ScopedThreadRef | null;
   onTaskListChange: ((change: { markerOffset: number; checked: boolean }) => void) | undefined;
   editButton: ReactNode;
+  compact?: boolean;
 }) {
   const gt = useGT();
+  const threshold = compact ? 200 : DESCRIPTION_OVERFLOW_THRESHOLD;
   const [expanded, setExpandedState] = useState(
     () => expandedDescriptions.get(expandedKey) ?? false,
   );
@@ -527,7 +535,9 @@ function CollapsibleDescriptionBody({
             id={id}
             className={cn(
               "relative",
-              overflowing && !isExpanded && "max-h-[440px] overflow-hidden",
+              overflowing &&
+                !isExpanded &&
+                (compact ? "max-h-48 overflow-hidden" : "max-h-[440px] overflow-hidden"),
             )}
             onFocusCapture={() => {
               if (overflowing && !isExpanded) setExpanded(true);
@@ -538,7 +548,7 @@ function CollapsibleDescriptionBody({
                 if (element === null) return;
                 return observeResize(element, ([entry]) => {
                   if (entry) {
-                    setOverflowing(entry.contentRect.height > DESCRIPTION_OVERFLOW_THRESHOLD);
+                    setOverflowing(entry.contentRect.height > threshold);
                   }
                 });
               }}
@@ -555,11 +565,30 @@ function CollapsibleDescriptionBody({
             {overflowing && !isExpanded ? (
               <div
                 aria-hidden
-                className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-background to-transparent"
+                className={cn(
+                  "pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-background via-background/80 to-transparent",
+                  compact ? "h-20" : "h-14",
+                )}
               />
             ) : null}
+            {compact && overflowing && !isExpanded ? (
+              <div className="absolute inset-x-0 bottom-1 flex justify-center">
+                <button
+                  type="button"
+                  aria-expanded={false}
+                  aria-controls={id}
+                  onClick={() => setExpanded(true)}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-border/70 bg-background/95 px-3 py-1 text-xs font-medium text-muted-foreground shadow-xs backdrop-blur-xs transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                >
+                  <span>
+                    <T>Read more</T>
+                  </span>
+                  <ChevronDownIcon aria-hidden className="size-3.5" />
+                </button>
+              </div>
+            ) : null}
           </div>
-          {overflowing ? (
+          {overflowing && (!compact || isExpanded) ? (
             <button
               type="button"
               aria-expanded={isExpanded}
@@ -722,6 +751,14 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
   guide,
   onOpenFile,
   sidebarOpen = true,
+  layout = "standalone",
+  contextTab: controlledContextTab,
+  onContextTabChange,
+  guideCard,
+  statusBarSlot,
+  selectedCommitOid = null,
+  onSelectCommit,
+  timelineContent,
 }: {
   /** A clicked link to scroll to, until onRevealSettled reports it shown. */
   revealUrl?: string | undefined;
@@ -762,6 +799,14 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
   guide?: PullRequestOverviewGuideState | undefined;
   onOpenFile?: ((path: string) => void) | undefined;
   sidebarOpen?: boolean;
+  layout?: "standalone" | "unified";
+  contextTab?: PullRequestContextSubTab | undefined;
+  onContextTabChange?: ((tab: PullRequestContextSubTab) => void) | undefined;
+  guideCard?: PullRequestGuideCardState | undefined;
+  statusBarSlot?: ReactNode;
+  selectedCommitOid?: string | null;
+  onSelectCommit?: ((oid: string | null) => void) | undefined;
+  timelineContent?: ReactNode;
 }) {
   const gt = useGT();
   const resolve = useMessages();
@@ -1296,6 +1341,519 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
       </div>
     );
   };
+
+  const [localContextTab, setLocalContextTab] = useState<PullRequestContextSubTab>("description");
+  const activeContextTab = controlledContextTab ?? localContextTab;
+  const selectContextTab = (next: PullRequestContextSubTab) => {
+    setLocalContextTab(next);
+    onContextTabChange?.(next);
+  };
+
+  if (layout === "unified") {
+    const contextTabs: ReadonlyArray<{
+      readonly id: PullRequestContextSubTab;
+      readonly label: string;
+      readonly count?: number;
+    }> = [
+      { id: "description", label: gt`Description` },
+      { id: "discussion", label: gt`Discussion`, count: detail.commentCount },
+      { id: "commits", label: gt`Commits`, count: detail.commits.length },
+    ];
+
+    const commentsContent = activityPending ? (
+      <PullRequestConversationGhost terminology={terminology} />
+    ) : activityError ? (
+      <PullRequestActivityUnavailableState
+        compact
+        error={activityError}
+        term={termKind}
+        onRetry={onRefresh}
+      />
+    ) : (
+      <>
+        {detail.commentsTruncated ? (
+          <p className="mb-2 rounded-md border border-warning/30 bg-warning-surface px-2 py-1.5 text-xs">
+            {gt`${plural(
+              { count: commentCount },
+              {
+                one: part`This conversation is only partially loaded. ${{ count: commentCount }} comment is loaded; open it on the host to read the rest.`,
+                other: part`This conversation is only partially loaded. ${{ count: commentCount }} comments are loaded; open it on the host to read the rest.`,
+              },
+            )}`}
+          </p>
+        ) : null}
+        {items.length === 0 ? (
+          <p className="py-3 text-xs text-muted-foreground">
+            <T>No comments yet.</T>
+          </p>
+        ) : filteredItems.length === 0 ? (
+          <p className="py-3 text-xs text-muted-foreground">
+            {filteredOutCount === 1
+              ? gt`The only comment is hidden by the filter.`
+              : gt`${plural(
+                  { count: filteredOutCount },
+                  {
+                    one: part`All ${{ count: filteredOutCount }} comments are hidden by the filter.`,
+                    other: part`All ${{ count: filteredOutCount }} comments are hidden by the filter.`,
+                  },
+                )}`}
+          </p>
+        ) : (
+          <div className="space-y-3">
+            {commentOrder === "oldest" ? showOldestCommentsButton : null}
+            {visibleItems.map(renderItem)}
+            {commentOrder === "newest" ? showOldestCommentsButton : null}
+            {shownConversations > COMMENT_PAGE ? (
+              <Button
+                size="sm"
+                variant="ghost"
+                className="w-full"
+                onClick={() => setShown({ url: detail.url, count: COMMENT_PAGE })}
+              >
+                <T>
+                  Show only <Var>{COMMENT_PAGE}</Var> recent conversations
+                </T>
+              </Button>
+            ) : null}
+          </div>
+        )}
+      </>
+    );
+
+    return (
+      <div ref={scrollRef} className="mx-auto w-full max-w-[44rem] px-4 pt-7 pb-6 sm:px-6">
+        <header className="space-y-2">
+          <PullRequestTitleEditor
+            variant="hero"
+            environmentId={environmentId}
+            reference={reference}
+            pullRequestKey={resolvedPullRequestKey}
+            detail={detail}
+            canWriteSourceControl={canWriteSourceControl}
+          />
+
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+            {statusActions.length > 0 ? (
+              <Menu>
+                <MenuTrigger
+                  disabled={actionPending}
+                  render={
+                    <button
+                      type="button"
+                      className="-ml-1 inline-flex cursor-pointer items-center gap-1 rounded-md px-1 py-0.5 text-xs font-medium text-foreground transition-colors hover:bg-muted/70 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:opacity-60"
+                    />
+                  }
+                >
+                  <statePresentation.Icon
+                    aria-hidden
+                    className={cn("size-3.5 shrink-0", statePresentation.toneClassName)}
+                  />
+                  <span>{statePresentation.label}</span>
+                </MenuTrigger>
+                <MenuPopup align="start" side="bottom">
+                  {statusActions.map((item, index) => (
+                    <div key={item.action}>
+                      {index > 0 && (item.action === "close" || item.action === "reopen") ? (
+                        <MenuSeparator />
+                      ) : null}
+                      <MenuItem disabled={actionPending} onClick={() => onAction?.(item.action)}>
+                        <item.Icon
+                          aria-hidden
+                          className={cn("size-3.5 shrink-0", item.toneClassName)}
+                        />
+                        <span>{item.label}</span>
+                      </MenuItem>
+                    </div>
+                  ))}
+                </MenuPopup>
+              </Menu>
+            ) : (
+              <span className="inline-flex items-center gap-1 font-medium text-foreground">
+                <statePresentation.Icon
+                  aria-hidden
+                  className={cn("size-3.5 shrink-0", statePresentation.toneClassName)}
+                />
+                <span>{statePresentation.label}</span>
+              </span>
+            )}
+            <span aria-hidden className="text-muted-foreground/45">
+              ·
+            </span>
+            <PullRequestActorLabel
+              actor={detail.author}
+              profileUrl={authorProfileUrl}
+              threadRef={threadRef}
+            />
+            <span aria-hidden className="text-muted-foreground/45">
+              ·
+            </span>
+            <SharedTooltipTrigger
+              render={
+                <time dateTime={detail.createdAt} className="tabular-nums">
+                  <T>
+                    Created <RelativeTime timestamp={detail.createdAt} />
+                  </T>
+                </time>
+              }
+              label={formatFullTimestamp(detail.createdAt, timestampFormat)}
+            />
+            <span aria-hidden className="text-muted-foreground/45">
+              ·
+            </span>
+            <span className="tabular-nums">
+              {gt`${plural(
+                { count: detail.changedFiles },
+                {
+                  one: part`${{ formatted: detail.changedFiles.toLocaleString() }} file`,
+                  other: part`${{ formatted: detail.changedFiles.toLocaleString() }} files`,
+                },
+              )}`}
+            </span>
+            <PullRequestChangeBreakdownStat
+              environmentId={environmentId}
+              reference={reference}
+              additions={detail.additions}
+              deletions={detail.deletions}
+              className="shrink-0 font-mono text-xs"
+              eager
+            />
+            {detail.visibility === "private" ? <PullRequestPrivateBadge /> : null}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+            <span className="inline-flex min-w-0 items-center rounded-md bg-muted/55 px-2 py-0.5 font-mono text-muted-foreground">
+              <PullRequestBaseBranch
+                baseBranch={detail.baseBranch}
+                freshness={freshness}
+                stacked={isStackedPullRequest}
+                pending={actionPending}
+                onUpdate={(method) => onUpdateBranch?.(method)}
+                className="max-w-52"
+              />
+            </span>
+            <ArrowLeftIcon aria-hidden className="size-3 shrink-0 text-muted-foreground/55" />
+            <span className="inline-flex min-w-0 items-center rounded-md bg-muted/55 px-2 py-0.5">
+              <PullRequestCopyableCode
+                key={detail.headBranch}
+                value={detail.headBranch}
+                target={{
+                  target: "branch name",
+                  unavailableMessage: msg(
+                    "Clipboard API is unavailable while copying branch name.",
+                  ),
+                  failureMessage: msg("Failed to copy branch name to the clipboard."),
+                }}
+                copyLabel={gt`Copy ${select(
+                  { term: termKind },
+                  {
+                    mr: "merge request",
+                    cr: "change request",
+                    other: "pull request",
+                  },
+                )} branch`}
+                copiedLabel={gt`Branch name copied`}
+                className="font-mono text-muted-foreground"
+              />
+            </span>
+
+            {detail.labels.length > 0 ? (
+              <span className="ml-1 flex flex-wrap items-center gap-1">
+                {detail.labels.map((label) => (
+                  <PullRequestLabelChip
+                    key={label.name}
+                    label={label}
+                    size="default"
+                    className="max-w-40"
+                    focusable
+                  />
+                ))}
+              </span>
+            ) : null}
+
+            {linkedIssues.map((issue) =>
+              issue.url ? (
+                <button
+                  key={issue.key}
+                  type="button"
+                  onClick={(event) =>
+                    issue.url && void openLink(issue.url, { event }).catch(console.error)
+                  }
+                  className="ml-1 cursor-pointer font-mono text-xs text-primary hover:underline"
+                >
+                  {issue.key}
+                </button>
+              ) : (
+                <span
+                  key={issue.key}
+                  className="ml-1 rounded-md bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground"
+                >
+                  {issue.key}
+                </span>
+              ),
+            )}
+          </div>
+        </header>
+
+        {nativeStack && stackTotal > 1 ? (
+          <div className="mt-4 flex flex-wrap items-center gap-x-1.5 gap-y-1 border-l-2 border-border pl-3 text-xs text-muted-foreground">
+            <span className="font-medium text-foreground">
+              {gt`Stack ${{ position: stackPosition }}/${{ total: stackTotal }}`}
+            </span>
+            <span aria-hidden>·</span>
+            <span>
+              <T>base:</T>
+            </span>
+            {stackBaseLayer ? (
+              (() => {
+                const baseState = resolvePullRequestState(
+                  { state: stackBaseLayer.state, isDraft: stackBaseLayer.isDraft ?? false },
+                  resolve,
+                );
+                return (
+                  <button
+                    type="button"
+                    disabled={!onSelectPullRequest}
+                    onClick={() =>
+                      onSelectPullRequest?.({ ...reference, number: stackBaseLayer.number })
+                    }
+                    className="inline-flex cursor-pointer items-center gap-1 font-medium text-primary hover:underline disabled:cursor-default disabled:no-underline"
+                  >
+                    <baseState.Icon
+                      aria-hidden
+                      className={cn("size-3.5 shrink-0", baseState.toneClassName)}
+                    />
+                    #{stackBaseLayer.number}
+                  </button>
+                );
+              })()
+            ) : (
+              <code className="font-mono text-foreground">{nativeStack.base}</code>
+            )}
+            {stackNextLayer ? (
+              <>
+                <span aria-hidden>·</span>
+                <span>
+                  <T>next:</T>
+                </span>
+                {(() => {
+                  const nextState = resolvePullRequestState(
+                    { state: stackNextLayer.state, isDraft: stackNextLayer.isDraft ?? false },
+                    resolve,
+                  );
+                  return (
+                    <button
+                      type="button"
+                      disabled={!onSelectPullRequest}
+                      onClick={() =>
+                        onSelectPullRequest?.({ ...reference, number: stackNextLayer.number })
+                      }
+                      className="inline-flex cursor-pointer items-center gap-1 font-medium text-primary hover:underline disabled:cursor-default disabled:no-underline"
+                    >
+                      <nextState.Icon
+                        aria-hidden
+                        className={cn("size-3.5 shrink-0", nextState.toneClassName)}
+                      />
+                      #{stackNextLayer.number}
+                    </button>
+                  );
+                })()}
+              </>
+            ) : null}
+          </div>
+        ) : null}
+
+        {guideCard ? <PullRequestGuideCard state={guideCard} className="mt-4" /> : null}
+
+        {statusBarSlot ? <div className="mt-3">{statusBarSlot}</div> : null}
+
+        <WorkflowRunsAbout
+          environmentId={environmentId}
+          item={{
+            subject: detail.url,
+            pullRequest: {
+              projectId: reference.projectId,
+              repository: reference.repository,
+              number: reference.number,
+              host:
+                reference.host ??
+                (URL.canParse(detail.url) ? new URL(detail.url).hostname : undefined),
+            },
+          }}
+        />
+
+        <div className="mt-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
+            <div
+              role="tablist"
+              aria-label={gt`Pull request context`}
+              className="flex flex-wrap items-center gap-1"
+            >
+              {contextTabs.map((item) => {
+                const active = activeContextTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => selectContextTab(item.id)}
+                    className={cn(
+                      "inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                      active
+                        ? "bg-muted text-foreground"
+                        : "text-muted-foreground hover:bg-muted/50 hover:text-foreground",
+                    )}
+                  >
+                    <span>{item.label}</span>
+                    {item.count !== undefined && item.count > 0 ? (
+                      <span className="tabular-nums text-muted-foreground">{item.count}</span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {activeContextTab === "description" ? (
+            <section className="group" aria-label={gt`Description`}>
+              {editingDescription ? (
+                <PullRequestMarkdownEditor
+                  allowEmpty
+                  value={bodyScope.body}
+                  cwd={detail.workspaceRoot}
+                  environmentId={environmentId}
+                  completionScope={completionScope}
+                  threadRef={threadRef}
+                  label={gt`${select(
+                    { term: termKind },
+                    {
+                      mr: "Merge request",
+                      cr: "Change request",
+                      other: "Pull request",
+                    },
+                  )} description`}
+                  placeholder={gt`Describe this ${select(
+                    { term: termKind },
+                    {
+                      mr: "merge request",
+                      cr: "change request",
+                      other: "pull request",
+                    },
+                  )}`}
+                  saving={descriptionSaving}
+                  onSave={(body) => void saveBody(body)}
+                  onCancel={() => setBodyScope(null)}
+                />
+              ) : (
+                <CollapsibleDescriptionBody
+                  compact
+                  key={`description:${detail.url}`}
+                  expandedKey={`${viewKey}:description-body`}
+                  forceExpanded={descriptionReveals > 0}
+                  text={
+                    description.trim().length > 0 ? description : gt`_No description provided._`
+                  }
+                  cwd={detail.workspaceRoot}
+                  environmentId={environmentId}
+                  threadRef={threadRef}
+                  onTaskListChange={canEditDescription ? toggleTask : undefined}
+                  editButton={
+                    canEditDescription ? (
+                      <PullRequestEditButton
+                        aria-label={gt`Edit description`}
+                        onClick={() => setBodyScope({ url: detail.url, body: description })}
+                      />
+                    ) : null
+                  }
+                />
+              )}
+            </section>
+          ) : activeContextTab === "discussion" ? (
+            <section aria-label={gt`Discussion`} className="space-y-3">
+              <div className="flex flex-wrap items-center justify-end gap-1">
+                <Menu>
+                  <MenuTrigger
+                    render={<Button size="xs" variant="ghost-muted" />}
+                    aria-label={gt`Filter comments`}
+                  >
+                    <ListFilterIcon aria-hidden className="size-3" />
+                    {filteredOutCount > 0
+                      ? gt`${plural(
+                          { count: filteredOutCount },
+                          {
+                            one: part`${{ count: filteredOutCount }} hidden`,
+                            other: part`${{ count: filteredOutCount }} hidden`,
+                          },
+                        )}`
+                      : gt({ context: "noun, filter menu" })`Filter`}
+                  </MenuTrigger>
+                  <MenuPopup align="end">
+                    <MenuGroup>
+                      <MenuGroupLabel>
+                        <T context="which comments to show">Show</T>
+                      </MenuGroupLabel>
+                      <MenuCheckboxItem
+                        checked={commentFilter.bots}
+                        closeOnClick={false}
+                        onCheckedChange={(bots) =>
+                          setCommentFilter((value) => ({ ...value, bots }))
+                        }
+                      >
+                        <T>Bot comments</T>
+                      </MenuCheckboxItem>
+                      <MenuCheckboxItem
+                        checked={commentFilter.resolved}
+                        closeOnClick={false}
+                        onCheckedChange={(resolved) =>
+                          setCommentFilter((value) => ({ ...value, resolved }))
+                        }
+                      >
+                        <T>Resolved or dismissed</T>
+                      </MenuCheckboxItem>
+                    </MenuGroup>
+                  </MenuPopup>
+                </Menu>
+                <Button
+                  size="xs"
+                  variant="ghost-muted"
+                  aria-label={
+                    commentOrder === "newest"
+                      ? gt`Show oldest comments first`
+                      : gt`Show newest comments first`
+                  }
+                  onClick={() => {
+                    const order = commentOrder === "newest" ? "oldest" : "newest";
+                    setCommentOrder(order);
+                    rememberView({ order });
+                  }}
+                >
+                  <ArrowDownUpIcon aria-hidden className="size-3" />
+                  {commentOrder === "newest" ? gt`Newest first` : gt`Oldest first`}
+                </Button>
+              </div>
+              {commentsContent}
+            </section>
+          ) : activeContextTab === "commits" ? (
+            <section aria-label={gt`Commits`}>
+              <PullRequestCommitsSection
+                commits={detail.commits}
+                headSha={detail.headSha}
+                selectedCommitOid={selectedCommitOid}
+                onSelectCommit={(oid) => onSelectCommit?.(oid)}
+              />
+            </section>
+          ) : (
+            <section
+              aria-label={gt`Timeline`}
+              className="h-[30rem] overflow-hidden rounded-xl border border-border/60 bg-card/20"
+            >
+              {timelineContent}
+            </section>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   const showSidebar = sidebarOpen && (guide?.enabled === true || onOpenFile !== undefined);
 

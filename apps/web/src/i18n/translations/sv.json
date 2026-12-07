@@ -12464,9 +12464,9 @@
   "204167c06dc9fb6e": "Status",
   "bc6cbf9d0a6b0fb3": "Inga filer matchar filtret.",
   "ed8641f5acb095e1": "Inga ändrade filer.",
-  "0baa2032708a5921": "added",
-  "78e5396df8d1c1d8": "deleted",
-  "82ca6d43a32dd529": "renamed",
+  "f28eaa3dadf0287b": "Added",
+  "eee2821a20724526": "Deleted",
+  "78d81f1039b99e11": "Renamed",
   "7e23a7462deca63c": "Borttagen",
   "9aea542ec6a53fc9": "Tillagd",
   "3f2254956e8df58c": "Visa Mermaid-källa",
@@ -13974,6 +13974,14 @@
   "7629a52e715e3b44": "Lägg till i granskning",
   "fd84d6dcf86af841": "Lägg till för agent",
   "408c4ecef68c639d": "Alla commits",
+  "3ce8b82c2613dea2": "Show all commits",
+  "b220feac2662ad6e": "visade",
+  "ca67d4891e3a5259": "Dina bockar kunde inte läsas",
+  "0e7b7ed3ae845fce": "Det här antalet täcker bara en del av ändringen",
+  "c9ad21889a59a7f5": "En del av den här diffen visades inte",
+  "8a52f98a7c002b34": "Radkommentarer skrivs utifrån hela ändringen",
+  "8feccf43a794f3cc": "Switch to stacked diff",
+  "d71663797b594af3": "Switch to split diff",
   "4adc3cf341942f27": [
     [
       "count",
@@ -13985,12 +13993,7 @@
     ]
   ],
   "f192df1431dc553d": ["visade i ", ["app"]],
-  "b220feac2662ad6e": "visade",
   "5ed25b84783d8069": "De här bockarna sparas här, inte på värden",
-  "ca67d4891e3a5259": "Dina bockar kunde inte läsas",
-  "0e7b7ed3ae845fce": "Det här antalet täcker bara en del av ändringen",
-  "c9ad21889a59a7f5": "En del av den här diffen visades inte",
-  "8a52f98a7c002b34": "Radkommentarer skrivs utifrån hela ändringen",
   "e6aa7d6cb8c10fb1": [
     "Läser in diff för ",
     [
@@ -14055,8 +14058,6 @@
   "d4ccbc96f4d05950": "Ändrad",
   "6594b013f63d2a3a": "Visad",
   "687f81dd084a5ab0": "Resten av den här diffen kunde inte läsas in.",
-  "cf44cf4e3479ea7a": "Alla commits",
-  "d27b1db7f856ec3a": "Den här värden sparar ingen delad uppgift om vilka filer du har läst, så de här bockarna sparas av den här miljön. De följer med dig mellan apparna som är anslutna till den, men värdens eget webbgränssnitt visar dem inte.",
   "25d20be14de81560": [
     "Rutorna nedan visar det som senast lästes och är tomma om inget har lästs än. ",
     {
@@ -14068,6 +14069,10 @@
   "d01be46a5dda7091": "Värden höll inne en del av den här diffen: en binär fil eller en ändring som är för stor för att visas direkt.",
   "0af8911d9ea884e3": "En kommentar är knuten till hela ändringen, så byt till Alla commits för att skriva en.",
   "41997756eb5309f0": "Diff-alternativ",
+  "b0124aad73ba648f": "Expand all files",
+  "a6c3949f3155240a": "Collapse all files",
+  "cf44cf4e3479ea7a": "Alla commits",
+  "d27b1db7f856ec3a": "Den här värden sparar ingen delad uppgift om vilka filer du har läst, så de här bockarna sparas av den här miljön. De följer med dig mellan apparna som är anslutna till den, men värdens eget webbgränssnitt visar dem inte.",
   "cc988b75573bfe24": "Staplad",
   "1ca9279177fc7377": "Delad",
   "17767b6a57f72117": [
@@ -14097,6 +14102,31 @@
   "6d4506b6f3c8fade": "Öppna igen med kommentar",
   "aaa212f81aa6483f": "Publicerar...",
   "c79b18d50cc65904": "Stäng med kommentar",
+  "105692901fd804b5": "Clipboard API is unavailable while copying commit SHA.",
+  "6073fdce618424d0": "Failed to copy commit SHA to the clipboard.",
+  "04e228d8ab05eeb2": "Failed to copy commit SHA",
+  "7c6198fdd5ff505a": "Namnlös commit",
+  "ffc2e006b3a55ff1": ["Copy commit SHA ", ["sha"]],
+  "778c5822d3b464ca": ["Copy ", ["sha"]],
+  "e17835a202646fa7": ["Inspect diff for ", ["sha"]],
+  "04e0672675b1cdce": "View commit diff",
+  "f0ce9756071343c6": "No commits reported for this pull request.",
+  "40dec5ea30382bf5": [
+    "Filtering changes to commit",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    "."
+  ],
+  "437717f2aa73631f": "Show all commits",
+  "4842a70a611cde2a": "Aktuell",
+  "cace44c25b2529ad": "Filtered",
   "446f0c6ecafe2aef": [
     [
       "count",
@@ -14401,9 +14431,13 @@
   ],
   "becf3e34a74397c7": "Kunde inte kontrollera medlemskap i stacken",
   "6b9d2b7e175ebfa0": "Kontrollerar medlemskap i stacken…",
+  "bd7741a66131b68b": "Review view mode",
   "cfed8e1691896c65": "Tillbaka till trådens pull requests",
-  "075ad220eb580407": "Hide overview sidebar",
-  "fb1d4e9d664fd370": "Show overview sidebar",
+  "1336fff01139801d": "Jump to discussion",
+  "d7b483541f54da18": "Discussion",
+  "3e8600bbd366d3b6": "Kopiera länk",
+  "f5f471958d16c989": "Hide review navigator",
+  "ff281e70aca0434d": "Show review navigator",
   "d37a348d26551bcc": [
     "Fäll ihop panelen för ",
     [
@@ -14416,42 +14450,6 @@
       }
     ]
   ],
-  "667f273235506833": "Kommentarer är inte tillgängliga",
-  "3300abccca3cab30": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["formatted"], " kommentar"],
-        "other": [["formatted"], " kommentarer"]
-      }
-    ]
-  ],
-  "6b51a7f49ba4aec0": "Commits är inte tillgängliga",
-  "c5a7e552ba583177": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["formatted"], " commit"],
-        "other": [["formatted"], " commits"]
-      }
-    ]
-  ],
-  "a8d94a4c87b65d96": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["formatted"], " godkännande"],
-        "other": [["formatted"], " godkännanden"]
-      }
-    ]
-  ],
-  "832f247e367dae53": "Visa äldsta aktivitet först",
-  "97c62fbe95afd1cf": "Visa nyaste aktivitet först",
-  "d17f0d32825215a6": "Nyaste först",
-  "fec209115d4b4c5c": "Äldsta först",
   "a6881a37378baf12": [
     "Nya commits har pushats. En merge eller granskning gäller fortfarande ",
     ["sha"],
@@ -14485,8 +14483,10 @@
     ],
     ", eller så kan det här kontot inte se den."
   ],
+  "9ca02586cdbe1946": "Guided",
   "2b55951478b71805": "Tillbaka till pull requests",
   "6d2ebc126fb570a9": "Försök slå upp stacken igen",
+  "0e7537ec932620d0": "Guided Walkthrough",
   "ed94b223bff0eb75": "Tekniska detaljer",
   "9e3dc1ceb802ad3d": "Läser in pull requests",
   "48cc5f346d634d9b": [
@@ -14534,6 +14534,48 @@
   "17d60a07476eb42f": "Granskare",
   "787b24088356523a": "Thread",
   "b753e30408763c5b": "Issue",
+  "842ced6f4ffb6e4f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " stop"],
+        "other": [["count"], " stops"]
+      }
+    ]
+  ],
+  "3d645f0aa6a3210d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " decision"],
+        "other": [["count"], " decisions"]
+      }
+    ]
+  ],
+  "baab50e5a4e115ba": [["reviewed"], "/", ["total"], " read"],
+  "873719277b0702a3": "Review guides are turned off on this server.",
+  "3a95087441d4c538": "Enable in Settings",
+  "e0da17ce24e3dffd": "Guided Review: analyzing this change…",
+  "932912798355c199": "Guided Review: rewriting walkthrough…",
+  "73fd679fb56b8d8e": "Guided Review: could not generate",
+  "9ea42e3094530669": "Guided Review: walkthrough ready",
+  "19f562ddd840206d": "Guided Review: on-demand walkthrough",
+  "daafcd8343c662a4": "Outdated",
+  "2c996fa263166e67": "Reading the diff in a detached checkout. You can keep reviewing; you will be notified when it is ready.",
+  "c558f32754bdb384": "Check the review guide model or prompt instructions in Settings → Source control & issues.",
+  "79c3d1fd2f8b1045": "Written before the latest push. Rewrite it to cover the newest commits, or keep reading the existing walkthrough.",
+  "faa9e7fa9c250ca7": "Walk through the key changes in reading order with inline code notes, tradeoffs, and full file diffs on demand.",
+  "5b17c26382509116": "Generate a step-by-step tour of this pull request in reading order, highlighting architectural decisions and tradeoffs.",
+  "7d1d804583589bea": "Guide settings",
+  "006decd1d64a45a0": "Rewrite",
+  "f1b20923096a555b": "Regenerate",
+  "75fe26f0ae06559e": "All files",
+  "fc1745c648d87517": "Resume guide",
+  "084376aa597f559b": "Start guide",
+  "912575654bd73319": "Analyzing…",
+  "82936c1b81ea9fdf": "Analyze Now",
   "6c14b6f2efbf820c": "Kontrollera modellen för granskningsguider i Inställningar → Versionshantering och ärenden.",
   "0ca61af04ea4ec60": "Läser ändringen...",
   "8ef41b4800721c82": "Skriver en granskningsguide",
@@ -14735,6 +14777,19 @@
   "fa14a558fc13996b": "Granskningssammanfattning",
   "f0ca7f4a753eb8c2": "Granskningsbeslut",
   "befbccd4c77e201f": "Skicka granskning",
+  "dc9e2668cc54a655": "Review navigator",
+  "4d4dd51274505fb7": "Navigator sections",
+  "0ad6e26fba455611": "Changed files",
+  "3ac935f83cb6b6d3": "Resize review navigator",
+  "fc3031aa1fe798f2": "Guide",
+  "36c2b2a3212f7b14": "No changed files to list.",
+  "d663dbca906aec6a": "Diff unavailable for this host.",
+  "7e0d0307cd9c98ce": "Writing review guide…",
+  "7ae4d930cfac2be4": "No guide generated yet",
+  "0371688fd3213c25": "Generate an on-demand guided walkthrough to read this change in order.",
+  "2635de9515820a58": "Generate guide",
+  "e4e5eb5f522ceebe": "No commits loaded.",
+  "004b77e18ca00582": "Head",
   "520831ba9e62761f": "Fler personer har åtkomst till det här repot än som listas här. Be om resten på värden.",
   "49c58ff64bf64d07": "Fler personer har åtkomst till det här repot än som listas här. Sök för att hitta dem.",
   "15273266fbadf6cb": [
@@ -15053,6 +15108,43 @@
   "4aafe1baf113088a": "Merga stacken",
   "8fbfc09ab7f1109c": "Läser in stacken…",
   "eced1f84abab0149": "Den här pull requesten ingår inte längre i en stack.",
+  "2ba060f756badf13": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " change requested"],
+        "other": [["count"], " changes requested"]
+      }
+    ]
+  ],
+  "554ec22894c2945f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " approval"],
+        "other": [["count"], " approvals"]
+      }
+    ]
+  ],
+  "f1692ab81499a810": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " prior approval"],
+        "other": [["count"], " prior approvals"]
+      }
+    ]
+  ],
+  "9877c880aa2331ed": "No approvals yet",
+  "8d8428bc64fbf678": "Back to top",
+  "9f331280de6d2fa3": "Merge conflicts",
+  "a76a071c564dd82b": "Merged",
+  "987796c2241442d7": "Closed",
+  "a94f4f487f873c7c": "Draft",
+  "8bab2d861adc005b": "Ready to merge",
   "5a1271fb492ed596": "Kommenterad",
   "d68811ce81b1937b": "Väntande",
   "bffbde386696893e": "Kunde inte spara beskrivningen",
@@ -15104,76 +15196,7 @@
     ]
   ],
   "b834492b2dc4da77": "Granskningen avfärdades",
-  "a1eaadb274d99e6f": [
-    "Öppna ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " #",
-    ["number"],
-    " på värden"
-  ],
-  "2efe0e04c2aa208a": "Pull request properties",
-  "63c1cf4dc81b5546": "Status",
-  "c4fbcbd61e1e6c38": "Kontroller",
-  "e0a509b0238bae7e": "Branch",
-  "3f045546196dfa10": [
-    "Kopiera grenen för ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "merge requesten",
-        "other": "pull requesten"
-      }
-    ]
-  ],
-  "f02a7d2cb457ef60": "Grennamnet kopierades",
-  "71bd2e95345758b0": "Granskare",
-  "615997c970aaf55c": "Add reviewers",
-  "c250e7baa84197cf": "Add labels",
-  "a4bf65132867ca43": "Thread",
-  "1684df36b91fda09": "New thread with PR",
-  "e2d55286b704a4ee": "Issue",
-  "8e6a283c3d7f715c": ["Stack ", ["position"], "/", ["total"]],
-  "cc01216ec16e1229": [
-    "Beskrivning av ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ]
-  ],
-  "546a437368d4f6d3": [
-    "Beskriv den här ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "merge requesten",
-        "other": "pull requesten"
-      }
-    ]
-  ],
-  "ae0075274e8eb1dd": "Stack",
-  "2d73953823ca7484": [["position"], " of ", ["total"]],
-  "f7551c16659295e4": ["Kommentarer (", ["count"], ")"],
-  "d2c79b84220983ed": "Filtrera kommentarer",
-  "9ba436dab2b1d109": "Filter",
-  "2807ec63d88fcb0e": "Visa äldsta kommentarerna först",
-  "1d1fb81999dc9b6b": "Visa nyaste kommentarerna först",
+  "a85b47a3f605095c": "Commits",
   "7f15a7f06acb9bb7": [
     [
       "count",
@@ -15203,19 +15226,80 @@
       }
     ]
   ],
-  "d4a1dc19818ee3a6": "No reviewers",
-  "746590dd269a274e": "No labels",
-  "add90d534b880b55": "Link thread",
-  "12cde8518d6347f0": "No issues",
-  "b546d266e773faa9": "base:",
-  "933b4d2c58715bf8": "next:",
-  "5b54bfc50ee57e3a": "Stack",
-  "774b2047d6fe4a53": "Kontrolldetaljerna är inaktuella.",
-  "fa7305d81d40046f": "Uppdatera",
-  "406bfbc6b51dda02": "Inga kontroller rapporterade.",
-  "f939b7f9017d62b6": "Visa",
-  "2e3383ea80b314bd": "Botkommentarer",
-  "5d74e0f8203d214e": "Lösta eller avfärdade",
+  "3f045546196dfa10": [
+    "Kopiera grenen för ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "ändringsbegäran",
+        "mr": "merge requesten",
+        "other": "pull requesten"
+      }
+    ]
+  ],
+  "f02a7d2cb457ef60": "Grennamnet kopierades",
+  "8e6a283c3d7f715c": ["Stack ", ["position"], "/", ["total"]],
+  "5aaa582b5d193060": "Pull request context",
+  "cc01216ec16e1229": [
+    "Beskrivning av ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "ändringsbegäran",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ]
+  ],
+  "546a437368d4f6d3": [
+    "Beskriv den här ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "ändringsbegäran",
+        "mr": "merge requesten",
+        "other": "pull requesten"
+      }
+    ]
+  ],
+  "d2c79b84220983ed": "Filtrera kommentarer",
+  "9ba436dab2b1d109": "Filter",
+  "2807ec63d88fcb0e": "Visa äldsta kommentarerna först",
+  "1d1fb81999dc9b6b": "Visa nyaste kommentarerna först",
+  "d17f0d32825215a6": "Nyaste först",
+  "fec209115d4b4c5c": "Äldsta först",
+  "08ccce1a7f46af19": "Timeline",
+  "a1eaadb274d99e6f": [
+    "Öppna ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "ändringsbegäran",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ],
+    " #",
+    ["number"],
+    " på värden"
+  ],
+  "2efe0e04c2aa208a": "Pull request properties",
+  "63c1cf4dc81b5546": "Status",
+  "c4fbcbd61e1e6c38": "Kontroller",
+  "e0a509b0238bae7e": "Branch",
+  "71bd2e95345758b0": "Granskare",
+  "615997c970aaf55c": "Add reviewers",
+  "c250e7baa84197cf": "Add labels",
+  "a4bf65132867ca43": "Thread",
+  "1684df36b91fda09": "New thread with PR",
+  "e2d55286b704a4ee": "Issue",
+  "ae0075274e8eb1dd": "Stack",
+  "2d73953823ca7484": [["position"], " of ", ["total"]],
+  "f7551c16659295e4": ["Kommentarer (", ["count"], ")"],
   "98707f319f98bb28": "Inga kommentarer än.",
   "3c9a17a702c9f5e4": [
     "Visa bara ",
@@ -15225,6 +15309,26 @@
     },
     " senaste konversationer"
   ],
+  "ebe56b790e3d15f5": [
+    "Created ",
+    {
+      "i": 1,
+      "v": "rt"
+    }
+  ],
+  "b546d266e773faa9": "base:",
+  "933b4d2c58715bf8": "next:",
+  "f939b7f9017d62b6": "Visa",
+  "2e3383ea80b314bd": "Botkommentarer",
+  "5d74e0f8203d214e": "Lösta eller avfärdade",
+  "d4a1dc19818ee3a6": "No reviewers",
+  "746590dd269a274e": "No labels",
+  "add90d534b880b55": "Link thread",
+  "12cde8518d6347f0": "No issues",
+  "5b54bfc50ee57e3a": "Stack",
+  "774b2047d6fe4a53": "Kontrolldetaljerna är inaktuella.",
+  "fa7305d81d40046f": "Uppdatera",
+  "406bfbc6b51dda02": "Inga kontroller rapporterade.",
   "3a3df3695edb8fe1": [
     "Kunde inte ta bort länken till ",
     [
@@ -15270,6 +15374,16 @@
     "till en tråd"
   ],
   "7b3d7ebcc289c3e4": "Öppna aktiviteten på värden",
+  "3300abccca3cab30": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["formatted"], " kommentar"],
+        "other": [["formatted"], " kommentarer"]
+      }
+    ]
+  ],
   "14ed940d36adb12d": [
     [
       "count",
@@ -15291,7 +15405,6 @@
     ]
   ],
   "0458289e876625d8": ["Visa commit ", ["sha"]],
-  "7c6198fdd5ff505a": "Namnlös commit",
   "2f2a5fc737681b69": [
     [
       "term",
@@ -15547,7 +15660,6 @@
   "a47b852425d1385a": "Mergad",
   "1b604ba15b1939c0": "Öppna på värden",
   "90affb45e8855742": ["Öppna på ", ["host"]],
-  "3e8600bbd366d3b6": "Kopiera länk",
   "6a3ad942ccef649c": "Kunde inte kopiera länken",
   "aa33f1bf18961089": "Granskning begärd",
   "01ae2533bad86ff9": "Skapade av mig",
@@ -17298,7 +17410,6 @@
   "a2d779b25fa4a143": "Döda",
   "dbe99ef5d6f0cbc0": "Process",
   "ae6be3b731a97a6c": "CPU-tid",
-  "4842a70a611cde2a": "Aktuell",
   "7e09fc7d5ec8c2b1": "Genomsnitt",
   "f43cf926f684788a": "Topp",
   "7a0e38a775cd4e6d": "Max minne",
@@ -18748,9 +18859,6 @@
   "e636ebfc847ff8c6": "Den modellen är redan inbyggd.",
   "ce06f2664d54ec51": ["Modell-slugs får vara högst ", ["max"], " tecken."],
   "90c8a3431ca24c6e": "Den anpassade modellen är redan sparad.",
-  "c7e606cf784c839f": "Filtrera modeller",
-  "9a2449c6baaee57c": "Aktivera alla",
-  "6b1b2a61ea19e415": "Inaktivera alla",
   "d418eea30fe3a72c": [
     [
       "count",
@@ -18771,6 +18879,9 @@
       }
     ]
   ],
+  "9a2449c6baaee57c": "Aktivera alla",
+  "6b1b2a61ea19e415": "Inaktivera alla",
+  "c7e606cf784c839f": "Filtrera modeller",
   "984d1a8ef47aef2a": "Inga modeller matchar.",
   "a75d7b59cdac8aa8": "Inga modeller har rapporterats för den här leverantören än.",
   "3771eea5f0948aef": "Alla",
@@ -20539,7 +20650,7 @@
   "f366112fbffd0d14": "Skriv de instruktioner som varje vald miljö ska använda.",
   "e45109c8a2f99a65": "Håll commit-rubriker under 60 tecken. Håll beskrivningar av pull requests korta och enkla.",
   "d368f8bcfca38fdd": "Anpassade instruktioner för commits och pull requests",
-  "dbfe853f1c951250": "Lägg till fliken Guide i pull requests. En agent förklarar ändringarna och pekar ut beslut som behöver granskas.",
+  "d95524c3dd42349e": "Show the on-demand Review Guide on pull requests. An agent explains the changes in reading order and points out decisions that need review.",
   "1376d0133ea47960": "Granskningsguider",
   "d5369c73812d6bce": "Måste vara en kodagent: den läser pull requesten i många steg. Av använder skrivmodellen, eller Codex eller Claude om den modellen är en textgenerator.",
   "dec43e2a35a7a286": "Modell för granskningsguider",
@@ -23293,9 +23404,11 @@
       }
     ]
   ],
-  "096b3d102dab8453": ["Öppna ", ["path"], " i Kod"],
+  "f3eb55db47510701": ["Open ", ["path"], " in Changes"],
   "c6f1cf8fa65bd731": "Fråga agenten om de här raderna…",
   "b49050ab2461b353": "Fråga agenten",
+  "81a2c094bb69268f": "Focused excerpt",
+  "c84959663ee72177": "Open in Changes",
   "8808ccb28390d7b6": [
     "Läser in ",
     {
@@ -23326,7 +23439,7 @@
     },
     " finns inte i den inlästa diffen."
   ],
-  "400e883fd0e1a9b6": "Öppna i Kod",
+  "b9b6bbd1e1ea189f": "Full file",
   "67d8d81163c601bc": [
     [
       "count",
@@ -23356,6 +23469,8 @@
   "3e2bfa1bf4ad5551": "Ett produktbeslut",
   "639eca5ec1a73f26": "En risk att bedöma",
   "391039d1a7a1a337": "Ett tillgänglighetsbeslut",
+  "3c1c41bbc42442b6": "Tour progress",
+  "b5f6501ee4e66ef4": ["Go to stop ", ["number"]],
   "4b13408f82da728d": "Föregående stopp",
   "8c1c30d4693ca746": "Nästa stopp",
   "e939b82d11ab1f54": "Även i det här stoppet",
@@ -23377,6 +23492,7 @@
   ],
   "8a79c29136eccfc5": "Frågor att fundera på",
   "ece7c08d198323df": "Fråga om det här stoppet",
+  "e1521a2f6a7c56ca": "Mark stop files viewed",
   "ebca1b949acd0b6f": [
     "Nästa: ",
     {

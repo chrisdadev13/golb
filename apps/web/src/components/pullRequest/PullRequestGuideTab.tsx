@@ -1,7 +1,7 @@
 import type { EnvironmentId, PullRequestRef, PullRequestReviewGuideStop } from "@t3tools/contracts";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { ScrollTextIcon, TriangleAlertIcon } from "lucide-react";
-import { useEffect, useEffectEvent } from "react";
+import { useEffect, useEffectEvent, type ReactNode } from "react";
 
 import type { ReviewCommentContext } from "~/reviewCommentContext";
 
@@ -34,6 +34,11 @@ export function PullRequestGuideTab({
   onFinishReview,
   onOpenFile,
   onTourShown,
+  unifiedHeader,
+  changesBar,
+  hideRail = false,
+  onMarkFilesViewed,
+  scrollContainerRef,
 }: {
   environmentId: EnvironmentId;
   reference: PullRequestRef;
@@ -50,6 +55,11 @@ export function PullRequestGuideTab({
   onFinishReview: (() => void) | null;
   onOpenFile: (path: string) => void;
   onTourShown?: (() => void) | undefined;
+  unifiedHeader?: ReactNode;
+  changesBar?: ReactNode;
+  hideRail?: boolean;
+  onMarkFilesViewed?: ((paths: ReadonlyArray<string>) => void) | undefined;
+  scrollContainerRef?: ((node: HTMLDivElement | null) => void) | undefined;
 }) {
   const gt = useGT();
   const resolve = useMessages();
@@ -116,28 +126,32 @@ export function PullRequestGuideTab({
     }
     return (
       <div
+        ref={scrollContainerRef}
         tabIndex={-1}
         data-workspace-focus-default
-        className="scrollbar-gutter-both flex h-full flex-col items-center justify-center-safe gap-2 overflow-y-auto px-4 py-10 text-center outline-none"
+        className="scrollbar-gutter-both flex h-full flex-col overflow-y-auto outline-none"
       >
-        <p className="text-sm font-medium text-foreground">
-          {running
-            ? gt`Writing a review guide`
-            : failure === null
-              ? gt`No review guide yet`
-              : gt`Could not write a review guide`}
-        </p>
-        <p className="max-w-md text-xs text-muted-foreground">
-          {running
-            ? (query.error ??
-              gt`An agent is reading the change. A large one takes a few minutes. You can leave; you will be told when it is ready.`)
-            : failure === null
+        {unifiedHeader}
+        <div className="flex flex-1 flex-col items-center justify-center-safe gap-2 px-4 py-10 text-center">
+          <p className="text-sm font-medium text-foreground">
+            {running
+              ? gt`Writing a review guide`
+              : failure === null
+                ? gt`No review guide yet`
+                : gt`Could not write a review guide`}
+          </p>
+          <p className="max-w-md text-xs text-muted-foreground">
+            {running
               ? (query.error ??
-                gt`A guide is a tour of the change: stops through the code in reading order, with the calls only a maintainer can make.`)
-              : resolve(FAILURE_HINT)}
-        </p>
-        {writeButton(failure === null ? gt`Write guide` : gt`Try again`, "sm")}
-        {failure === null || running ? null : <FailureDetails detail={failure} />}
+                gt`An agent is reading the change. A large one takes a few minutes. You can leave; you will be told when it is ready.`)
+              : failure === null
+                ? (query.error ??
+                  gt`A guide is a tour of the change: stops through the code in reading order, with the calls only a maintainer can make.`)
+                : resolve(FAILURE_HINT)}
+          </p>
+          {writeButton(failure === null ? gt`Write guide` : gt`Try again`, "sm")}
+          {failure === null || running ? null : <FailureDetails detail={failure} />}
+        </div>
       </div>
     );
   }
@@ -181,6 +195,11 @@ export function PullRequestGuideTab({
         }
         onFinish={onFinishReview}
         onOpenFile={onOpenFile}
+        unifiedHeader={unifiedHeader}
+        changesBar={changesBar}
+        hideRail={hideRail}
+        onMarkFilesViewed={onMarkFilesViewed}
+        scrollContainerRef={scrollContainerRef}
       />
     </GuideProseContext>
   );
