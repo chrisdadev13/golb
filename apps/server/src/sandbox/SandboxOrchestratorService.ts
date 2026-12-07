@@ -174,6 +174,7 @@ export class SandboxOrchestratorService extends Context.Service<
       readonly sandboxId: SandboxId;
       readonly script: string;
       readonly timeoutMs?: number | undefined;
+      readonly synchronous?: boolean | undefined;
     }) => Effect.Effect<SandboxDriverExecResult, SandboxError>;
   }
 >()("t3/sandbox/SandboxOrchestratorService") {}
@@ -1299,6 +1300,7 @@ const make = Effect.gen(function* () {
     readonly sandboxId: SandboxId;
     readonly script: string;
     readonly timeoutMs?: number | undefined;
+    readonly synchronous?: boolean | undefined;
   }): Effect.fn.Return<SandboxDriverExecResult, SandboxError> {
     const existing = yield* requireSandbox("exec", input.sandboxId);
     if (!existing.externalId) {
@@ -1320,6 +1322,7 @@ const make = Effect.gen(function* () {
     const execInput: SandboxDriverExecInput = {
       script: input.script,
       ...(input.timeoutMs !== undefined ? { timeoutMs: input.timeoutMs } : {}),
+      ...(input.synchronous !== undefined ? { synchronous: input.synchronous } : {}),
     };
     const result = yield* driver.exec(existing.externalId, execInput);
     const updatedAt = yield* nowIso;

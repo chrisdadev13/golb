@@ -1,3 +1,5 @@
+import * as NodeZlib from "node:zlib";
+
 import {
   type IsoDateTime,
   type ManagedSandbox,
@@ -38,6 +40,10 @@ import * as SandboxOrchestratorService from "./SandboxOrchestratorService.ts";
 
 const MAX_SYNC_ARCHIVE_BYTES = 10 * 1024 * 1024;
 const MAX_INLINE_CHUNK_CHARS = 48_000;
+const SYNC_UPLOAD_CONCURRENCY = 6;
+const PATCH_SYNC_MIN_RAW_BYTES = 32 * 1024;
+const PATCH_SYNC_MAX_PATH_ARG_CHARS = 32_000;
+const PATCH_FALLBACK_EXIT_CODE = 86;
 const DEFAULT_CI_EXEC_TIMEOUT_MS = 10 * 60 * 1000;
 const DEFAULT_CI_HOOK_TIMEOUT_MS = 5 * 60 * 1000;
 
@@ -149,6 +155,24 @@ function parseNameStatusZ(stdout: string): {
     modifiedOrAdded: Array.from(modifiedOrAdded),
     deleted: Array.from(deleted),
   };
+}
+
+function parseLsTreeRegularFilesZ(stdout: string): Set<string> {
+  const out = new Set<string>();
+  for (const entry of stdout.split("\0")) {
+    if (!entry) continue;
+    const tabIdx = entry.indexOf("\t");
+    if (tabIdx === -1) continue;
+    const header = entry.slice(0, tabIdx);
+    const rel = entry.slice(tabIdx + 1);
+    if (
+      (header.startsWith("100644 blob ") || header.startsWith("100755 blob ")) &&
+      isSafeRelativeRepoPath(rel)
+    ) {
+      out.add(rel);
+    }
+  }
+  return out;
 }
 
 interface ParsedSyncTrailer {
@@ -584,6 +608,80 @@ const make = Effect.gen(function* () {
     );
   });
 
+  const resolveRemoteBaseSha = Effect.fnUntraced(function* (
+    localCwd: string,
+  ): Effect.fn.Return<string | null, SandboxError> {
+    for (const ref of ["@{u}", "origin/HEAD", "origin/main", "origin/master"]) {
+      const res = yield* runLocalGit(localCwd, ["merge-base", "HEAD", ref], {
+        allowNonZeroExit: true,
+      });
+      if (res.exitCode === 0) {
+        const sha = res.stdout.trim();
+        if (sha.length > 0) return sha;
+      }
+    }
+    return null;
+  });
+
+  const uploadBase64PayloadToRemoteDir = Effect.fnUntraced(function* (input: {
+    readonly sandboxId: SandboxId;
+    readonly base64: string;
+    readonly label: string;
+  }): Effect.fn.Return<string, SandboxError> {
+    const uploadId = (yield* random.uuidV4()).replaceAll("-", "").slice(0, 12);
+    const remoteDir = `/tmp/t3-ci-sync-${uploadId}`;
+    const chunks: string[] = [];
+    for (let offset = 0; offset < input.base64.length; offset += MAX_INLINE_CHUNK_CHARS) {
+      chunks.push(input.base64.slice(offset, offset + MAX_INLINE_CHUNK_CHARS));
+    }
+    yield* Effect.forEach(
+      chunks,
+      (chunk, idx) => {
+        const partFile = `${remoteDir}/part.${String(idx).padStart(4, "0")}`;
+        const chunkScript = [
+          "set -eu",
+          `mkdir -p ${remoteDir}`,
+          `cat <<'T3_CI_CHUNK_EOF' > ${partFile}`,
+          chunk,
+          "T3_CI_CHUNK_EOF",
+        ].join("\n");
+        return orchestrator
+          .execInSandbox({
+            sandboxId: input.sandboxId,
+            script: chunkScript,
+            timeoutMs: 60_000,
+            synchronous: true,
+          })
+          .pipe(
+            Effect.flatMap((chunkRes) =>
+              chunkRes.exitCode === 0
+                ? Effect.void
+                : Effect.fail(
+                    new SandboxError({
+                      operation: "exec",
+                      code: "provider_request_failed",
+                      detail: `CI ${input.label} upload failed on chunk ${idx + 1}: ${chunkRes.stderr.trim().slice(0, 200)}`,
+                    }),
+                  ),
+            ),
+          );
+      },
+      { concurrency: SYNC_UPLOAD_CONCURRENCY },
+    ).pipe(
+      Effect.onError(() =>
+        orchestrator
+          .execInSandbox({
+            sandboxId: input.sandboxId,
+            script: `rm -rf ${remoteDir}`,
+            timeoutMs: 15_000,
+            synchronous: true,
+          })
+          .pipe(Effect.ignore),
+      ),
+    );
+    return remoteDir;
+  });
+
   const uploadArchiveAndDeletes = Effect.fnUntraced(function* (input: {
     readonly sandboxId: SandboxId;
     readonly archiveBase64: string | null;
@@ -591,13 +689,20 @@ const make = Effect.gen(function* () {
   }) {
     if (!input.archiveBase64 && input.deletedPaths.length === 0) return;
 
-    const remoteTmp = "/tmp/t3-ci-sync-in.tar.gz.b64";
-    const lines: string[] = [
-      "set -eu",
-      'WORKSPACE_DIR="${T3_WORKSPACE_DIR:-$HOME/workspace}"',
-      'mkdir -p "$WORKSPACE_DIR"',
-      `rm -f ${remoteTmp}`,
-    ];
+    let remoteDir: string | null = null;
+    if (input.archiveBase64 && input.archiveBase64.length > MAX_INLINE_CHUNK_CHARS) {
+      remoteDir = yield* uploadBase64PayloadToRemoteDir({
+        sandboxId: input.sandboxId,
+        base64: input.archiveBase64,
+        label: "sync",
+      });
+    }
+
+    const lines: string[] = ["set -eu"];
+    if (remoteDir) {
+      lines.push(`trap 'rm -rf ${remoteDir}' EXIT`);
+    }
+    lines.push('WORKSPACE_DIR="${T3_WORKSPACE_DIR:-$HOME/workspace}"', 'mkdir -p "$WORKSPACE_DIR"');
 
     if (input.deletedPaths.length > 0) {
       for (const rel of input.deletedPaths) {
@@ -606,44 +711,16 @@ const make = Effect.gen(function* () {
     }
 
     if (input.archiveBase64) {
-      if (input.archiveBase64.length <= MAX_INLINE_CHUNK_CHARS) {
+      if (remoteDir) {
+        lines.push(
+          `cat ${remoteDir}/part.* | tr -d '\\r\\n' | base64 -d | tar -xzf - -C "$WORKSPACE_DIR"`,
+        );
+      } else {
         lines.push(
           `base64 -d <<'T3_CI_SYNC_EOF' | tar -xzf - -C "$WORKSPACE_DIR"`,
           input.archiveBase64,
           "T3_CI_SYNC_EOF",
         );
-      } else {
-        // Upload in chunks to stay comfortably under remote command payload limits.
-        const chunks: string[] = [];
-        for (
-          let offset = 0;
-          offset < input.archiveBase64.length;
-          offset += MAX_INLINE_CHUNK_CHARS
-        ) {
-          chunks.push(input.archiveBase64.slice(offset, offset + MAX_INLINE_CHUNK_CHARS));
-        }
-        for (let i = 0; i < chunks.length; i += 1) {
-          const op = i === 0 ? ">" : ">>";
-          const chunkScript = [
-            "set -eu",
-            `cat <<'T3_CI_CHUNK_EOF' ${op} ${remoteTmp}`,
-            chunks[i]!,
-            "T3_CI_CHUNK_EOF",
-          ].join("\n");
-          const chunkRes = yield* orchestrator.execInSandbox({
-            sandboxId: input.sandboxId,
-            script: chunkScript,
-            timeoutMs: 60_000,
-          });
-          if (chunkRes.exitCode !== 0) {
-            return yield* new SandboxError({
-              operation: "exec",
-              code: "provider_request_failed",
-              detail: `CI sync upload failed on chunk ${i + 1}: ${chunkRes.stderr.trim().slice(0, 200)}`,
-            });
-          }
-        }
-        lines.push(`base64 -d ${remoteTmp} | tar -xzf - -C "$WORKSPACE_DIR"`, `rm -f ${remoteTmp}`);
       }
     }
 
@@ -651,6 +728,7 @@ const make = Effect.gen(function* () {
       sandboxId: input.sandboxId,
       script: lines.join("\n"),
       timeoutMs: 60_000,
+      synchronous: true,
     });
     if (applyRes.exitCode !== 0) {
       return yield* new SandboxError({
@@ -659,6 +737,161 @@ const make = Effect.gen(function* () {
         detail: `Failed to apply local delta in CI runner: ${applyRes.stderr.trim().slice(0, 200)}`,
       });
     }
+  });
+
+  const trySyncViaGitPatch = Effect.fnUntraced(function* (input: {
+    readonly sandboxId: SandboxId;
+    readonly localCwd: string;
+    readonly patchBaseSha: string;
+    readonly uploadList: ReadonlyArray<string>;
+    readonly deletedPaths: ReadonlyArray<string>;
+  }): Effect.fn.Return<boolean, SandboxError> {
+    if (input.uploadList.length === 0) return false;
+
+    const totalArgChars = input.uploadList.reduce((acc, rel) => acc + rel.length + 4, 0);
+    if (totalArgChars > PATCH_SYNC_MAX_PATH_ARG_CHARS) return false;
+
+    const lsTreeRes = yield* runLocalGit(
+      input.localCwd,
+      ["--literal-pathspecs", "ls-tree", "-r", "-z", input.patchBaseSha, "--", ...input.uploadList],
+      { allowNonZeroExit: true },
+    );
+    if (lsTreeRes.exitCode !== 0) return false;
+
+    const trackedInBase = parseLsTreeRegularFilesZ(lsTreeRes.stdout);
+    const patchableFiles: string[] = [];
+    const tarFiles: string[] = [];
+    for (const rel of input.uploadList) {
+      if (trackedInBase.has(rel)) patchableFiles.push(rel);
+      else tarFiles.push(rel);
+    }
+    if (patchableFiles.length === 0) return false;
+
+    const patchGzBase64 = yield* Effect.scoped(
+      Effect.gen(function* () {
+        const tmpDir = yield* fileSystem
+          .makeTempDirectoryScoped({ prefix: "t3-ci-patch-" })
+          .pipe(Effect.option);
+        if (Option.isNone(tmpDir)) return null;
+        const patchPath = path.join(tmpDir.value, "delta.patch");
+        const diffRes = yield* runLocalGit(
+          input.localCwd,
+          [
+            "--literal-pathspecs",
+            "diff",
+            "--binary",
+            `--output=${patchPath}`,
+            input.patchBaseSha,
+            "--",
+            ...patchableFiles,
+          ],
+          { allowNonZeroExit: true },
+        );
+        if (diffRes.exitCode !== 0) return null;
+        const rawPatch = yield* fileSystem.readFile(patchPath).pipe(Effect.option);
+        if (Option.isNone(rawPatch)) return null;
+        if (rawPatch.value.byteLength === 0) return "";
+        const gzipped = NodeZlib.gzipSync(rawPatch.value);
+        if (gzipped.byteLength > MAX_SYNC_ARCHIVE_BYTES) return null;
+        return Buffer.from(gzipped).toString("base64");
+      }),
+    );
+    if (patchGzBase64 === null) return false;
+
+    const tarBase64 = yield* createTarGzBase64(input.localCwd, tarFiles);
+
+    const cleanupDirs: string[] = [];
+    let patchRemoteDir: string | null = null;
+    let tarRemoteDir: string | null = null;
+
+    if (patchGzBase64.length > MAX_INLINE_CHUNK_CHARS) {
+      patchRemoteDir = yield* uploadBase64PayloadToRemoteDir({
+        sandboxId: input.sandboxId,
+        base64: patchGzBase64,
+        label: "patch sync",
+      });
+      cleanupDirs.push(patchRemoteDir);
+    }
+    if (tarBase64 && tarBase64.length > MAX_INLINE_CHUNK_CHARS) {
+      tarRemoteDir = yield* uploadBase64PayloadToRemoteDir({
+        sandboxId: input.sandboxId,
+        base64: tarBase64,
+        label: "sync",
+      });
+      cleanupDirs.push(tarRemoteDir);
+    }
+
+    const patchFile = `/tmp/t3-ci-patch-$$.diff`;
+    const cleanupTargets = ['"$PATCH_FILE"', ...cleanupDirs].join(" ");
+    const quotedPatchable = patchableFiles.map(shellQuote).join(" ");
+    const lines: string[] = [
+      "set -eu",
+      `PATCH_FILE=${patchFile}`,
+      `trap 'rm -rf ${cleanupTargets}' EXIT`,
+      'WORKSPACE_DIR="${T3_WORKSPACE_DIR:-$HOME/workspace}"',
+      'mkdir -p "$WORKSPACE_DIR"',
+      'cd "$WORKSPACE_DIR"',
+      `if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1 || ! git cat-file -e ${shellQuote(`${input.patchBaseSha}^{commit}`)} 2>/dev/null; then`,
+      `  exit ${PATCH_FALLBACK_EXIT_CODE}`,
+      "fi",
+      `git --literal-pathspecs checkout --force ${shellQuote(input.patchBaseSha)} -- ${quotedPatchable} || exit ${PATCH_FALLBACK_EXIT_CODE}`,
+      "git reset --quiet 2>/dev/null || true",
+    ];
+
+    if (patchGzBase64.length > 0) {
+      if (patchRemoteDir) {
+        lines.push(
+          `cat ${patchRemoteDir}/part.* | tr -d '\\r\\n' | base64 -d | gzip -dc > "$PATCH_FILE"`,
+        );
+      } else {
+        lines.push(
+          `base64 -d <<'T3_CI_PATCH_EOF' | gzip -dc > "$PATCH_FILE"`,
+          patchGzBase64,
+          "T3_CI_PATCH_EOF",
+        );
+      }
+      lines.push(
+        'if [ -s "$PATCH_FILE" ]; then',
+        `  git apply --binary --whitespace=nowarn "$PATCH_FILE" || exit ${PATCH_FALLBACK_EXIT_CODE}`,
+        "fi",
+      );
+    }
+
+    for (const rel of input.deletedPaths) {
+      lines.push(`rm -rf "$WORKSPACE_DIR"/${shellQuote(rel)}`);
+    }
+
+    if (tarBase64) {
+      if (tarRemoteDir) {
+        lines.push(
+          `cat ${tarRemoteDir}/part.* | tr -d '\\r\\n' | base64 -d | tar -xzf - -C "$WORKSPACE_DIR"`,
+        );
+      } else {
+        lines.push(
+          `base64 -d <<'T3_CI_SYNC_EOF' | tar -xzf - -C "$WORKSPACE_DIR"`,
+          tarBase64,
+          "T3_CI_SYNC_EOF",
+        );
+      }
+    }
+
+    const applyRes = yield* orchestrator.execInSandbox({
+      sandboxId: input.sandboxId,
+      script: lines.join("\n"),
+      timeoutMs: 60_000,
+      synchronous: true,
+    });
+    if (applyRes.exitCode === PATCH_FALLBACK_EXIT_CODE) {
+      return false;
+    }
+    if (applyRes.exitCode !== 0) {
+      return yield* new SandboxError({
+        operation: "exec",
+        code: "provider_request_failed",
+        detail: `Failed to apply local delta in CI runner: ${applyRes.stderr.trim().slice(0, 200)}`,
+      });
+    }
+    return true;
   });
 
   const syncLocalChangesToRunner = Effect.fnUntraced(function* (input: {
@@ -767,28 +1000,22 @@ const make = Effect.gen(function* () {
         else toUpload.add(rel);
       }
     }
+    const remoteBaseSha =
+      currentHeadSha !== null ? yield* resolveRemoteBaseSha(input.localCwd) : null;
+
     // When a fresh runner boots from `origin` (or a base snapshot), sync any unpushed local
     // commits relative to `origin` plus all dirty/untracked non-ignored files in safe chunks.
     if (input.runnerBooted) {
-      if (currentHeadSha !== null) {
-        const remoteBaseRes = yield* runLocalGit(
+      if (currentHeadSha !== null && remoteBaseSha !== null && remoteBaseSha !== currentHeadSha) {
+        const unpushedDiffRes = yield* runLocalGit(
           input.localCwd,
-          ["rev-list", "--max-count=1", "--remotes=origin", "HEAD"],
+          ["diff", "--name-status", "-z", remoteBaseSha, currentHeadSha],
           { allowNonZeroExit: true },
         );
-        const remoteBaseSha =
-          remoteBaseRes.exitCode === 0 ? remoteBaseRes.stdout.trim() || null : null;
-        if (remoteBaseSha !== null && remoteBaseSha !== currentHeadSha) {
-          const unpushedDiffRes = yield* runLocalGit(
-            input.localCwd,
-            ["diff", "--name-status", "-z", remoteBaseSha, currentHeadSha],
-            { allowNonZeroExit: true },
-          );
-          if (unpushedDiffRes.exitCode === 0) {
-            const unpushed = parseNameStatusZ(unpushedDiffRes.stdout);
-            for (const rel of unpushed.modifiedOrAdded) toUpload.add(rel);
-            for (const rel of unpushed.deleted) toDelete.add(rel);
-          }
+        if (unpushedDiffRes.exitCode === 0) {
+          const unpushed = parseNameStatusZ(unpushedDiffRes.stdout);
+          for (const rel of unpushed.modifiedOrAdded) toUpload.add(rel);
+          for (const rel of unpushed.deleted) toDelete.add(rel);
         }
       }
       for (const [rel, hash] of currentDirtyHashes) {
@@ -804,12 +1031,37 @@ const make = Effect.gen(function* () {
 
     const uploadList = Array.from(toUpload);
     const deleteList = Array.from(toDelete);
-    const archiveBase64 = yield* createTarGzBase64(input.localCwd, uploadList);
-    yield* uploadArchiveAndDeletes({
-      sandboxId: input.sandboxId,
-      archiveBase64,
-      deletedPaths: deleteList,
-    });
+
+    let syncedViaPatch = false;
+    const patchBaseSha = remoteBaseSha ?? currentHeadSha;
+    if (uploadList.length > 0 && patchBaseSha !== null) {
+      let totalRawBytes = 0;
+      for (const rel of uploadList) {
+        const statOpt = yield* fileSystem.stat(path.join(input.localCwd, rel)).pipe(Effect.option);
+        if (Option.isSome(statOpt)) {
+          totalRawBytes += Number(statOpt.value.size);
+          if (totalRawBytes > PATCH_SYNC_MIN_RAW_BYTES) break;
+        }
+      }
+      if (totalRawBytes > PATCH_SYNC_MIN_RAW_BYTES) {
+        syncedViaPatch = yield* trySyncViaGitPatch({
+          sandboxId: input.sandboxId,
+          localCwd: input.localCwd,
+          patchBaseSha,
+          uploadList,
+          deletedPaths: deleteList,
+        });
+      }
+    }
+
+    if (!syncedViaPatch) {
+      const archiveBase64 = yield* createTarGzBase64(input.localCwd, uploadList);
+      yield* uploadArchiveAndDeletes({
+        sandboxId: input.sandboxId,
+        archiveBase64,
+        deletedPaths: deleteList,
+      });
+    }
 
     // Record pre-exec local hashes for dirty files (clean files will be checked lazily against disk if synced back).
     const preExecLocalHashes = new Map<string, string | null>(currentDirtyHashes);

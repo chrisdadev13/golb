@@ -37,14 +37,14 @@ const makeTestLayer = (input: {
   readonly remoteVmDir: string;
   readonly stateDir: string;
   readonly onRunnerCreated?: () => void;
+  readonly onExecScript?: (script: string, synchronous: boolean | undefined) => void;
 }) => {
   const sqliteLayer = NodeSqliteClient.layer({ filename: ":memory:" });
   const baseLayer = Layer.mergeAll(
-    NodeServices.layer,
     NodeCrypto.layer,
     sqliteLayer,
     ServerConfig.layerTest(input.localRepoDir, { prefix: "t3-ci-runner-test-" }),
-  );
+  ).pipe(Layer.provideMerge(NodeServices.layer));
 
   const vcsLayer = VcsProcess.layer.pipe(Layer.provide(baseLayer));
   const procLayer = ProcessRunner.layer.pipe(Layer.provide(baseLayer));
@@ -114,8 +114,9 @@ const makeTestLayer = (input: {
             yield* store.upsert(sandbox);
             return { sandbox };
           }).pipe(Effect.orDie),
-        execInSandbox: ({ script, timeoutMs }) =>
-          proc
+        execInSandbox: ({ script, timeoutMs, synchronous }) => {
+          input.onExecScript?.(script, synchronous);
+          return proc
             .run({
               command: "sh",
               args: ["-lc", script],
@@ -134,7 +135,8 @@ const makeTestLayer = (input: {
                 timedOut: res.timedOut,
               })),
               Effect.orDie,
-            ),
+            );
+        },
       });
     }),
   ).pipe(Layer.provide(Layer.mergeAll(baseLayer, storeLayer, procLayer)));
@@ -422,5 +424,142 @@ describe("CiRunnerService", () => {
         ),
       ),
     ),
+  );
+
+  it.live(
+    "uses git-patch sync for large tracked edits (including bracketed paths) and handles multi-chunk uploads for large untracked binaries",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const proc = yield* ProcessRunner.ProcessRunner;
+
+          const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-ci-large-sync-" });
+          const localRepo = path.join(root, "local");
+          const remoteVm = path.join(root, "remote");
+          const stateDir = path.join(root, "state");
+          yield* fs.makeDirectory(path.join(localRepo, "locales"), { recursive: true });
+          yield* fs.makeDirectory(path.join(localRepo, "app/pages/[slug]/[[id]]"), {
+            recursive: true,
+          });
+
+          // Create a ~160 KiB tracked JSON file + bracketed route file.
+          const baseLines = Array.from(
+            { length: 2500 },
+            (_, i) => `  "key_${i}": "value_${i}_${"x".repeat(36)}",`,
+          );
+          const makeLocaleJson = (footer: string) =>
+            `{\n${baseLines.join("\n")}\n  "footer": "${footer}"\n}\n`;
+
+          yield* fs.writeFileString(
+            path.join(localRepo, "locales/en.json"),
+            makeLocaleJson("original"),
+          );
+          yield* fs.writeFileString(
+            path.join(localRepo, "app/pages/[slug]/[[id]]/index.vue"),
+            "<template>old</template>\n",
+          );
+
+          yield* proc.run({
+            command: "sh",
+            args: [
+              "-lc",
+              [
+                "git init -b main",
+                'git config user.email "test@example.com"',
+                'git config user.name "Test"',
+                "git add . && git commit -m init",
+              ].join(" && "),
+            ],
+            cwd: localRepo,
+            timeout: "30 seconds",
+          });
+
+          const recordedExecs: Array<{ readonly script: string; readonly synchronous?: boolean }> =
+            [];
+          const testLayer = makeTestLayer({
+            localRepoDir: localRepo,
+            remoteVmDir: remoteVm,
+            stateDir,
+            onExecScript: (script, synchronous) => {
+              recordedExecs.push({
+                script,
+                ...(synchronous !== undefined ? { synchronous } : {}),
+              });
+            },
+          });
+
+          yield* Effect.gen(function* () {
+            yield* runMigrations();
+            const ci = yield* CiRunnerService.CiRunnerService;
+            yield* ci.setThreadCiMode({
+              threadId: THREAD_ID,
+              enabled: true,
+              providerId: PROVIDER_ID,
+            });
+
+            // 1. Edit 1 line of the ~160 KiB tracked locale file + bracketed route + untracked file.
+            yield* fs.writeFileString(
+              path.join(localRepo, "locales/en.json"),
+              makeLocaleJson("patched-fast"),
+            );
+            yield* fs.writeFileString(
+              path.join(localRepo, "app/pages/[slug]/[[id]]/index.vue"),
+              "<template>updated-bracket</template>\n",
+            );
+            yield* fs.writeFileString(path.join(localRepo, "notes.txt"), "brand-new\n");
+
+            const run1 = yield* ci.execForThread({
+              threadId: THREAD_ID,
+              command:
+                'tail -n 2 locales/en.json && cat "app/pages/[slug]/[[id]]/index.vue" && cat notes.txt',
+            });
+            assert.equal(run1.exitCode, 0);
+            assert.include(run1.stdout, '"footer": "patched-fast"');
+            assert.include(run1.stdout, "<template>updated-bracket</template>");
+            assert.include(run1.stdout, "brand-new");
+            // Patch sync should have applied via `git apply` in a single synchronous exec (no chunk loop).
+            assert.isTrue(
+              recordedExecs.some(
+                (entry) => entry.synchronous === true && entry.script.includes("git apply"),
+              ),
+            );
+            assert.isFalse(recordedExecs.some((entry) => entry.script.includes("T3_CI_CHUNK_EOF")));
+
+            // 2. Add an incompressible ~80 KiB untracked binary file (> 48 KiB base64) to exercise
+            //    parallel multi-chunk upload and verify extraction succeeds byte-for-byte.
+            recordedExecs.length = 0;
+            const blob = new Uint8Array(80_000);
+            let seed = 0x12345678;
+            for (let i = 0; i < blob.length; i += 1) {
+              seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+              blob[i] = (seed >>> 24) & 0xff;
+            }
+            yield* fs.writeFile(path.join(localRepo, "blob.bin"), blob);
+
+            const run2 = yield* ci.execForThread({
+              threadId: THREAD_ID,
+              command: "wc -c < blob.bin",
+            });
+            assert.equal(run2.exitCode, 0);
+            assert.equal(run2.stdout.trim(), "80000");
+            const remoteBlob = yield* fs.readFile(path.join(remoteVm, "blob.bin"));
+            assert.deepEqual(remoteBlob, blob);
+            assert.isTrue(
+              recordedExecs.some(
+                (entry) => entry.synchronous === true && entry.script.includes("T3_CI_CHUNK_EOF"),
+              ),
+            );
+          }).pipe(Effect.provide(testLayer));
+        }).pipe(
+          Effect.provide(
+            Layer.mergeAll(
+              NodeServices.layer,
+              ProcessRunner.layer.pipe(Layer.provide(NodeServices.layer)),
+            ),
+          ),
+        ),
+      ),
   );
 });

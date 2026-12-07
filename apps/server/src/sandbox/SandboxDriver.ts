@@ -83,6 +83,8 @@ export interface SandboxDriverTestResult {
 export interface SandboxDriverExecInput {
   readonly script: string;
   readonly timeoutMs?: number | undefined;
+  /** Hint for short helper commands (e.g. file sync chunks) to execute inline without detached polling. */
+  readonly synchronous?: boolean | undefined;
 }
 
 export interface SandboxDriverExecResult {
