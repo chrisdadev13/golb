@@ -166,6 +166,7 @@ export class SandboxOrchestratorService extends Context.Service<
       readonly projectTitle?: string | undefined;
       readonly repoUrl?: string | undefined;
       readonly branch?: string | undefined;
+      readonly baseCommitSha?: string | undefined;
       readonly spec?: SandboxSpec | undefined;
       readonly sourceCwd?: string | undefined;
     }) => Effect.Effect<{ readonly sandbox: ManagedSandbox }, SandboxError>;
@@ -1097,6 +1098,7 @@ const make = Effect.gen(function* () {
     readonly projectTitle?: string | undefined;
     readonly repoUrl?: string | undefined;
     readonly branch?: string | undefined;
+    readonly baseCommitSha?: string | undefined;
     readonly spec?: SandboxSpec | undefined;
     readonly sourceCwd?: string | undefined;
   }): Effect.fn.Return<{ readonly sandbox: ManagedSandbox }, SandboxError> {
@@ -1247,6 +1249,7 @@ const make = Effect.gen(function* () {
     const initScript = buildCiRunnerWorkspaceInitScript({
       repoUrl: effectiveRepoUrl,
       branch: effectiveBranch,
+      baseCommitSha: input.baseCommitSha,
       envVars: runtimeEnvVars,
       installCommand: effectiveInstallCommand,
       skipDependencyInstall: Boolean(finalSpec.snapshotId),

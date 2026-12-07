@@ -346,6 +346,21 @@ const make = Effect.gen(function* () {
       );
   });
 
+  const resolveRemoteBaseSha = Effect.fnUntraced(function* (
+    localCwd: string,
+  ): Effect.fn.Return<string | null, SandboxError> {
+    for (const ref of ["@{u}", "origin/HEAD", "origin/main", "origin/master"]) {
+      const res = yield* runLocalGit(localCwd, ["merge-base", "HEAD", ref], {
+        allowNonZeroExit: true,
+      });
+      if (res.exitCode === 0) {
+        const sha = res.stdout.trim();
+        if (sha.length > 0) return sha;
+      }
+    }
+    return null;
+  });
+
   const ensureHookShimDir = Effect.fn("CiRunnerService.ensureHookShimDir")(function* () {
     const cached = yield* Ref.get(cachedHookShimDir);
     if (cached !== null) return cached;
@@ -471,6 +486,10 @@ const make = Effect.gen(function* () {
     };
   });
 
+  const isMissingRunnerError = (error: SandboxError): boolean =>
+    error.code === "sandbox_not_found" ||
+    /HTTP 404|not found|destroyed|expired|terminated|gone/i.test(error.detail);
+
   const ensureRunnerReady = Effect.fnUntraced(function* (input: {
     readonly threadId: ThreadId;
     readonly config: ThreadCiModeConfig;
@@ -481,6 +500,7 @@ const make = Effect.gen(function* () {
       readonly branch: string | undefined;
       readonly repoUrl: string | undefined;
     };
+    readonly forceRecreate?: boolean | undefined;
   }): Effect.fn.Return<
     {
       readonly sandbox: ManagedSandbox;
@@ -495,23 +515,36 @@ const make = Effect.gen(function* () {
 
     if (Option.isSome(existingOpt)) {
       const existing = existingOpt.value;
-      if (existing.status === "running" && existing.externalId) {
+      if (input.forceRecreate) {
+        yield* orchestrator
+          .destroy({ sandboxId: existing.sandboxId, force: true })
+          .pipe(Effect.ignore);
+      } else if (existing.status === "running" && existing.externalId) {
         return { sandbox: existing, runnerBooted: false, runnerResumed: false };
-      }
-      if (
+      } else if (
         (existing.status === "sleeping" || existing.status === "stopped") &&
         existing.externalId
       ) {
-        const resumed = yield* orchestrator.resume({ sandboxId: existing.sandboxId });
-        return { sandbox: resumed.sandbox, runnerBooted: false, runnerResumed: true };
-      }
-      if (existing.status === "error" || existing.status === "creating") {
+        const resumed = yield* orchestrator.resume({ sandboxId: existing.sandboxId }).pipe(
+          Effect.map((res) => ({ _tag: "ok" as const, res })),
+          Effect.catchIf(isMissingRunnerError, () => Effect.succeed({ _tag: "missing" as const })),
+        );
+        if (resumed._tag === "ok") {
+          return { sandbox: resumed.res.sandbox, runnerBooted: false, runnerResumed: true };
+        }
+        yield* orchestrator
+          .destroy({ sandboxId: existing.sandboxId, force: true })
+          .pipe(Effect.ignore);
+      } else if (existing.status === "error" || existing.status === "creating") {
         yield* orchestrator
           .destroy({ sandboxId: existing.sandboxId, force: true })
           .pipe(Effect.ignore);
       }
     }
 
+    const baseCommitSha = yield* resolveRemoteBaseSha(input.workspace.localCwd).pipe(
+      Effect.orElseSucceed(() => null),
+    );
     const created = yield* orchestrator.createCiRunner({
       threadId: input.threadId,
       ...(input.config.providerId ? { providerId: input.config.providerId } : {}),
@@ -519,6 +552,7 @@ const make = Effect.gen(function* () {
       ...(input.workspace.projectTitle ? { projectTitle: input.workspace.projectTitle } : {}),
       ...(input.workspace.repoUrl ? { repoUrl: input.workspace.repoUrl } : {}),
       ...(input.workspace.branch ? { branch: input.workspace.branch } : {}),
+      ...(baseCommitSha ? { baseCommitSha } : {}),
       ...(input.config.spec ? { spec: input.config.spec } : {}),
       sourceCwd: input.workspace.localCwd,
     });
@@ -606,21 +640,6 @@ const make = Effect.gen(function* () {
         return Buffer.from(bytes).toString("base64");
       }),
     );
-  });
-
-  const resolveRemoteBaseSha = Effect.fnUntraced(function* (
-    localCwd: string,
-  ): Effect.fn.Return<string | null, SandboxError> {
-    for (const ref of ["@{u}", "origin/HEAD", "origin/main", "origin/master"]) {
-      const res = yield* runLocalGit(localCwd, ["merge-base", "HEAD", ref], {
-        allowNonZeroExit: true,
-      });
-      if (res.exitCode === 0) {
-        const sha = res.stdout.trim();
-        if (sha.length > 0) return sha;
-      }
-    }
-    return null;
   });
 
   const uploadBase64PayloadToRemoteDir = Effect.fnUntraced(function* (input: {
@@ -1256,6 +1275,60 @@ const make = Effect.gen(function* () {
     return lines.join("\n");
   };
 
+  const ensureRunnerAndSync = Effect.fnUntraced(function* (input: {
+    readonly threadId: ThreadId;
+    readonly config: ThreadCiModeConfig;
+    readonly workspace: {
+      readonly localCwd: string;
+      readonly projectId: ProjectId | undefined;
+      readonly projectTitle: string | undefined;
+      readonly branch: string | undefined;
+      readonly repoUrl: string | undefined;
+    };
+  }) {
+    const initial = yield* ensureRunnerReady(input);
+    const synced = yield* syncLocalChangesToRunner({
+      threadId: input.threadId,
+      sandboxId: initial.sandbox.sandboxId,
+      localCwd: input.workspace.localCwd,
+      runnerBooted: initial.runnerBooted,
+    }).pipe(
+      Effect.map((sync) => ({ _tag: "ok" as const, sync })),
+      Effect.catchIf(
+        (error) => !initial.runnerBooted && isMissingRunnerError(error),
+        () => Effect.succeed({ _tag: "recreate" as const }),
+      ),
+    );
+    if (synced._tag === "ok") {
+      return {
+        sandbox: initial.sandbox,
+        runnerBooted: initial.runnerBooted,
+        runnerResumed: initial.runnerResumed,
+        sync: synced.sync,
+      };
+    }
+
+    yield* Ref.update(syncStates, (current) => {
+      if (!current.has(input.threadId)) return current;
+      const next = new Map(current);
+      next.delete(input.threadId);
+      return next;
+    });
+    const recreated = yield* ensureRunnerReady({ ...input, forceRecreate: true });
+    const resynced = yield* syncLocalChangesToRunner({
+      threadId: input.threadId,
+      sandboxId: recreated.sandbox.sandboxId,
+      localCwd: input.workspace.localCwd,
+      runnerBooted: true,
+    });
+    return {
+      sandbox: recreated.sandbox,
+      runnerBooted: true,
+      runnerResumed: false,
+      sync: resynced,
+    };
+  });
+
   const execForThread = Effect.fn("CiRunnerService.execForThread")(function* (
     input: SandboxCiExecInput,
   ): Effect.fn.Return<SandboxCiExecResult, SandboxError> {
@@ -1275,17 +1348,10 @@ const make = Effect.gen(function* () {
         }
         const config = configOpt.value;
         const workspace = yield* resolveThreadWorkspace(input.threadId);
-        const { sandbox, runnerBooted, runnerResumed } = yield* ensureRunnerReady({
+        const { sandbox, runnerBooted, runnerResumed, sync } = yield* ensureRunnerAndSync({
           threadId: input.threadId,
           config,
           workspace,
-        });
-
-        const sync = yield* syncLocalChangesToRunner({
-          threadId: input.threadId,
-          sandboxId: sandbox.sandboxId,
-          localCwd: workspace.localCwd,
-          runnerBooted,
         });
 
         const marker = (yield* random.uuidV4()).replaceAll("-", "").slice(0, 16);
@@ -1416,17 +1482,10 @@ const make = Effect.gen(function* () {
       input.threadId,
       Effect.gen(function* () {
         const config = configOpt.value;
-        const { sandbox, runnerBooted } = yield* ensureRunnerReady({
+        const { sandbox, sync } = yield* ensureRunnerAndSync({
           threadId: input.threadId,
           config,
           workspace,
-        });
-
-        const sync = yield* syncLocalChangesToRunner({
-          threadId: input.threadId,
-          sandboxId: sandbox.sandboxId,
-          localCwd: workspace.localCwd,
-          runnerBooted,
         });
 
         // Replicate local staged index state so `lint-staged` / `git diff --cached` match local exactly.

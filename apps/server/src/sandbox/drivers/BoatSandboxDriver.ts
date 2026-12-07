@@ -582,28 +582,28 @@ export const makeBoatSandboxDriver = Effect.fn("BoatSandboxDriver.make")(functio
     };
   });
 
-  const runCommand = Effect.fn("BoatSandboxDriver.runCommand")(function* (
-    externalId: string,
-    script: string,
-  ) {
-    yield* requestJson(
-      "bakeBaseSnapshot",
-      "POST",
-      `/sandboxes/${encodeURIComponent(externalId)}/commands`,
-      Schema.Unknown,
-      {
-        command: script,
-        detached: false,
-      },
-    );
-  });
-
   const isBoatCommandFinished = (status: typeof BoatCommandResponse.Type | undefined): boolean => {
     if (!status) return false;
     if (status.running === false || typeof status.exitCode === "number") return true;
     const state = status.status?.toLowerCase();
     return state === "completed" || state === "failed" || state === "exited" || state === "killed";
   };
+
+  const ensureRunningBeforeExec = Effect.fnUntraced(function* (
+    externalId: string,
+  ): Effect.fn.Return<void, SandboxError> {
+    const encodedId = encodeURIComponent(externalId);
+    const res = yield* requestJson("exec", "GET", `/sandboxes/${encodedId}`, BoatSandboxEnvelope);
+    const box = res.sandbox ?? res;
+    const mapped = mapBoatStatus(box.state ?? box.status);
+    if (mapped === "running") return;
+    if (mapped === "sleeping" || mapped === "stopped") {
+      yield* requestJson("exec", "POST", `/sandboxes/${encodedId}/resume`, BoatSandboxEnvelope, {});
+      yield* waitUntilReady("exec", externalId);
+      return;
+    }
+    yield* waitUntilReady("exec", externalId);
+  });
 
   const exec = Effect.fn("BoatSandboxDriver.exec")(function* (
     externalId: string,
@@ -621,8 +621,10 @@ export const makeBoatSandboxDriver = Effect.fn("BoatSandboxDriver.make")(functio
         (error) =>
           error.code === "provider_request_failed" &&
           /HTTP (?:400|409|503)/i.test(error.detail) &&
-          /not ready|provision|starting|creating|resuming/i.test(error.detail),
-        () => waitUntilReady("exec", externalId).pipe(Effect.andThen(launchCommand())),
+          /not ready|not running|provision|starting|creating|resuming|paused|sleeping|stopped|suspended|hibernat/i.test(
+            error.detail,
+          ),
+        () => ensureRunningBeforeExec(externalId).pipe(Effect.andThen(launchCommand())),
       ),
     );
     const initial = Option.getOrUndefined(decodeBoatCommandResponse(started));
@@ -685,6 +687,28 @@ export const makeBoatSandboxDriver = Effect.fn("BoatSandboxDriver.make")(functio
         }
       }
     }).pipe(Effect.onInterrupt(() => killRemoteProcess));
+  });
+
+  const runCommand = Effect.fn("BoatSandboxDriver.runCommand")(function* (
+    externalId: string,
+    script: string,
+  ) {
+    const result = yield* exec(externalId, {
+      script,
+      timeoutMs: 600_000,
+    });
+    if (result.timedOut || result.exitCode !== 0) {
+      const detail = (result.stderr || result.stdout || "Snapshot setup command failed.")
+        .trim()
+        .slice(0, 300);
+      return yield* new SandboxError({
+        operation: "bakeBaseSnapshot",
+        code: "bootstrap_failed",
+        detail: result.timedOut
+          ? `Base snapshot setup timed out in Boat.dev sandbox: ${detail}`
+          : `Base snapshot setup exited with code ${result.exitCode}: ${detail}`,
+      });
+    }
   });
 
   const snapshot = Effect.fn("BoatSandboxDriver.snapshot")(function* (

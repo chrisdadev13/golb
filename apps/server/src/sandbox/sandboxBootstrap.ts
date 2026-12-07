@@ -223,7 +223,19 @@ function appendCloneLines(
       `  if git -C "$WORKSPACE_DIR" rev-parse --verify ${shellQuote(remoteRef)} >/dev/null 2>&1; then`,
       `    git -C "$WORKSPACE_DIR" -c core.hooksPath=/dev/null checkout -B ${quotedBranch} ${shellQuote(remoteRef)} || true`,
       "  else",
-      `    git -C "$WORKSPACE_DIR" -c core.hooksPath=/dev/null checkout -B ${quotedBranch} || true`,
+      '    DEFAULT_REF="$(git -C "$WORKSPACE_DIR" symbolic-ref --quiet refs/remotes/origin/HEAD 2>/dev/null || true)"',
+      '    if [ -z "$DEFAULT_REF" ]; then',
+      '      if git -C "$WORKSPACE_DIR" rev-parse --verify refs/remotes/origin/main >/dev/null 2>&1; then',
+      '        DEFAULT_REF="refs/remotes/origin/main"',
+      '      elif git -C "$WORKSPACE_DIR" rev-parse --verify refs/remotes/origin/master >/dev/null 2>&1; then',
+      '        DEFAULT_REF="refs/remotes/origin/master"',
+      "      fi",
+      "    fi",
+      '    if [ -n "$DEFAULT_REF" ]; then',
+      `      git -C "$WORKSPACE_DIR" -c core.hooksPath=/dev/null checkout -B ${quotedBranch} "$DEFAULT_REF" || true`,
+      "    else",
+      `      git -C "$WORKSPACE_DIR" -c core.hooksPath=/dev/null checkout -B ${quotedBranch} || true`,
+      "    fi",
       "  fi",
     );
   } else {
@@ -273,7 +285,7 @@ export function buildSandboxBootstrapScript(input: {
   const bindHost = ingressMode === "tunnel" ? "127.0.0.1" : "0.0.0.0";
   const lines: string[] = [
     "set -eu",
-    'export PATH="$HOME/.local/bin:$HOME/.t3/bin:/usr/local/bin:$PATH"',
+    'export PATH="$HOME/.bun/bin:$HOME/.local/bin:$HOME/.t3/bin:/usr/local/bin:$PATH"',
     `T3_PORT=${input.t3Port}`,
     'WORKSPACE_DIR="${T3_WORKSPACE_DIR:-$HOME/workspace}"',
     'mkdir -p "$WORKSPACE_DIR"',
@@ -352,7 +364,7 @@ export function buildSandboxBaseSnapshotBakeScript(input: {
 }): string {
   const lines: string[] = [
     "set -eu",
-    'export PATH="$HOME/.local/bin:$HOME/.t3/bin:/usr/local/bin:$PATH"',
+    'export PATH="$HOME/.bun/bin:$HOME/.local/bin:$HOME/.t3/bin:/usr/local/bin:$PATH"',
     'WORKSPACE_DIR="${T3_WORKSPACE_DIR:-$HOME/workspace}"',
     'mkdir -p "$WORKSPACE_DIR"',
   ];
@@ -363,7 +375,7 @@ export function buildSandboxBaseSnapshotBakeScript(input: {
   lines.push(
     "if ! command -v t3 >/dev/null 2>&1; then",
     "  if command -v npm >/dev/null 2>&1; then",
-    '    npm install -g t3 || npm install -g --prefix "$HOME/.local" t3',
+    '    npm install -g t3 || npm install -g --prefix "$HOME/.local" t3 || true',
     "  fi",
     "fi",
     "if command -v npm >/dev/null 2>&1; then",
@@ -385,7 +397,9 @@ export function buildSandboxBaseSnapshotBakeScript(input: {
       "    pnpm install --frozen-lockfile || pnpm install",
       "  fi",
       'elif [ -f "bun.lock" ] || [ -f "bun.lockb" ]; then',
-      "  command -v bun >/dev/null 2>&1 && bun install || true",
+      "  if command -v bun >/dev/null 2>&1; then",
+      "    bun install",
+      "  fi",
       'elif [ -f "yarn.lock" ]; then',
       "  corepack enable >/dev/null 2>&1 || true",
       "  command -v yarn >/dev/null 2>&1 && (yarn install --frozen-lockfile || yarn install) || true",
@@ -411,6 +425,7 @@ export function buildSandboxBaseSnapshotBakeScript(input: {
 export function buildCiRunnerWorkspaceInitScript(input: {
   readonly repoUrl?: string | undefined;
   readonly branch?: string | undefined;
+  readonly baseCommitSha?: string | undefined;
   readonly envVars?: ReadonlyArray<SandboxEnvEntry> | undefined;
   readonly handoff?: SandboxHandoffPayload | undefined;
   readonly installCommand?: string | undefined;
@@ -421,6 +436,10 @@ export function buildCiRunnerWorkspaceInitScript(input: {
     'export PATH="$HOME/.bun/bin:$HOME/.local/bin:$HOME/.t3/bin:/usr/local/bin:$PATH"',
     'WORKSPACE_DIR="${T3_WORKSPACE_DIR:-$HOME/workspace}"',
     'mkdir -p "$WORKSPACE_DIR"',
+    'PRE_HEAD=""',
+    'if [ -d "$WORKSPACE_DIR/.git" ]; then',
+    '  PRE_HEAD="$(git -C "$WORKSPACE_DIR" rev-parse HEAD 2>/dev/null || true)"',
+    "fi",
   ];
 
   const hasGitAskpass = appendEnvAndGitAuthLines(lines, input.envVars);
@@ -448,34 +467,60 @@ export function buildCiRunnerWorkspaceInitScript(input: {
     "fi",
   );
 
-  if (!input.skipDependencyInstall) {
-    lines.push('cd "$WORKSPACE_DIR"');
-    if (input.installCommand) {
-      lines.push(input.installCommand);
-    } else {
-      lines.push(
-        'if [ ! -d "node_modules" ]; then',
-        '  if [ -f "bun.lock" ] || [ -f "bun.lockb" ]; then',
-        "    command -v bun >/dev/null 2>&1 && bun install || true",
-        '  elif [ -f "pnpm-lock.yaml" ]; then',
-        "    corepack enable >/dev/null 2>&1 || true",
-        "    if command -v vp >/dev/null 2>&1; then",
-        "      vp i",
-        "    elif command -v pnpm >/dev/null 2>&1; then",
-        "      pnpm install --frozen-lockfile || pnpm install",
-        "    fi",
-        '  elif [ -f "yarn.lock" ]; then',
-        "    corepack enable >/dev/null 2>&1 || true",
-        "    command -v yarn >/dev/null 2>&1 && (yarn install --frozen-lockfile || yarn install) || true",
-        '  elif [ -f "package-lock.json" ]; then',
-        "    command -v npm >/dev/null 2>&1 && (npm ci || npm install) || true",
-        '  elif [ -f "package.json" ]; then',
-        "    command -v npm >/dev/null 2>&1 && npm install || true",
-        "  fi",
-        "fi",
-      );
-    }
+  // Align the cloned/fetched workspace with the local worktree's exact base commit when present on origin.
+  const baseCommitSha = input.baseCommitSha?.trim() || undefined;
+  if (baseCommitSha && input.handoff === undefined) {
+    const checkoutBranch = input.branch?.trim() || "t3-ci";
+    lines.push(
+      `if git -C "$WORKSPACE_DIR" cat-file -e ${shellQuote(`${baseCommitSha}^{commit}`)} 2>/dev/null; then`,
+      `  git -C "$WORKSPACE_DIR" -c core.hooksPath=/dev/null checkout --force -B ${shellQuote(checkoutBranch)} ${shellQuote(baseCommitSha)} || true`,
+      "fi",
+    );
   }
+
+  lines.push('cd "$WORKSPACE_DIR"', "NEED_INSTALL=0");
+  if (input.skipDependencyInstall) {
+    lines.push(
+      'if [ ! -d "node_modules" ]; then',
+      "  NEED_INSTALL=1",
+      'elif [ -n "$PRE_HEAD" ]; then',
+      '  POST_HEAD="$(git rev-parse HEAD 2>/dev/null || true)"',
+      '  if [ -n "$POST_HEAD" ] && [ "$PRE_HEAD" != "$POST_HEAD" ]; then',
+      "    if git diff --name-only \"$PRE_HEAD\" \"$POST_HEAD\" -- '*package.json' '*bun.lock*' '*pnpm-lock.yaml' '*yarn.lock' '*package-lock.json' 2>/dev/null | grep -q .; then",
+      "      NEED_INSTALL=1",
+      "    fi",
+      "  fi",
+      "fi",
+    );
+  } else {
+    lines.push('if [ ! -d "node_modules" ]; then NEED_INSTALL=1; fi');
+  }
+
+  lines.push('if [ "$NEED_INSTALL" = "1" ]; then');
+  if (input.installCommand) {
+    lines.push(`  ${input.installCommand}`);
+  } else {
+    lines.push(
+      '  if [ -f "bun.lock" ] || [ -f "bun.lockb" ]; then',
+      "    command -v bun >/dev/null 2>&1 && bun install || true",
+      '  elif [ -f "pnpm-lock.yaml" ]; then',
+      "    corepack enable >/dev/null 2>&1 || true",
+      "    if command -v vp >/dev/null 2>&1; then",
+      "      vp i",
+      "    elif command -v pnpm >/dev/null 2>&1; then",
+      "      pnpm install --frozen-lockfile || pnpm install",
+      "    fi",
+      '  elif [ -f "yarn.lock" ]; then',
+      "    corepack enable >/dev/null 2>&1 || true",
+      "    command -v yarn >/dev/null 2>&1 && (yarn install --frozen-lockfile || yarn install) || true",
+      '  elif [ -f "package-lock.json" ]; then',
+      "    command -v npm >/dev/null 2>&1 && (npm ci || npm install) || true",
+      '  elif [ -f "package.json" ]; then',
+      "    command -v npm >/dev/null 2>&1 && npm install || true",
+      "  fi",
+    );
+  }
+  lines.push("fi");
 
   if (hasGitAskpass) {
     lines.push("rm -f /tmp/t3-git-askpass.sh");
