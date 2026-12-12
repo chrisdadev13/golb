@@ -1,5 +1,4 @@
-import { ArrowLeftIcon, ChartNoAxesColumnIcon, SettingsIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { ArrowLeftIcon, ChartNoAxesColumnIcon, EllipsisIcon, SettingsIcon } from "lucide-react";
 import { T, useGT } from "gt-react";
 import { memo } from "react";
 import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
@@ -14,6 +13,7 @@ import {
   SidebarStageBackdrop,
   useEnvironmentStageLabel,
 } from "../SidebarStageBackdrop";
+import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { Badge } from "../ui/badge";
 import {
   SidebarFooter,
@@ -33,7 +33,6 @@ import { SidebarProviderUpdatePill } from "./SidebarProviderUpdatePill";
 import { SidebarUpdateArchitectureWarning, SidebarUpdatePill } from "./SidebarUpdatePill";
 import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import { observeResize } from "~/lib/observeResize";
-import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 export const SidebarChromeHeader = memo(function SidebarChromeHeader({
   isElectron,
@@ -102,39 +101,6 @@ export function SidebarBrandWidthProbe({
   );
 }
 
-function SidebarUtilityItem({
-  icon,
-  label,
-  onClick,
-  onPointerEnter,
-  onFocus,
-}: {
-  icon: ReactNode;
-  label: string;
-  onClick: () => void;
-  onPointerEnter?: () => void;
-  onFocus?: () => void;
-}) {
-  return (
-    <SidebarMenuItem className="shrink-0">
-      <SharedTooltipTrigger
-        render={
-          <SidebarMenuButton
-            aria-label={label}
-            onClick={onClick}
-            onPointerEnter={onPointerEnter}
-            onFocus={onFocus}
-            size="icon"
-          >
-            {icon}
-          </SidebarMenuButton>
-        }
-        label={label}
-      />
-    </SidebarMenuItem>
-  );
-}
-
 const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   const navigate = useNavigate();
   const router = useRouter();
@@ -147,6 +113,9 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   const pullRequestsSupported = usePullRequestsSupported();
   const issuesSupported = useIssuesSupported();
   const [hiddenEntries] = useHiddenNavigationEntries();
+  const showPullRequests = pullRequestsSupported && !hiddenEntries.includes("pullRequests");
+  const showIssues = issuesSupported && !hiddenEntries.includes("issues");
+  const showUsage = !hiddenEntries.includes("usage");
   const closeMobileSidebar = () => {
     if (isMobile) {
       setOpenMobile(false);
@@ -172,9 +141,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   };
 
   const handleUsageClick = () => {
-    if (isMobile) {
-      setOpenMobile(false);
-    }
+    closeMobileSidebar();
     void navigate({ to: "/usage" });
   };
 
@@ -196,33 +163,44 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
         </SidebarMenuItem>
       ) : (
         <>
-          <SidebarUtilityItem
-            icon={<SettingsIcon />}
-            label={gt`Settings`}
-            onClick={handleSettingsClick}
-            onPointerEnter={preloadSettings}
-            onFocus={preloadSettings}
-          />
-          {pullRequestsSupported && !hiddenEntries.includes("pullRequests") ? (
-            <SidebarUtilityItem
-              icon={<PullRequestGlyph.pullRequest />}
-              label={gt`Pull requests`}
-              onClick={handlePullRequestsClick}
-            />
-          ) : null}
-          {issuesSupported && !hiddenEntries.includes("issues") ? (
-            <SidebarUtilityItem
-              icon={<IssueGlyph.issue />}
-              label={gt({ context: "sidebar link to the list of issues" })`Issues`}
-              onClick={handleIssuesClick}
-            />
-          ) : null}
-          {!hiddenEntries.includes("usage") ? (
-            <SidebarUtilityItem
-              icon={<ChartNoAxesColumnIcon />}
-              label={gt`Usage`}
-              onClick={handleUsageClick}
-            />
+          <SidebarMenuItem className="min-w-0">
+            <SidebarMenuButton
+              onClick={handleSettingsClick}
+              onPointerEnter={preloadSettings}
+              onFocus={preloadSettings}
+            >
+              <SettingsIcon />
+              <span>{gt`Settings`}</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+          {showPullRequests || showIssues || showUsage ? (
+            <SidebarMenuItem className="shrink-0">
+              <Menu>
+                <MenuTrigger render={<SidebarMenuButton size="icon" aria-label={gt`More`} />}>
+                  <EllipsisIcon />
+                </MenuTrigger>
+                <MenuPopup side="top" align="start">
+                  {showPullRequests ? (
+                    <MenuItem onClick={handlePullRequestsClick}>
+                      <PullRequestGlyph.pullRequest />
+                      {gt`Pull requests`}
+                    </MenuItem>
+                  ) : null}
+                  {showIssues ? (
+                    <MenuItem onClick={handleIssuesClick}>
+                      <IssueGlyph.issue />
+                      {gt({ context: "sidebar link to the list of issues" })`Issues`}
+                    </MenuItem>
+                  ) : null}
+                  {showUsage ? (
+                    <MenuItem onClick={handleUsageClick}>
+                      <ChartNoAxesColumnIcon />
+                      {gt`Usage`}
+                    </MenuItem>
+                  ) : null}
+                </MenuPopup>
+              </Menu>
+            </SidebarMenuItem>
           ) : null}
         </>
       )}
