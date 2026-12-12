@@ -4,15 +4,13 @@ import { cn } from "~/lib/utils";
 
 function Shell({
   contextRow = false,
-  bare = false,
   className,
   ...props
-}: ComponentProps<"div"> & { contextRow?: boolean; bare?: boolean }) {
+}: ComponentProps<"div"> & { contextRow?: boolean }) {
   return (
     <div
       data-slot="composer-shell"
       data-context-row={contextRow || undefined}
-      data-bare={bare || undefined}
       className={cn(
         "@container/composer-surface group/composer-surface relative isolate mx-auto w-full max-w-(--chat-content-max-width)",
         "[--chat-composer-drawer-inset:1.375rem] [--chat-composer-glass-surface:var(--card)] [--chat-composer-outline:rgb(0_0_0/10%)] [--chat-composer-focus-outline:rgb(0_0_0/20%)] [--chat-composer-contrast-outline:color-mix(in_srgb,var(--chat-composer-outline),var(--foreground)_var(--appearance-contrast-border-boost))] [--chat-composer-contrast-focus-outline:color-mix(in_srgb,var(--chat-composer-focus-outline),var(--foreground)_var(--appearance-contrast-border-boost))]",
@@ -25,7 +23,6 @@ function Shell({
         "has-data-[composer-banner-surface=attached]:before:hidden",
         // With a context row outside the card, the card paints its own glass (see Host) so the row stays bare.
         "data-context-row:before:hidden",
-        "data-bare:before:hidden",
         className,
       )}
       {...props}
@@ -45,7 +42,6 @@ function Host({ className, ...props }: ComponentProps<"div">) {
         "group-data-context-row/composer-surface:before:pointer-events-none group-data-context-row/composer-surface:before:absolute group-data-context-row/composer-surface:before:inset-0 group-data-context-row/composer-surface:before:-z-1 group-data-context-row/composer-surface:before:rounded-xl group-data-context-row/composer-surface:before:bg-(--chat-composer-glass-surface)/(--glass-opacity) group-data-context-row/composer-surface:before:backdrop-blur-(--glass-blur) group-data-context-row/composer-surface:before:backdrop-saturate-(--glass-saturation)",
         outlineClasses,
         "group-has-data-[composer-banner-surface=attached]/composer-surface:shadow-none group-has-data-[composer-banner-surface=attached]/composer-surface:before:hidden group-has-data-[composer-banner-surface=attached]/composer-surface:after:hidden",
-        "group-data-bare/composer-surface:rounded-none group-data-bare/composer-surface:shadow-none group-data-bare/composer-surface:focus-within:shadow-none group-data-bare/composer-surface:before:hidden group-data-bare/composer-surface:after:hidden",
         className,
       )}
       {...props}
@@ -62,7 +58,6 @@ export function composerMainSurfaceClassName(className?: string) {
     "group-has-data-[composer-banner-surface=attached]/composer-surface:shadow-composer dark:group-has-data-[composer-banner-surface=attached]/composer-surface:shadow-none",
     "not-supports-[((backdrop-filter:blur(1px))_or_(-webkit-backdrop-filter:blur(1px)))]:group-has-data-[composer-banner-surface=attached]/composer-surface:bg-(--chat-composer-glass-surface)",
     "group-has-data-[composer-banner-surface=attached]/composer-surface:**:data-[chat-composer-mobile-collapsed=true]:min-h-[calc(0.75rem+1px)]",
-    "group-data-bare/composer-surface:rounded-none group-data-bare/composer-surface:p-0 group-data-bare/composer-surface:after:hidden",
     className,
   );
 }

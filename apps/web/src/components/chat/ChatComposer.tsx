@@ -336,6 +336,7 @@ import {
   useSubmitAfterPreparingImages,
 } from "./preparingComposerImages";
 import { HELD_COMPOSER_SEND_BANNER_ID } from "./ComposerHeldSendBanner";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { ComposerControlsBar } from "./ComposerControlsBar";
 import { composerCommandKeyHandler } from "./composerCommandKey";
 import { promptSuggestionToAccept, usePromptSuggestion } from "./usePromptSuggestion";
@@ -428,7 +429,7 @@ export interface ChatComposerHandle {
 export interface ChatComposerProps {
   isDraftHero?: boolean;
   draftPlaceholderProjectName?: string | null;
-  draftContextControls?: React.ReactNode;
+  contextUsedPercentage?: number | null;
   composerDraftTarget: ScopedThreadRef | DraftId;
   environmentId: EnvironmentId;
   canOperateThread: boolean;
@@ -610,7 +611,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     readPromptHistory,
     isDraftHero = false,
     draftPlaceholderProjectName = null,
-    draftContextControls = null,
+    contextUsedPercentage,
     forceExpandedOnMobile,
     projectSelectionRequired,
     phase,
@@ -2900,7 +2901,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         composerControlsCollapsed={composerControlsCollapsed}
         effortDisplay={settings.effortDisplay}
         permissionsShownInStrip={props.permissionsShownInStrip}
-        bareDraft={isDraftHero}
         composerControlsHidden={composerMenusClosed}
         restingHiddenBlockCount={restingHiddenBlockCount}
         iconOnlyBlockCount={iconOnlyBlockCount}
@@ -4094,84 +4094,76 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       />
     </ComposerFooterPrimaryActions>
   );
+  const used =
+    contextUsedPercentage == null
+      ? null
+      : Math.round(Math.max(0, Math.min(100, contextUsedPercentage)));
+  const focusShortcut =
+    !isDraftHero &&
+    !isComposerFocused &&
+    !isComposerApprovalState &&
+    !activePendingProgress &&
+    !projectSelectionRequired &&
+    !showProviderUnavailable &&
+    offeredPromptSuggestion === null
+      ? shortcutLabelForCommand(keybindings, "composer.focus")
+      : null;
   const composerActionBar =
     isComposerCollapsedMobile && speechInput.state.phase === "idle" ? null : (
       <div
         data-chat-composer-footer="true"
         className={cn(
-          "flex min-w-0 flex-nowrap items-center overflow-visible",
-          isDraftHero ? "justify-between gap-2 px-0 py-1" : "h-11 shrink-0 px-2",
+          "flex min-w-0 shrink-0 items-center gap-1.5 px-2 pt-1 pb-2 sm:px-4 sm:pb-4",
           pendingUserInputs.length > 0 && "pt-2",
           showMobilePendingAnswerActions && speechInput.state.phase === "idle" && "hidden sm:flex",
         )}
       >
-        {isDraftHero ? (
-          <>
-            <div
-              ref={attachExpandedComposerControls}
-              data-chat-composer-controls="footer"
-              data-chat-composer-footer-controls="true"
-              className={cn(
-                "relative -ms-2 flex min-w-0 flex-1 items-center justify-start gap-1",
-                dictationTakesFooter && "hidden",
-              )}
-            >
-              <div className="flex shrink-0 items-center gap-1">
-                {composerControls}
-                {composerAttachButton ? <div className="ms-0.5">{composerAttachButton}</div> : null}
-              </div>
-              {draftContextControls ? (
-                <>
-                  <span aria-hidden="true" className="mx-1 h-3.5 w-px shrink-0 bg-border/60" />
-                  <div className="flex min-w-0 flex-1 items-center">{draftContextControls}</div>
-                </>
-              ) : null}
-            </div>
-            <div
-              data-chat-composer-actions="right"
-              data-chat-composer-transition-actions="true"
-              data-chat-composer-primary-actions-compact={
-                isComposerPrimaryActionsCompact ? "true" : "false"
+        <div
+          ref={attachExpandedComposerControls}
+          data-chat-composer-controls="footer"
+          data-chat-composer-footer-controls="true"
+          className={cn(
+            "relative flex min-w-0 flex-1 items-center gap-0.5",
+            dictationTakesFooter && "hidden",
+          )}
+        >
+          {composerControls}
+        </div>
+        <div
+          data-chat-composer-actions="right"
+          data-chat-composer-transition-actions="true"
+          data-chat-composer-primary-actions-compact={
+            isComposerPrimaryActionsCompact ? "true" : "false"
+          }
+          className={cn(
+            "flex shrink-0 items-center justify-end gap-1.5",
+            dictationTakesFooter && "min-w-0 flex-1",
+          )}
+        >
+          {!dictationTakesFooter && !isDraftHero && used !== null ? (
+            <SharedTooltipTrigger
+              render={
+                <span className="hidden size-7 items-center justify-center text-muted-foreground @sm/composer-surface:flex" />
               }
-              className={cn(
-                "flex shrink-0 flex-nowrap items-center justify-end gap-2",
-                dictationTakesFooter && "min-w-0 flex-1",
-              )}
+              label={gt`Context: ${{ used }}% used`}
             >
-              {composerPrimaryActions}
-            </div>
-          </>
-        ) : (
-          <>
-            {composerAttachButton && !dictationTakesFooter ? (
-              <div className="flex shrink-0 items-center">{composerAttachButton}</div>
-            ) : null}
-            <div
-              ref={attachExpandedComposerControls}
-              data-chat-composer-controls="footer"
-              data-chat-composer-footer-controls="true"
-              className={cn(
-                "relative ms-1 me-3 flex min-w-0 flex-1 items-center justify-start gap-0.5",
-                dictationTakesFooter && "hidden",
-              )}
-            >
-              {composerControls}
-            </div>
-            <div
-              data-chat-composer-actions="right"
-              data-chat-composer-transition-actions="true"
-              data-chat-composer-primary-actions-compact={
-                isComposerPrimaryActionsCompact ? "true" : "false"
-              }
-              className={cn(
-                "flex shrink-0 flex-nowrap items-center justify-end gap-1.5",
-                dictationTakesFooter && "min-w-0 flex-1",
-              )}
-            >
-              {composerPrimaryActions}
-            </div>
-          </>
-        )}
+              <svg
+                role="img"
+                aria-label={gt`Context: ${{ used }}% used`}
+                className="size-4 -rotate-90"
+                viewBox="0 0 16 16"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+              >
+                <circle cx="8" cy="8" r="7" opacity="0.25" />
+                <circle cx="8" cy="8" r="7" pathLength="100" strokeDasharray={`${used} 100`} />
+              </svg>
+            </SharedTooltipTrigger>
+          ) : null}
+          {!dictationTakesFooter && composerAttachButton}
+          {composerPrimaryActions}
+        </div>
       </div>
     );
   return (
@@ -4378,8 +4370,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               </div>
             ) : null}
 
-            {isDraftHero ? composerActionBar : null}
-
             <div
               ref={(node) => {
                 setComposerMenuAnchor(node);
@@ -4391,8 +4381,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               }}
               data-chat-composer-body="true"
               className={cn(
-                "relative",
-                isDraftHero ? "px-0 pt-4 pb-2" : "px-4 pt-4 pb-2",
+                "relative px-4 pt-4 pb-2 sm:px-6 sm:pt-6",
                 isComposerCollapsedMobile && "hidden",
               )}
             >
@@ -4499,7 +4488,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     importContextFragment={importContextFragmentStable}
                     skills={selectedProviderSkills}
                     className={cn(
-                      isDraftHero && "min-h-36",
+                      "sm:min-h-[min(7.5rem,18dvh)]",
+                      isDraftHero && "max-sm:min-h-24",
                       showMobilePendingAnswerActions && "max-sm:pb-12",
                     )}
                     onChange={onPromptChangeStable}
@@ -4526,11 +4516,14 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                             : showProviderUnavailable
                               ? gt`Enable a provider in Settings to send a message`
                               : (offeredPromptSuggestion ??
-                                (isDraftHero
-                                  ? draftPlaceholderProjectName
-                                    ? gt`What do you want to work on in ${{ project: draftPlaceholderProjectName }}?`
-                                    : gt`What do you want to work on?`
+                                (isDraftHero && draftPlaceholderProjectName
+                                  ? gt`What do you want to work on in ${{ project: draftPlaceholderProjectName }}?`
                                   : m(DEFAULT_COMPOSER_PLACEHOLDER)))
+                    }
+                    placeholderClassName={
+                      focusShortcut
+                        ? "@lg/composer-surface:flex @lg/composer-surface:justify-between @lg/composer-surface:gap-3"
+                        : undefined
                     }
                     placeholderSuffix={
                       offeredPromptSuggestion !== null ? (
@@ -4551,6 +4544,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                         >
                           <Kbd variant="outline">⇥ Tab</Kbd>
                         </button>
+                      ) : focusShortcut ? (
+                        <span className="hidden shrink-0 text-sm @lg/composer-surface:block">
+                          {gt`${{ shortcut: focusShortcut }} to focus`}
+                        </span>
                       ) : undefined
                     }
                     disabled={
@@ -4604,7 +4601,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               </div>
             ) : null}
 
-            {isDraftHero ? null : composerActionBar}
+            {composerActionBar}
             {showInlineRestingControls ? (
               <div className="h-8">
                 <div

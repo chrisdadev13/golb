@@ -111,7 +111,6 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   size?: ComposerControlSize;
   compact?: boolean;
   isComposerOwned?: boolean;
-  hideChevron?: boolean;
   disabled?: boolean;
   terminalOpen?: boolean;
   open?: boolean;
@@ -496,7 +495,9 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
                 </span>
               ) : null}
             </span>
-          ) : activeEntry && props.triggerLabel === undefined ? (
+          ) : activeEntry &&
+            props.triggerLabel === undefined &&
+            (!props.isComposerOwned || showInstanceBadge) ? (
             // Narrow compacted composers hide the provider icon before truncating the name.
             <span data-chat-provider-model-picker-icon className="contents">
               <ProviderInstanceIcon
@@ -532,7 +533,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
               <T context="badge on a model that cannot be selected">Unavailable</T>
             </Badge>
           ) : null}
-          {props.isComposerOwned && !props.hideChevron ? (
+          {props.isComposerOwned ? (
             <ChevronDownIcon
               aria-hidden="true"
               data-composer-control-chevron

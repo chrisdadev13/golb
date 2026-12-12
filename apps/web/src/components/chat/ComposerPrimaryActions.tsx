@@ -433,7 +433,7 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
       type={showResume ? "button" : "submit"}
       className={cn(
         showDraftCreateButton
-          ? "relative isolate inline-flex h-7 shrink-0 items-center justify-center gap-1 rounded-md bg-foreground px-2 font-medium text-background text-xs shadow-xs transition-[opacity,background-color,transform] duration-150 enabled:cursor-pointer hover:bg-foreground/90 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-45 disabled:shadow-none sm:h-6 [&_svg]:pointer-events-none"
+          ? "relative isolate inline-flex h-7 shrink-0 items-center justify-center gap-2 rounded-md bg-foreground px-2.5 font-medium text-background text-sm shadow-xs transition-[opacity,background-color,transform] duration-150 enabled:cursor-pointer hover:bg-foreground/90 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-45 disabled:shadow-none [&_svg]:pointer-events-none"
           : cn(
               "relative isolate flex size-8 items-center justify-center overflow-hidden rounded-md shadow-xs transition-colors duration-150 enabled:cursor-pointer enabled:inset-shadow-control-highlight active:inset-shadow-control-pressed active:shadow-none disabled:pointer-events-none disabled:shadow-none sm:size-7 [&_svg]:pointer-events-none",
               stageBackdropVariant
@@ -469,7 +469,7 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
       ) : showDraftCreateButton ? (
         <>
           <span>{gt({ context: "verb, creates a new thread from the prompt" })`Create`}</span>
-          <CornerDownLeftIcon className="size-2.5 opacity-70" aria-hidden="true" />
+          <CornerDownLeftIcon className="size-3.5" aria-hidden="true" />
         </>
       ) : showResume ? (
         <PlayIcon className="size-4 fill-current" aria-hidden="true" />

@@ -38,6 +38,10 @@ export function composerShortcutCommands(
       if (!composerRef.current.isModelPickerOpen()) closeOpenPopups();
       composerRef.current.toggleModelPicker();
     },
+    "composer.focus": ({ event }) => {
+      if (!composerRef.current) return false;
+      if (!event.repeat) composerRef.current.focusAtEnd();
+    },
     "composer.cycleEffort": ({ event }) => {
       if (!event.repeat) composerRef.current?.stepReasoningEffort(1);
     },

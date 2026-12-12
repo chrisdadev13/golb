@@ -215,14 +215,14 @@ export function DraftHeroHeadline({
   const activeProjectIconTarget = activeProjectGroup ?? activeProject;
   const activeProjectIconClassName =
     activeProjectIconTarget?.projectIcon?.kind === "lucide"
-      ? "size-5 shrink-0 sm:size-6"
+      ? "size-4 shrink-0"
       : "size-full shrink-0 rounded-none object-cover";
 
   const activeProjectIcon =
     !isScratchDraft && activeProjectIconTarget ? (
       <span
         aria-hidden="true"
-        className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border/60 bg-card shadow-2xs sm:size-10"
+        className="flex size-5 shrink-0 items-center justify-center overflow-hidden rounded-md bg-card"
       >
         {activeProjectGroup ? (
           <ProjectFavicon
@@ -301,12 +301,12 @@ export function DraftHeroHeadline({
           {isHeroProjectTrigger ? (
             <>
               {activeProjectIcon}
-              <span className="min-w-0 font-semibold text-2xl text-foreground tracking-tight sm:text-3xl">
+              <span className="min-w-0 font-medium text-base text-foreground">
                 <DraftProjectName value={resolvedProjectTitle ?? gt`Choose a project`} singleLine />
               </span>
               <ChevronDownIcon
                 aria-hidden="true"
-                className="size-4 shrink-0 text-muted-foreground/60 opacity-0 transition-opacity group-hover/project-picker:opacity-100 group-focus-visible/project-picker:opacity-100 group-data-popup-open/project-picker:opacity-100"
+                className="size-4 shrink-0 text-muted-foreground"
               />
             </>
           ) : isScratchDraft ? (

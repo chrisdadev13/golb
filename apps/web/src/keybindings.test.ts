@@ -316,6 +316,18 @@ describe("model picker navigation helpers", () => {
 });
 
 describe("chat/editor shortcuts", () => {
+  it("leaves Cmd+L to the browser, preview or terminal outside desktop chat", () => {
+    const resolve = (isDesktop: boolean, previewFocus = false, terminalFocus = false) =>
+      resolveShortcutCommand(event({ key: "l", metaKey: true }), DEFAULT_RESOLVED_KEYBINDINGS, {
+        platform: "MacIntel",
+        context: { isDesktop, previewFocus, terminalFocus },
+      });
+    assert.equal(resolve(true), "composer.focus");
+    assert.equal(resolve(true, true), "preview.focusUrl");
+    assert.isNull(resolve(true, false, true));
+    assert.isNull(resolve(false));
+  });
+
   it("preserves a user-configured thread panel shortcut instead of its default", () => {
     const bindings = mergeWithDefaultKeybindings(
       compile([

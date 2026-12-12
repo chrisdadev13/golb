@@ -3837,7 +3837,7 @@ export default function ChatView(props: ChatViewProps) {
   } = activeThread;
   const detailsTaskList = embedded ? null : findLatestTaskList(serverProjection);
   const composerContextToolbar = showComposerContextStrip ? (
-    <div className={cn("min-h-0", isDraftHeroState && "min-w-0 flex-1")}>
+    <div className={cn("min-h-0", isDraftHeroState && "min-w-0 px-2 pt-2")}>
       <div
         data-terminal-open={terminalUiState.terminalOpen ? "true" : undefined}
         className="relative z-0"
@@ -4200,7 +4200,7 @@ export default function ChatView(props: ChatViewProps) {
                   {isDraftHeroState ? (
                     <div className="absolute inset-x-0 bottom-full">
                       <div
-                        className="pb-5 group-has-data-[composer-shoulder-tab]/composer-stack:pb-0"
+                        className="px-2 pb-3 group-has-data-[composer-shoulder-tab]/composer-stack:pb-0"
                         style={
                           forceExpandedMobileComposer
                             ? { viewTransitionName: MOBILE_DRAFT_HEADLINE_VIEW_TRANSITION_NAME }
@@ -4226,10 +4226,7 @@ export default function ChatView(props: ChatViewProps) {
                   >
                     <ChildThreadApprovals threadRef={activeThreadRef} />
                     <div className="relative">
-                      <ComposerSurface.Shell
-                        contextRow={showComposerContextStrip && !isDraftHeroState}
-                        bare={isDraftHeroState}
-                      >
+                      <ComposerSurface.Shell contextRow={showComposerContextStrip}>
                         <ComposerSurface.Host
                           inert={queuedRunEdit.isSaving}
                           aria-busy={queuedRunEdit.isSaving}
@@ -4265,9 +4262,7 @@ export default function ChatView(props: ChatViewProps) {
                                 draftPlaceholderProjectName={
                                   activeProjectIsScratch ? null : (activeProject?.title ?? null)
                                 }
-                                draftContextControls={
-                                  isDraftHeroState ? composerContextToolbar : null
-                                }
+                                contextUsedPercentage={activeContextWindow?.usedPercentage ?? null}
                                 canOperateThread={canOperateThread}
                                 reportedModelSelection={reportedModelSelection}
                                 multipleModelSelections={multipleModelSelections}
@@ -4440,7 +4435,7 @@ export default function ChatView(props: ChatViewProps) {
                             )}
                           </div>
                         </ComposerSurface.Host>
-                        {isDraftHeroState ? null : composerContextToolbar}
+                        {composerContextToolbar}
                       </ComposerSurface.Shell>
                       {isDraftHeroState && composerBannerItems.length > 0 ? (
                         // Out of flow, like the headline, so a notice never moves the centered composer.
